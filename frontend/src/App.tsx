@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CreateRoom } from './components/CreateRoom';
 import { LeaveToast } from './components/LeaveToast';
 import { CLASSIC, type Layout } from './lib/layouts';
 import { holdRoom, type Room } from './lib/room';
@@ -64,7 +63,6 @@ export function App() {
   useEffect(() => { scrollTo(0, 0); }, [screen]);
 
   const stay = useCallback(() => setAsking(false), []);
-  const askToLeave = useCallback(() => setAsking(true), []);
   const goHome = () => {
     setAsking(false);
     clearPhotos();
@@ -72,6 +70,7 @@ export function App() {
     history.replaceState(null, '', location.pathname);
     setScreen('home');
   };
+  const askToLeave = () => (room || photos.length ? setAsking(true) : goHome());
   const start = () => {
     history.pushState(null, '', BOOTH_HASH);
     setScreen('booth');
@@ -88,8 +87,7 @@ export function App() {
   return (
     <>
       {screen === 'home' && <Home onStart={start} />}
-      {screen === 'booth' && <Booth title={room?.title} open={!!room} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
-      {screen === 'booth' && !room && <CreateRoom onCreated={setRoom} onClose={goHome} />}
+      {screen === 'booth' && <Booth room={room} onRoom={setRoom} onCancel={goHome} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
       {screen === 'pick' && <Pick title={room?.title} photos={photos} picks={picksShown} layout={layout} caption={caption} onLayout={setLayout} onPick={setPicks} onDone={() => setScreen('result')} onRetake={retake} onLeave={askToLeave} />}
       {screen === 'result' && <Result title={room?.title} photos={photos} picks={picksShown} layout={layout} caption={caption} onBack={() => setScreen('pick')} onRetake={retake} onLeave={askToLeave} />}
       {asking && screen !== 'home' && <LeaveToast inRoom={!!room?.hosted} onStay={stay} onLeave={goHome} />}

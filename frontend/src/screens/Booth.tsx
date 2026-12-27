@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { CreateRoom } from '../components/CreateRoom';
 import { LayoutPicker } from '../components/LayoutPicker';
 import { TopBar } from '../components/TopBar';
 import { Cutout } from '../lib/cutout';
 import { drawSquare, grabSquare, wait } from '../lib/draw';
 import { inWords, LAYOUTS, type Layout } from '../lib/layouts';
+import type { Room } from '../lib/room';
 import { toBlob } from '../lib/strip';
 import { useCamera, type CameraState } from '../lib/useCamera';
 
@@ -26,10 +28,14 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
   insecure: { title: 'The camera needs a secure page', fix: 'Open this site with an address that starts with https.' },
 };
 
-interface Props { title?: string; open: boolean; layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
+interface Props { room: Room | null; onRoom: (room: Room) => void; onCancel: () => void; layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
 
-export function Booth({ title, open, layout, onLayout, onDone, onLeave }: Props) {
-  const { videoRef, state, retry } = useCamera(open);
+export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeave }: Props) {
+  const { videoRef, state, retry } = useCamera();
+  const title = room?.title;
+  // The room comes after the camera is allowed. Once asked for, it stays up even if the camera drops out.
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => { if (state === 'ready') setAllowed(true); }, [state]);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const cutoutRef = useRef<Cutout | null>(null);
   const runRef = useRef<AbortController | null>(null);
@@ -132,7 +138,7 @@ export function Booth({ title, open, layout, onLayout, onDone, onLeave }: Props)
         <div className="scene">
           <video ref={videoRef} playsInline muted aria-hidden="true" tabIndex={-1} />
           <canvas ref={sceneRef} width={PREVIEW} height={PREVIEW} role="img" aria-label="Your camera" hidden={state !== 'ready'} />
-          {open && state === 'starting' && <p className="scene-message">Allow your camera to begin</p>}
+          {state === 'starting' && <p className="scene-message">Allow your camera to begin</p>}
           {problem && (
             <div className="scene-message" role="alert">
               <h2>{problem.title}</h2><p>{problem.fix}</p>
@@ -179,6 +185,7 @@ export function Booth({ title, open, layout, onLayout, onDone, onLeave }: Props)
           </ol>
         </footer>
       )}
+      {allowed && !room && <CreateRoom onCreated={onRoom} onClose={onCancel} />}
     </div>
   );
 }
