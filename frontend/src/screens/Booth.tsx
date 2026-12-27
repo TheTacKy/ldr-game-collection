@@ -10,7 +10,7 @@ import { drawSquare, grabSquare, wait } from '../lib/draw';
 import type { Layout } from '../lib/layouts';
 import type { Lobby, Room } from '../lib/room';
 import { toBlob } from '../lib/strip';
-import { useCamera, type CameraState } from '../lib/useCamera';
+import { cameraAllowed, cameraIsOn, useCamera, type CameraState } from '../lib/useCamera';
 
 const PREVIEW = 720;
 const MAX_PHOTO = 1200;
@@ -47,9 +47,15 @@ interface Props {
 
 export function Booth({ draft, stage, room, invite, lobby, ready, closed, onUp, onDown, onRoom, onHome, onReady, onStop, layout, onLayout, onDone, onLeave }: Props) {
   // The camera waits for the lobby, where people can see why it's needed.
-  // Once on, it stays on while they go back a page to change the layout.
-  const [wanted, setWanted] = useState(false);
-  useEffect(() => { if (stage !== 'layout') setWanted(stage !== 'create'); }, [stage]);
+  // Someone who has already allowed it gets a head start while choosing a layout.
+  const [wanted, setWanted] = useState(cameraIsOn);
+  useEffect(() => {
+    if (stage === 'create') return;
+    if (stage !== 'layout') return setWanted(true);
+    let live = true;
+    void cameraAllowed().then((yes) => { if (live && yes) setWanted(true); });
+    return () => { live = false; };
+  }, [stage]);
   const { videoRef, state, start } = useCamera(wanted);
   const [valid, setValid] = useState(false);
   const sceneRef = useRef<HTMLCanvasElement>(null);
@@ -173,7 +179,7 @@ export function Booth({ draft, stage, room, invite, lobby, ready, closed, onUp, 
       {stage === 'create' ? (
         <main className="room-main">
           <div className="room">
-            {invite && !room ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} made={room} company={(lobby?.people.length ?? 0) > 1} onNext={onDown} onValid={setValid} onCreated={onRoom} />}
+            {invite && !room ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} made={room} company={(lobby?.people.length ?? 0) > 1} onValid={setValid} onCreated={onRoom} />}
           </div>
         </main>
       ) : stage === 'layout' ? (

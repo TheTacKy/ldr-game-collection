@@ -12,6 +12,14 @@ async function permission(): Promise<PermissionState | null> {
 const saidYes = () => { try { return localStorage.getItem(REMEMBER) === 'yes'; } catch { return false; } };
 const remember = (yes: boolean) => { try { if (yes) localStorage.setItem(REMEMBER, 'yes'); else localStorage.removeItem(REMEMBER); } catch { /* Private windows may refuse. */ } };
 
+/** The camera stays on between pages of the same room, so it only has to start once. */
+let kept: MediaStream | null = null;
+const stop = (s: MediaStream | null) => s?.getTracks().forEach((t) => t.stop());
+export const cameraIsOn = () => kept?.getVideoTracks()[0]?.readyState === 'live';
+export function releaseCamera() { stop(kept); kept = null; }
+/** Whether it can start now without the browser asking anything. */
+export const cameraAllowed = async () => await permission() === 'granted';
+
 async function reason(error: unknown): Promise<CameraState> {
   const name = error instanceof DOMException ? error.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
@@ -34,35 +42,34 @@ export function useCamera(wanted: boolean) {
 
   useEffect(() => {
     if (!wanted) return;
-    let stream: MediaStream | null = null;
     let live = true;
-    const stop = (s: MediaStream | null) => s?.getTracks().forEach((t) => t.stop());
+    const onEnded = () => { if (live) setState('busy'); };
     setState('starting');
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) return setState('insecure');
       const standing = await permission();
       if (!live) return;
-      if (!attempt && standing !== 'granted' && (standing === 'denied' || !saidYes())) return setState(standing === 'denied' ? 'blocked' : 'off');
+      if (!cameraIsOn() && !attempt && standing !== 'granted' && (standing === 'denied' || !saidYes())) return setState(standing === 'denied' ? 'blocked' : 'off');
       try {
-        const opened = await navigator.mediaDevices.getUserMedia({
+        const opened = cameraIsOn() ? kept! : await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } },
         });
-        if (!live) return stop(opened);
-        stream = opened;
+        if (!live) { if (opened !== kept) stop(opened); return; }
+        kept = opened;
         remember(true);
-        opened.getVideoTracks()[0]?.addEventListener('ended', () => live && setState('busy'));
+        opened.getVideoTracks()[0]?.addEventListener('ended', onEnded);
         const video = videoRef.current!;
         video.srcObject = opened;
         await video.play();
         if (live) setState('ready');
       } catch (error) {
-        stop(stream);
+        if (live) releaseCamera();
         const why = await reason(error);
         if (live) setState(why);
       }
     })();
-    return () => { live = false; stop(stream); };
+    return () => { live = false; kept?.getVideoTracks()[0]?.removeEventListener('ended', onEnded); };
   }, [wanted, attempt]);
 
   // Allowing it from the browser's own menu starts the camera straight away.

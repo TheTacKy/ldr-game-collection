@@ -5,6 +5,7 @@ import { CLASSIC, LAYOUTS, type Layout } from './lib/layouts';
 import { invitedTo, linkRoom, type Lobby, type Room, type RoomLink } from './lib/room';
 import { slide, type Direction } from './lib/slide';
 import { stripCaption } from './lib/strip';
+import { releaseCamera } from './lib/useCamera';
 import { useScrollSteps } from './lib/useScrollSteps';
 import { Booth, type Stage } from './screens/Booth';
 import { Home } from './screens/Home';
@@ -67,6 +68,7 @@ export function App() {
     return () => { linkRef.current = null; link.close(); };
   }, [hosted, startShoot]);
   useEffect(() => { if (IN_ROOM.includes(screen) && room?.host) linkRef.current?.say({ layout: layout.id }); }, [room, screen, layout]);
+  useEffect(() => { if (!room) releaseCamera(); }, [room]);
   const sayReady = useCallback((now: boolean) => {
     if (now && !roomRef.current?.hosted) return startShoot();
     setReady(now);

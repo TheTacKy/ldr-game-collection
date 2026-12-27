@@ -19,7 +19,7 @@ export const ROOM_FORM = 'room-form';
  * The draft outlives this form, so going back up and returning loses nothing.
  * With a room already made (`made`), the same form changes it.
  */
-export function CreateRoom({ draft, made, company, onCreated, onNext, onValid }: { onValid: (valid: boolean) => void; draft: RefObject<Draft>; made: Room | null; company: boolean; onNext: () => void; onCreated: (room: Room) => void }) {
+export function CreateRoom({ draft, made, company, onCreated, onValid }: { onValid: (valid: boolean) => void; draft: RefObject<Draft>; made: Room | null; company: boolean; onCreated: (room: Room) => void }) {
   const [size, setSize] = useState(draft.current.size);
   const [title, setTitle] = useState(draft.current.title);
   const [password, setPassword] = useState(draft.current.password);
@@ -43,7 +43,7 @@ export function CreateRoom({ draft, made, company, onCreated, onNext, onValid }:
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (made && !changed) return onNext();
+    if (made && !changed) return onCreated(made);
     const name = title.trim();
     if (!name) return show(new RoomProblem('Add a title.', 'title'));
     // Nobody joins a shared camera, so it has no room on the server. Switching to one closes any that was open.
