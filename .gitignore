@@ -1,0 +1,57 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+*.log
+
+# AI tools: assistants, skills and their notes
+.claude/
+.claude.json
+CLAUDE.md
+CLAUDE.local.md
+.agents/
+AGENTS.md
+.cursor/
+.cursorrules
+.codex/
+.gemini/
+GEMINI.md
+.github/copilot-instructions.md
+.github/skills/
+.mcp.json
+skills-lock.json
+.impeccable/
+.impeccable.md
+.impeccable*
+impeccable/
+PRODUCT.md
+DESIGN.md
+DESIGN.json
+
+# Planning documents
+*.docx
+~$*
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Copied from node_modules at build time
+frontend/public/wasm/
