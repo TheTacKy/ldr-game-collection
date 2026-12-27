@@ -1,0 +1,102 @@
+.scene {
+  position: relative;
+  width: min(calc(100dvh - 124px), 56vw);
+  aspect-ratio: 1;
+  background: var(--wash);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.camera {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.scene canvas {
+  position: relative;
+  height: 100%;
+}
+.scene-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 28px;
+  text-align: center;
+  text-wrap: balance;
+}
+.scene-message h2 {
+  font-size: 1.5rem;
+}
+.scene-message p {
+  max-width: 40ch;
+}
+.backgrounds {
+  display: grid;
+  gap: 20px;
+}
+.whose .choice > span {
+  width: auto;
+  height: 44px;
+  padding: 0 16px;
+}
+.whose .choice input:checked + span {
+  background: var(--ink);
+  color: #fff;
+}
+.movers {
+  position: absolute;
+  inset: 0;
+}
+.mover {
+  position: absolute;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.mover:active {
+  cursor: grabbing;
+}
+.mover:hover,
+.mover:focus-visible {
+  border-color: #fff;
+  box-shadow: 0 0 0 1.5px var(--ink);
+  outline: none;
+}
+.mover-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  cursor: nesw-resize;
+  opacity: 0;
+}
+.mover-corner::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+}
+.mover:hover .mover-corner,
+.mover:focus-visible .mover-corner {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mover-corner {
+    opacity: 1;
+  }
+}

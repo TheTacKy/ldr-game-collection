@@ -1,0 +1,141 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { closed, RoomError } from '../rooms/errors.js';
+import { Limiter } from './limiter.js';
+import { Rooms } from '../rooms/rooms.js';
+import { attachSockets } from './sockets.js';
+
+const MAX_BODY = 2048;
+const SWEEP_MS = 5000;
+/** New rooms and joins, per visitor. Friends often share one address. */
+const MAX_ENTRIES = 30;
+const ENTRIES_PER_MS = 60_000;
+
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  // Browsers can't send this type from another site without asking first.
+  if (!req.headers['content-type']?.startsWith('application/json')) throw new RoomError(415, 'Send JSON.');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new RoomError(413, 'That request is too large.');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new RoomError(400, 'That request couldn’t be read.');
+  }
+}
+
+type Handler = (req: IncomingMessage, code: string) => Promise<[status: number, body?: unknown]>;
+const keyOf = (req: IncomingMessage) => req.headers.authorization?.replace(/^Bearer /, '') ?? '';
+
+function routes(
+  rooms: Rooms,
+  admit: (req: IncomingMessage) => void,
+): [path: RegExp, methods: Record<string, Handler>][] {
+  return [
+    [/^\/api\/health$/, { GET: async () => [200, { status: 'ok' }] }],
+    [
+      /^\/api\/rooms$/,
+      {
+        POST: async (req) => {
+          const details = await readJson(req);
+          admit(req);
+          return [201, rooms.create(details)];
+        },
+      },
+    ],
+    [
+      /^\/api\/rooms\/([^/]+)\/people$/,
+      {
+        POST: async (req, code) => {
+          admit(req);
+          return [201, rooms.join(code)];
+        },
+      },
+    ],
+    [
+      /^\/api\/rooms\/([^/]+)$/,
+      {
+        GET: async (req, code) => [200, rooms.resume(code, keyOf(req))],
+        PATCH: async (req, code) => [200, rooms.change(code, keyOf(req), await readJson(req))],
+        DELETE: async (req, code) => {
+          rooms.leave(code, keyOf(req));
+          return [204];
+        },
+      },
+    ],
+  ];
+}
+
+interface Options {
+  rooms?: Rooms;
+  /** Behind a load balancer, the visitor's address is in a header instead. Never set this without one. */
+  behindProxy?: boolean;
+}
+
+export function createApp({ rooms = new Rooms(), behindProxy = false }: Options = {}) {
+  const entries = new Limiter(MAX_ENTRIES, ENTRIES_PER_MS);
+  const table = routes(rooms, (req) => {
+    const forwarded =
+      behindProxy &&
+      String(req.headers['x-forwarded-for'] ?? '')
+        .split(',')
+        .at(-1)!
+        .trim();
+    if (!entries.allows(forwarded || (req.socket.remoteAddress ?? '')))
+      throw new RoomError(429, 'Too many tries. Wait a minute, then try again.');
+  });
+
+  async function answer(req: IncomingMessage, res: ServerResponse) {
+    const path = (req.url ?? '/').split('?')[0]!;
+    for (const [pattern, methods] of table) {
+      const match = pattern.exec(path);
+      if (!match) continue;
+      const handler = methods[req.method ?? ''];
+      if (!handler) {
+        res.setHeader('allow', Object.keys(methods).join(', '));
+        return sendJson(res, 405, { error: 'Method not allowed' });
+      }
+      const [status, body] = await handler(req, match[1] ?? '');
+      return body === undefined ? void res.writeHead(status).end() : sendJson(res, status, body);
+    }
+    if (path.startsWith('/api/rooms/')) throw closed();
+    sendJson(res, 404, { error: 'Not found' });
+  }
+
+  const server = createServer((req, res) => {
+    answer(req, res).catch((error: unknown) => {
+      if (res.headersSent) return res.destroy();
+      if (error instanceof RoomError) {
+        if (error.status === 413) res.setHeader('connection', 'close');
+        return sendJson(res, error.status, {
+          error: error.message,
+          field: error.field,
+        });
+      }
+      console.error('Request failed:', error instanceof Error ? error.message : 'unknown error');
+      sendJson(res, 500, { error: 'Something went wrong. Try again.' });
+    });
+  });
+  const endSockets = attachSockets(server, rooms);
+  const sweeping = setInterval(() => rooms.sweep(), SWEEP_MS);
+  sweeping.unref();
+  server.on('close', () => clearInterval(sweeping));
+  /** Open connections would otherwise keep the server from ever closing. */
+  const close = (done?: () => void) => {
+    server.close(done);
+    endSockets();
+    server.closeAllConnections();
+  };
+  return { server, close };
+}

@@ -25,7 +25,17 @@ Open http://localhost:5173 and allow the camera.
 ## Layout
 
 - `frontend/` React and TypeScript, built with Vite
-- `backend/` Node.js room server. It holds the rooms, says who is ready, and starts the countdown on every device at once. Rooms live in memory, so a restart closes them. A shared camera never touches it
+  - `src/app/` starts the app and links its pages together
+  - `src/features/` one folder for each part, with its components, logic, styles and tests
+    - `room/` rooms and who is in them, with the `create/` and `lobby/` pages
+    - `connection/` live video and photos between people
+    - `camera/` the camera and its permission
+    - `scene/` everybody in one picture, with the `cutout/` that removes backgrounds
+    - `shoot/` the countdown and taking photos
+    - `strip/` the photo strip, with the `choose/`, `pick/` and `result/` pages
+    - `home/` the first page
+  - `src/shared/` buttons, styles and helpers used by several features
+- `backend/` Node.js room server: `src/rooms/` has the rules, `src/http/` the connections. It holds the rooms, says who is ready, and starts the countdown on every device at once. Rooms live in memory, so a restart closes them. A shared camera never touches it
 
 Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 

@@ -1,4 +1,4 @@
-import { createApp } from './server.js';
+import { createApp } from './http/server.js';
 
 // Not PORT: dev tools often set that for the frontend.
 const port = Number(process.env.API_PORT ?? 3001);

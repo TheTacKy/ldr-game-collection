@@ -1,0 +1,106 @@
+.booth-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(260px, 380px);
+  justify-content: center;
+  align-items: center;
+  gap: clamp(24px, 5vw, 72px);
+  padding: 8px var(--pad) 32px;
+}
+.controls {
+  align-self: stretch;
+  display: grid;
+  align-content: space-between;
+  gap: 16px;
+}
+.room-title {
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.lobby-actions {
+  display: grid;
+  gap: 12px;
+}
+.people {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 24px;
+}
+/* A few people get a full line each. */
+.people:not(:has(li:nth-child(4))) {
+  grid-template-columns: 1fr;
+}
+.people li {
+  display: flex;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1.5px solid var(--line);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.people li span:first-child {
+  margin-right: auto;
+  font-weight: 650;
+}
+.people li span:nth-child(2) {
+  color: var(--soft-ink);
+}
+.invite {
+  min-height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+}
+.controls .big {
+  width: 100%;
+}
+.people [data-ready] {
+  border-color: var(--ink);
+}
+.people [data-ready] span:nth-child(2) {
+  color: var(--ink);
+  font-weight: 650;
+}
+.text-button {
+  min-height: 32px;
+  margin: -6px -8px -6px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .booth-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: start;
+    justify-items: stretch;
+  }
+  .controls {
+    gap: 18px;
+  }
+  .controls .hint:empty {
+    display: none;
+  }
+  .controls .big {
+    position: sticky;
+    bottom: 12px;
+    z-index: 1;
+  }
+}
