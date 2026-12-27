@@ -6,7 +6,9 @@ const scryptAsync = promisify<string, Buffer, number, Buffer>(scrypt);
 export const TITLE_MAX = 30;
 export const PASSWORD_MIN = 4;
 export const PASSWORD_MAX = 64;
-const SIZES = [2, 4];
+/** Exactly two people, or two and more. */
+const SIZES = [2, '2+'] as const;
+type Size = (typeof SIZES)[number];
 /** A room closes when nobody has been in touch for this long. */
 export const IDLE_MS = 5 * 60_000;
 const MAX_ROOMS = 1000;
@@ -16,18 +18,18 @@ interface Room {
   title: string;
   /** Only a scrambled copy is ever kept. Null when the room has no password. */
   password: { salt: Buffer; hash: Buffer } | null;
-  /** The most people it can hold, host included. */
-  size: number;
+  size: Size;
   hostKey: Buffer;
   lastSeen: number;
 }
 
-export interface CreatedRoom { id: string; title: string; size: number; hasPassword: boolean; hostKey: string }
+export interface CreatedRoom { id: string; title: string; size: Size; hasPassword: boolean; hostKey: string }
 
 export class RoomError extends Error {
   constructor(readonly status: number, readonly field: 'title' | 'password' | null, message: string) { super(message); }
 }
 
+const isSize = (value: unknown): value is Size => SIZES.includes(value as Size);
 const digest = (text: string) => createHash('sha256').update(text).digest();
 const titleKey = (title: string) => title.normalize('NFKC').toLowerCase();
 
@@ -48,7 +50,7 @@ export class Rooms {
       throw new RoomError(400, 'password', `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`);
     }
 
-    if (typeof size !== 'number' || !SIZES.includes(size)) throw new RoomError(400, null, 'Choose two people or up to four.');
+    if (!isSize(size)) throw new RoomError(400, null, 'Choose two people or 2+ people.');
 
     this.sweep();
     const key = titleKey(title);

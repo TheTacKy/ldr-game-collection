@@ -1,7 +1,7 @@
 /** How many people the room is for. 1 is a single shared camera. */
-export type RoomSize = 1 | 2 | 4;
+export type RoomSize = 1 | 2 | '2+';
 export const SIZES: readonly { size: RoomSize; name: string }[] = [
-  { size: 1, name: 'Shared camera' }, { size: 2, name: 'Two people' }, { size: 4, name: 'Up to four' },
+  { size: 1, name: 'Shared camera' }, { size: 2, name: 'Two people' }, { size: '2+', name: '2+ people' },
 ];
 interface Hosted { id: string; hostKey: string }
 /** `hosted` is missing for a shared camera, which never touches the server. */

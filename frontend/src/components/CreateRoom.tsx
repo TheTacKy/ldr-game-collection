@@ -7,7 +7,7 @@ const Person = ({ x, y = 0 }: { x: number; y?: number }) => (
 const ICONS: Record<RoomSize, ReactNode> = {
   1: <><path d="M10 8h7l2.5-4h9L31 8h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z" /><circle cx="24" cy="16" r="5" /></>,
   2: <><Person x={15} y={2} /><Person x={33} y={2} /></>,
-  4: <>{[6, 18, 30, 42].map((x) => <g key={x} transform={`translate(${x} 5) scale(.7)`}><Person x={0} /></g>)}</>,
+  '2+': <><Person x={9} y={2} /><Person x={27} y={2} /><path d="M42 11v10M37 16h10" /></>,
 };
 
 export function CreateRoom({ onCreated, onClose }: { onCreated: (room: Room) => void; onClose: () => void }) {

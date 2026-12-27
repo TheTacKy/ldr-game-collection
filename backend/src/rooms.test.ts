@@ -39,10 +39,10 @@ test('bad details name the field to fix', async () => {
   assert.deepEqual(await failure(await post({ title: 'Odd', password: 1234 })), [400, 'password']);
   assert.deepEqual(await failure(await post(null)), [400, 'title']);
 });
-test('a room is for two people or up to four', async () => {
-  const four = await (await post({ title: 'Four', size: 4 })).json() as CreatedRoom;
-  assert.equal(four.size, 4);
-  for (const size of [1, 3, 5, '2', null]) assert.deepEqual(await failure(await post({ title: 'Size', size })), [400, null]);
+test('a room is for two people or 2+', async () => {
+  const more = await (await post({ title: 'More', size: '2+' })).json() as CreatedRoom;
+  assert.equal(more.size, '2+');
+  for (const size of [1, 3, 4, '2', null]) assert.deepEqual(await failure(await post({ title: 'Size', size })), [400, null]);
 });
 test('two open rooms cannot share a title, even at the same moment', async () => {
   const both = await Promise.all([post({ title: 'Twins', password: 'first' }), post({ title: 'TWINS', password: 'second' })]);
