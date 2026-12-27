@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { createRoom, holdRoom, RoomProblem, SIZES, TITLE_MAX, type Room, type RoomSize } from '../lib/room';
+import { createRoom, leaveRoom, RoomProblem, SIZES, TITLE_MAX, type Room, type RoomSize } from '../lib/room';
 
 const Person = ({ x, y = 0 }: { x: number; y?: number }) => (
   <g transform={`translate(${x} ${y})`}><circle cx="0" cy="8" r="4" /><path d="M-7 22c0-5 3-7.5 7-7.5s7 2.5 7 7.5" /></g>
@@ -10,22 +10,19 @@ const ICONS: Record<RoomSize, ReactNode> = {
   '2+': <><Person x={9} y={2} /><Person x={27} y={2} /><path d="M42 11v10M37 16h10" /></>,
 };
 
-export function CreateRoom({ onCreated, onClose }: { onCreated: (room: Room) => void; onClose: () => void }) {
+export function CreateRoom({ onCreated }: { onCreated: (room: Room) => void }) {
   const [size, setSize] = useState<RoomSize>(2);
   const [title, setTitle] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const liveRef = useRef(true);
   useEffect(() => {
-    const dialog = dialogRef.current!;
     liveRef.current = true;
-    dialog.showModal();
-    titleRef.current?.focus();
-    return () => { liveRef.current = false; dialog.close(); };
+    titleRef.current?.focus({ preventScroll: true });
+    return () => { liveRef.current = false; };
   }, []);
 
   function show(found: RoomProblem) {
@@ -39,13 +36,13 @@ export function CreateRoom({ onCreated, onClose }: { onCreated: (room: Room) => 
     const name = title.trim();
     if (!name) return show(new RoomProblem('Add a title.', 'title'));
     // Nobody joins a shared camera, so there is nothing to open on the server.
-    if (size === 1) return onCreated({ title: name, size });
+    if (size === 1) return onCreated({ title: name, size, host: true });
     if (password && password.length < 4) return show(new RoomProblem('Use at least 4 characters.', 'password'));
     setProblem(null); setBusy(true);
     try {
       const room = await createRoom(name, password, size);
       if (liveRef.current) onCreated(room);
-      else holdRoom(room)(); // They left while it was being made, so close it again.
+      else leaveRoom(room); // They left while it was being made, so close it again.
     } catch (error) {
       if (!liveRef.current) return;
       setBusy(false);
@@ -58,14 +55,8 @@ export function CreateRoom({ onCreated, onClose }: { onCreated: (room: Room) => 
   const wrong = (field: 'title' | 'password') => problem?.field === field
     ? { 'aria-invalid': true, 'aria-describedby': `${field}-problem` } : {};
   return (
-    <dialog ref={dialogRef} className="room" aria-labelledby="room-heading" onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <form onSubmit={submit} noValidate>
-        <header>
-          <h2 id="room-heading">Create your room</h2>
-          <button type="button" className="close" aria-label="Close" onClick={onClose}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" /></svg>
-          </button>
-        </header>
+        <h1>Create your room</h1>
         <fieldset className="sizes" disabled={busy}>
           <legend className="sr-only">Who’s taking photos</legend>
           {SIZES.map(({ size: value, name }) => (
@@ -88,6 +79,5 @@ export function CreateRoom({ onCreated, onClose }: { onCreated: (room: Room) => 
         {note(null)}
         <button type="submit" className="button primary big" disabled={busy}>{busy ? 'Creating room…' : 'Create room'}</button>
       </form>
-    </dialog>
   );
 }

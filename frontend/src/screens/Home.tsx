@@ -16,7 +16,6 @@ export function Home({ onStart }: { onStart: () => void }) {
         <div className="home-strip" role="img" aria-label="Example photo strip: two friends in four poses">
           <Strip layout={CLASSIC} slots={EXAMPLE_SLOTS} frame={FRAMES[0]!} caption={stripCaption()} />
         </div>
-        <ol className="steps"><li>Start</li><li>Take photos</li><li>Pick your best</li></ol>
       </main>
     </div>
   );

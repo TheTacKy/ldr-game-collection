@@ -1,8 +1,8 @@
 import type { Layout } from '../lib/layouts';
 
-export function LayoutPicker({ layouts, value, onChange }: { layouts: readonly Layout[]; value: Layout; onChange: (layout: Layout) => void }) {
+export function LayoutPicker({ layouts, value, disabled, onChange }: { disabled?: boolean; layouts: readonly Layout[]; value: Layout; onChange: (layout: Layout) => void }) {
   return (
-    <fieldset className="options layouts">
+    <fieldset className="options layouts" disabled={disabled}>
       <legend>Layout <span className="legend-value">{value.name}</span></legend>
       {layouts.map((l) => (
         <label className="choice" key={l.id} title={l.name}>

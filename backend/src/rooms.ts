@@ -11,7 +11,14 @@ const SIZES = [2, '2+'] as const;
 type Size = (typeof SIZES)[number];
 /** A room closes when nobody has been in touch for this long. */
 export const IDLE_MS = 5 * 60_000;
+/** A guest is dropped sooner. Background tabs may only check in once a minute. */
+export const GUEST_IDLE_MS = 90_000;
+/** The most a 2+ room takes, so one link can't fill the server. */
+export const MAX_PEOPLE = 8;
 const MAX_ROOMS = 1000;
+const CLOSED = 'This room is closed.';
+
+interface Person { id: string; key: Buffer; host: boolean; ready: boolean; lastSeen: number }
 
 interface Room {
   id: string;
@@ -19,17 +26,23 @@ interface Room {
   /** Only a scrambled copy is ever kept. Null when the room has no password. */
   password: { salt: Buffer; hash: Buffer } | null;
   size: Size;
-  hostKey: Buffer;
-  lastSeen: number;
+  /** The host is always first. */
+  people: Person[];
+  layout: string;
+  /** Goes up by one each time everybody is ready, which starts the photos. */
+  round: number;
 }
 
-export interface CreatedRoom { id: string; title: string; size: Size; hasPassword: boolean; hostKey: string }
+/** What one person gets back when they open or join a room. The key is theirs alone. */
+export interface Joined { id: string; title: string; size: Size; round: number; key: string }
+export interface Lobby { round: number; layout: string; people: { id: string; host: boolean; ready: boolean; you: boolean }[] }
 
 export class RoomError extends Error {
   constructor(readonly status: number, readonly field: 'title' | 'password' | null, message: string) { super(message); }
 }
 
 const isSize = (value: unknown): value is Size => SIZES.includes(value as Size);
+const isLayout = (value: unknown): value is string => typeof value === 'string' && /^[1-3]x[1-4]$/.test(value);
 const digest = (text: string) => createHash('sha256').update(text).digest();
 const titleKey = (title: string) => title.normalize('NFKC').toLowerCase();
 
@@ -40,7 +53,7 @@ export class Rooms {
 
   constructor(private now: () => number = Date.now) {}
 
-  async create(input: unknown): Promise<CreatedRoom> {
+  async create(input: unknown): Promise<Joined> {
     const { title: rawTitle, password: rawPassword = '', size } = (input && typeof input === 'object' ? input : {}) as { title?: unknown; password?: unknown; size?: unknown };
     const title = typeof rawTitle === 'string' ? rawTitle.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
     if (!title) throw new RoomError(400, 'title', 'Give your room a title.');
@@ -63,31 +76,69 @@ export class Rooms {
     try {
       const salt = randomBytes(16);
       const password = rawPassword ? { salt, hash: await scryptAsync(rawPassword, salt, 32) } : null;
-      const hostKey = randomBytes(24).toString('base64url');
-      this.rooms.set(id, { id, title, size, password, hostKey: digest(hostKey), lastSeen: this.now() });
-      return { id, title, size, hasPassword: !!password, hostKey };
+      const room: Room = { id, title, size, password, people: [], layout: '1x4', round: 0 };
+      this.rooms.set(id, room);
+      return this.enter(room, true);
     } catch (error) {
       this.titles.delete(key);
       throw error;
     }
   }
 
-  /** Keeps a room open while its host is still there. */
-  keep(id: string, hostKey: string) { this.owned(id, hostKey).lastSeen = this.now(); }
-  close(id: string, hostKey: string) { this.remove(this.owned(id, hostKey)); }
-
-  private owned(id: string, hostKey: string): Room {
+  /** Lets in whoever has the invite link. The room's id can't be guessed, so the link is the invitation. */
+  join(id: string): Joined {
     this.sweep();
     const room = this.rooms.get(id);
+    if (!room) throw new RoomError(404, null, CLOSED);
+    if (room.people.length >= (room.size === 2 ? 2 : MAX_PEOPLE)) throw new RoomError(409, null, 'This room is full.');
+    return this.enter(room, false);
+  }
+
+  /** Each person checks in about once a second, saying whether they're ready, and hears how the lobby stands. */
+  checkIn(id: string, key: string, input: unknown): Lobby {
+    const { room, person } = this.find(id, key);
+    const { ready, round, layout } = (input && typeof input === 'object' ? input : {}) as { ready?: unknown; round?: unknown; layout?: unknown };
+    person.lastSeen = this.now();
+    if (person.host && isLayout(layout)) room.layout = layout;
+    // A late "ready" from the round that just started must not count towards the next one.
+    if (round === room.round) person.ready = ready === true;
+    if (room.people.length > 1 && room.people.every((p) => p.ready)) {
+      room.round++;
+      for (const p of room.people) p.ready = false;
+    }
+    return { round: room.round, layout: room.layout, people: room.people.map((p) => ({ id: p.id, host: p.host, ready: p.ready, you: p === person })) };
+  }
+
+  /** The room closes when its host leaves. */
+  leave(id: string, key: string) {
+    const { room, person } = this.find(id, key);
+    if (person.host) this.remove(room);
+    else room.people = room.people.filter((p) => p !== person);
+  }
+
+  private enter(room: Room, host: boolean): Joined {
+    const key = randomBytes(24).toString('base64url');
+    room.people.push({ id: randomUUID(), key: digest(key), host, ready: false, lastSeen: this.now() });
+    return { id: room.id, title: room.title, size: room.size, round: room.round, key };
+  }
+  private find(id: string, key: string) {
+    this.sweep();
+    const room = this.rooms.get(id);
+    const given = digest(key);
+    const person = room?.people.find((p) => timingSafeEqual(p.key, given));
     // The same answer either way, so nobody can probe for rooms.
-    if (!room || !timingSafeEqual(room.hostKey, digest(hostKey))) throw new RoomError(404, null, 'That room is closed.');
-    return room;
+    if (!room || !person) throw new RoomError(404, null, CLOSED);
+    return { room, person };
   }
   private remove(room: Room) {
     this.rooms.delete(room.id);
     this.titles.delete(titleKey(room.title));
   }
   private sweep() {
-    for (const room of this.rooms.values()) if (this.now() - room.lastSeen >= IDLE_MS) this.remove(room);
+    const now = this.now();
+    for (const room of this.rooms.values()) {
+      room.people = room.people.filter((p) => now - p.lastSeen < (p.host ? IDLE_MS : GUEST_IDLE_MS));
+      if (!room.people[0]?.host) this.remove(room);
+    }
   }
 }

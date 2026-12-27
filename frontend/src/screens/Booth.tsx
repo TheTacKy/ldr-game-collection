@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CreateRoom } from '../components/CreateRoom';
+import { JoinRoom } from '../components/JoinRoom';
 import { LayoutPicker } from '../components/LayoutPicker';
+import { InviteButton, LobbyPeople } from '../components/LobbyPeople';
 import { TopBar } from '../components/TopBar';
 import { Cutout } from '../lib/cutout';
 import { drawSquare, grabSquare, wait } from '../lib/draw';
-import { inWords, LAYOUTS, type Layout } from '../lib/layouts';
-import type { Room } from '../lib/room';
+import { LAYOUTS, type Layout } from '../lib/layouts';
+import type { Lobby, Room } from '../lib/room';
 import { toBlob } from '../lib/strip';
 import { useCamera, type CameraState } from '../lib/useCamera';
 
@@ -21,6 +23,8 @@ const BACKGROUNDS = [
   { name: 'Charcoal', colour: '#2a2d30' },
 ];
 
+const GONE = 'gone';
+
 const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
   blocked: { title: 'Your camera is blocked', fix: 'Allow it from the icon beside the web address, then try again.' },
   missing: { title: 'No camera found', fix: 'Connect a camera, then try again.' },
@@ -28,12 +32,19 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
   insecure: { title: 'The camera needs a secure page', fix: 'Open this site with an address that starts with https.' },
 };
 
-interface Props { room: Room | null; onRoom: (room: Room) => void; onCancel: () => void; layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
+export type Stage = 'create' | 'lobby' | 'shoot';
+/** Long enough for the slide to finish before the countdown begins. */
+const SETTLE_MS = 1100;
 
-export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeave }: Props) {
+interface Props {
+  stage: Stage; room: Room | null; invite: string | null; lobby: Lobby | null; ready: boolean; closed: boolean;
+  onRoom: (room: Room) => void; onHome: () => void; onReady: (ready: boolean) => void; onStop: () => void;
+  layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void;
+}
+
+export function Booth({ stage, room, invite, lobby, ready, closed, onRoom, onHome, onReady, onStop, layout, onLayout, onDone, onLeave }: Props) {
   const { videoRef, state, retry } = useCamera();
-  const title = room?.title;
-  // The room comes after the camera is allowed. Once asked for, it stays up even if the camera drops out.
+  // The room comes after the camera is allowed. Once shown, its form stays up even if the camera drops out.
   const [allowed, setAllowed] = useState(false);
   useEffect(() => { if (state === 'ready') setAllowed(true); }, [state]);
   const sceneRef = useRef<HTMLCanvasElement>(null);
@@ -43,7 +54,6 @@ export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeav
   const [cutoutState, setCutoutState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [count, setCount] = useState<number | null>(null);
   const [shots, setShots] = useState<string[]>([]);
-  const [shooting, setShooting] = useState(false);
   const [notice, setNotice] = useState('');
   const active = background && cutoutState === 'ready' ? background : null;
 
@@ -89,7 +99,6 @@ export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeav
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, []);
-  useEffect(() => () => runRef.current?.abort(), []);
   useEffect(() => { if (state !== 'ready') runRef.current?.abort(); }, [state]);
 
   async function takePhoto(): Promise<Blob> {
@@ -107,8 +116,9 @@ export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeav
     const run = new AbortController();
     runRef.current = run;
     const blobs: Blob[] = [], urls: string[] = [];
-    setNotice(''); setShots([]); setShooting(true);
+    setNotice(''); setShots([]); setCount(null);
     try {
+      await wait(SETTLE_MS, run.signal);
       for (let i = 0; i < layout.photos; i++) {
         for (let n = 3; n > 0; n--) { setCount(n); await wait(1000, run.signal); }
         setCount(0);
@@ -120,58 +130,91 @@ export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeav
       }
       onDone(blobs);
     } catch {
-      if (!run.signal.aborted) setNotice('That photo didn’t save. Please start again.');
-      setShots([]); setShooting(false); setCount(null);
+      // Leaving the page altogether is not a stop.
+      if (run.signal.reason === GONE) return;
+      if (!run.signal.aborted) setNotice('That photo didn’t save. Try again.');
+      onStop();
     } finally {
       urls.forEach((u) => URL.revokeObjectURL(u));
       if (runRef.current === run) runRef.current = null;
     }
   }
 
+  useEffect(() => {
+    if (stage !== 'shoot') return;
+    void shoot();
+    return () => runRef.current?.abort(GONE);
+  }, [stage]);
+  // A camera that drops out while waiting must not be counted as ready.
+  const able = state === 'ready' && (!background || !!active);
+  useEffect(() => { if (ready && !able) onReady(false); }, [ready, able, onReady]);
+
+  const shooting = stage === 'shoot';
   const problem = PROBLEMS[state];
   const next = Math.min(shots.length + 1, layout.photos);
+  const cameraMessage = problem ? (
+    <div className="scene-message" role="alert">
+      <h2>{problem.title}</h2><p>{problem.fix}</p>
+      <button type="button" className="button" onClick={retry}>Try again</button>
+    </div>
+  ) : state === 'starting' && <p className="scene-message">Allow your camera to begin</p>;
+
   return (
     <div className={`page booth${shooting ? ' is-shooting' : ''}`}>
-      <TopBar title={title} onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
-      <main className="booth-main">
-        <h1 className="sr-only">{title ?? 'Photobooth'}</h1>
-        <div className="scene">
-          <video ref={videoRef} playsInline muted aria-hidden="true" tabIndex={-1} />
-          <canvas ref={sceneRef} width={PREVIEW} height={PREVIEW} role="img" aria-label="Your camera" hidden={state !== 'ready'} />
-          {state === 'starting' && <p className="scene-message">Allow your camera to begin</p>}
-          {problem && (
-            <div className="scene-message" role="alert">
-              <h2>{problem.title}</h2><p>{problem.fix}</p>
-              <button type="button" className="button" onClick={retry}>Try again</button>
+      <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
+      <video ref={videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
+      {stage === 'create' ? (
+        <main className="room-main">
+          <div className="room">
+            {!allowed ? cameraMessage : invite ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom onCreated={onRoom} />}
+          </div>
+        </main>
+      ) : (
+        <main className="booth-main">
+          <div className="scene">
+            <canvas ref={sceneRef} width={PREVIEW} height={PREVIEW} role="img" aria-label="Your camera" hidden={state !== 'ready'} />
+            {cameraMessage}
+            {shooting && count === 0 && <div className="flash" />}
+          </div>
+          {shooting ? (
+            <div className="counter" role="timer" aria-live="assertive">
+              <span key={`${shots.length}-${count}`} className="numeral">{count || ''}</span>
+            </div>
+          ) : (
+            <div className="controls">
+              <h1 className="room-title">{room?.title}</h1>
+              <LayoutPicker layouts={LAYOUTS} value={layout} disabled={!room?.host} onChange={onLayout} />
+              <fieldset className="options" disabled={state !== 'ready'}>
+                <legend>Background</legend>
+                <label className="choice wide"><input type="radio" name="bg" checked={!background} onChange={() => setBackground(null)} /><span>Your background</span></label>
+                {BACKGROUNDS.map((b) => (
+                  <label className="choice" key={b.name} title={b.name}>
+                    <input type="radio" name="bg" checked={background === b.colour} disabled={cutoutState === 'failed'} onChange={() => setBackground(b.colour)} />
+                    <span className="swatch" style={{ background: b.colour }}><span className="sr-only">{b.name}</span></span>
+                  </label>
+                ))}
+              </fieldset>
+              <p className="hint" role="status">
+                {cutoutState === 'failed' ? 'This device can’t change backgrounds.' : background && !active ? 'Getting the background ready…' : notice}
+              </p>
+              <div className="lobby-actions">
+                {closed ? (
+                  <>
+                    <p role="alert">This room is closed.</p>
+                    <button type="button" className="button primary big" onClick={onHome}>Go to the home page</button>
+                  </>
+                ) : (
+                  <>
+                    {room?.hosted && lobby && <LobbyPeople people={lobby.people} />}
+                    {room?.hosted && <InviteButton id={room.hosted.id} />}
+                    <button type="button" className={`button big${ready ? '' : ' primary'}`} disabled={!able} onClick={() => onReady(!ready)}>{ready ? 'Undo ready' : 'Ready'}</button>
+                  </>
+                )}
+              </div>
             </div>
           )}
-          {count === 0 && <div className="flash" />}
-        </div>
-
-        {shooting ? (
-          <div className="counter" role="timer" aria-live="assertive">
-            <span key={`${shots.length}-${count}`} className="numeral">{count || ''}</span>
-          </div>
-        ) : (
-          <div className="controls">
-            <LayoutPicker layouts={LAYOUTS} value={layout} onChange={onLayout} />
-            <fieldset className="options" disabled={state !== 'ready'}>
-              <legend>Background</legend>
-              <label className="choice wide"><input type="radio" name="bg" checked={!background} onChange={() => setBackground(null)} /><span>Your background</span></label>
-              {BACKGROUNDS.map((b) => (
-                <label className="choice" key={b.name} title={b.name}>
-                  <input type="radio" name="bg" checked={background === b.colour} disabled={cutoutState === 'failed'} onChange={() => setBackground(b.colour)} />
-                  <span className="swatch" style={{ background: b.colour }}><span className="sr-only">{b.name}</span></span>
-                </label>
-              ))}
-            </fieldset>
-            <p className="hint" role="status">
-              {cutoutState === 'failed' ? 'This device can’t change backgrounds.' : background && !active ? 'Getting the background ready…' : notice}
-            </p>
-            <button type="button" className="button primary big" disabled={state !== 'ready' || (!!background && !active)} onClick={shoot}>Take {inWords(layout.photos)} photos</button>
-          </div>
-        )}
-      </main>
+        </main>
+      )}
       {shooting && (
         <footer className="film" style={{ '--photos': layout.photos } as CSSProperties}>
           <div className="film-status">
@@ -185,7 +228,6 @@ export function Booth({ room, onRoom, onCancel, layout, onLayout, onDone, onLeav
           </ol>
         </footer>
       )}
-      {allowed && !room && <CreateRoom onCreated={onRoom} onClose={onCancel} />}
     </div>
   );
 }

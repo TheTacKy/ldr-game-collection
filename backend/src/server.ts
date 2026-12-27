@@ -30,16 +30,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, rooms: Rooms) {
   if (path === '/api/health') return req.method === 'GET' ? sendJson(res, 200, { status: 'ok' }) : notAllowed(res, 'GET');
   if (path === '/api/rooms') return req.method === 'POST' ? sendJson(res, 201, await rooms.create(await readJson(req))) : notAllowed(res, 'POST');
 
-  const id = /^\/api\/rooms\/([\w-]{36})$/.exec(path)?.[1];
+  const [, id, people] = /^\/api\/rooms\/([\w-]{36})(\/people)?$/.exec(path) ?? [];
   if (!id) return sendJson(res, 404, { error: 'Not found' });
-  const hostKey = req.headers.authorization?.replace(/^Bearer /, '') ?? '';
-  if (req.method === 'PUT') rooms.keep(id, hostKey);
-  else if (req.method === 'DELETE') rooms.close(id, hostKey);
-  else return notAllowed(res, 'PUT, DELETE');
+  if (people) return req.method === 'POST' ? sendJson(res, 201, rooms.join(id)) : notAllowed(res, 'POST');
+  const key = req.headers.authorization?.replace(/^Bearer /, '') ?? '';
+  if (req.method === 'PUT') return sendJson(res, 200, rooms.checkIn(id, key, await readJson(req)));
+  if (req.method !== 'DELETE') return notAllowed(res, 'PUT, DELETE');
+  rooms.leave(id, key);
   res.writeHead(204).end();
 }
 
-/** The room server. Hosts can open and close rooms; joining arrives in stage 2. */
+/** The room server. Hosts open rooms, and friends join with the invite link. */
 export function createApp(rooms = new Rooms()): Server {
   return createServer((req, res) => {
     handle(req, res, rooms).catch((error: unknown) => {
