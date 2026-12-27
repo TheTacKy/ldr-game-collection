@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { ChooseLayout } from '../components/ChooseLayout';
 import { CreateRoom, type Draft } from '../components/CreateRoom';
 import { JoinRoom } from '../components/JoinRoom';
-import { LayoutPicker } from '../components/LayoutPicker';
 import { InviteButton, LobbyPeople } from '../components/LobbyPeople';
 import { TopBar } from '../components/TopBar';
 import { Cutout } from '../lib/cutout';
 import { drawSquare, grabSquare, wait } from '../lib/draw';
-import { LAYOUTS, type Layout } from '../lib/layouts';
+import type { Layout } from '../lib/layouts';
 import type { Lobby, Room } from '../lib/room';
 import { toBlob } from '../lib/strip';
 import { useCamera, type CameraState } from '../lib/useCamera';
-import { useScrollUp } from '../lib/useScrollUp';
 
 const PREVIEW = 720;
 const MAX_PHOTO = 1200;
@@ -33,22 +32,24 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
   insecure: { title: 'The camera needs a secure page', fix: 'Open this site with an address that starts with https.' },
 };
 
-export type Stage = 'create' | 'lobby' | 'shoot';
+export type Stage = 'create' | 'layout' | 'lobby' | 'shoot';
 /** Long enough for the slide to finish before the countdown begins. */
 const SETTLE_MS = 1100;
 
 interface Props {
   draft: RefObject<Draft>;
   stage: Stage; room: Room | null; invite: string | null; lobby: Lobby | null; ready: boolean; closed: boolean;
+  onUp?: () => void; onDown: () => void;
   onRoom: (room: Room) => void; onHome: () => void; onReady: (ready: boolean) => void; onStop: () => void;
   layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void;
 }
 
-export function Booth({ draft, stage, room, invite, lobby, ready, closed, onRoom, onHome, onReady, onStop, layout, onLayout, onDone, onLeave }: Props) {
+export function Booth({ draft, stage, room, invite, lobby, ready, closed, onUp, onDown, onRoom, onHome, onReady, onStop, layout, onLayout, onDone, onLeave }: Props) {
   // The camera waits for the lobby, where people can see why it's needed.
-  const { videoRef, state, start } = useCamera(stage !== 'create');
-  const creating = stage === 'create' && !invite;
-  useScrollUp(creating, onHome);
+  // Once on, it stays on while they go back a page to change the layout.
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => { if (stage !== 'layout') setWanted(stage !== 'create'); }, [stage]);
+  const { videoRef, state, start } = useCamera(wanted);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const cutoutRef = useRef<Cutout | null>(null);
   const runRef = useRef<AbortController | null>(null);
@@ -165,19 +166,16 @@ export function Booth({ draft, stage, room, invite, lobby, ready, closed, onRoom
 
   return (
     <div className={`page booth${shooting ? ' is-shooting' : ''}`}>
-      <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
+      <TopBar onTitle={onLeave} onUp={onUp}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
       <video ref={videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
       {stage === 'create' ? (
         <main className="room-main">
-          {creating && (
-            <button type="button" className="up" onClick={onHome}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>Back up
-            </button>
-          )}
           <div className="room">
-            {invite ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} onCreated={onRoom} />}
+            {invite && !room ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} made={!!room} onNext={onDown} onCreated={onRoom} />}
           </div>
         </main>
+      ) : stage === 'layout' ? (
+        <ChooseLayout title={room?.title ?? ''} layout={layout} onLayout={onLayout} onNext={onDown} />
       ) : (
         <main className="booth-main">
           <div className="scene">
@@ -192,10 +190,13 @@ export function Booth({ draft, stage, room, invite, lobby, ready, closed, onRoom
           ) : (
             <div className="controls">
               <h1 className="room-title">{room?.title}</h1>
-              <LayoutPicker layouts={LAYOUTS} value={layout} disabled={!room?.host} onChange={onLayout} />
+              <p className="lobby-layout">Layout <span className="legend-value">{layout.name}</span></p>
               <fieldset className="options" disabled={state !== 'ready'}>
                 <legend>Background</legend>
-                <label className="choice wide"><input type="radio" name="bg" checked={!background} onChange={() => setBackground(null)} /><span>Your background</span></label>
+                <label className="choice" title="Original">
+                  <input type="radio" name="bg" checked={!background} onChange={() => setBackground(null)} />
+                  <span className="swatch hatched"><span className="sr-only">Original</span></span>
+                </label>
                 {BACKGROUNDS.map((b) => (
                   <label className="choice" key={b.name} title={b.name}>
                     <input type="radio" name="bg" checked={background === b.colour} disabled={cutoutState === 'failed'} onChange={() => setBackground(b.colour)} />

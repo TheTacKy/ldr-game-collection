@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EMPTY_DRAFT } from './components/CreateRoom';
+import { EMPTY_DRAFT, ROOM_FORM } from './components/CreateRoom';
 import { LeaveToast } from './components/LeaveToast';
 import { CLASSIC, LAYOUTS, type Layout } from './lib/layouts';
 import { invitedTo, linkRoom, type Lobby, type Room, type RoomLink } from './lib/room';
-import { slide } from './lib/slide';
+import { slide, type Direction } from './lib/slide';
 import { stripCaption } from './lib/strip';
+import { useScrollSteps } from './lib/useScrollSteps';
 import { Booth, type Stage } from './screens/Booth';
 import { Home } from './screens/Home';
 import { Pick } from './screens/Pick';
@@ -12,6 +13,7 @@ import { Result } from './screens/Result';
 
 export interface Photo { blob: Blob; url: string }
 type Screen = 'home' | Stage | 'pick' | 'result';
+const IN_ROOM: Screen[] = ['create', 'layout', 'lobby'];
 const BOOTH_HASH = '#booth';
 const startsInBooth = () => location.hash === BOOTH_HASH || !!invitedTo();
 
@@ -55,12 +57,12 @@ export function App() {
       if (screenRef.current === 'lobby' && !room.host) setLayout(LAYOUTS.find((l) => l.id === now.layout) ?? CLASSIC);
       if (now.round === round) return;
       round = now.round;
-      if (screenRef.current === 'lobby') startShoot();
+      if (IN_ROOM.includes(screenRef.current)) startShoot();
     }, () => { setClosed(true); setReady(false); });
     linkRef.current = link;
     return () => { linkRef.current = null; link.close(); };
   }, [room, startShoot]);
-  useEffect(() => { if (screen === 'lobby' && room?.host) linkRef.current?.say({ layout: layout.id }); }, [room, screen, layout]);
+  useEffect(() => { if (IN_ROOM.includes(screen) && room?.host) linkRef.current?.say({ layout: layout.id }); }, [room, screen, layout]);
   const sayReady = useCallback((now: boolean) => {
     if (now && !roomRef.current?.hosted) return startShoot();
     setReady(now);
@@ -102,6 +104,7 @@ export function App() {
   const stay = useCallback(() => setAsking(false), []);
   const goHome = () => {
     history.replaceState(null, '', location.pathname);
+    if (roomRef.current) draftRef.current = EMPTY_DRAFT;
     slide('up', () => {
       setAsking(false);
       clearPhotos();
@@ -112,12 +115,11 @@ export function App() {
   };
   const askToLeave = () => (room || photos.length ? setAsking(true) : goHome());
   const start = () => {
-    history.pushState(null, '', BOOTH_HASH);
+    if (location.hash !== BOOTH_HASH) history.pushState(null, '', BOOTH_HASH);
     slide('down', () => setScreen('create'));
   };
   const enterLobby = useCallback((made: Room) => {
-    draftRef.current = EMPTY_DRAFT;
-    slide('down', () => { setRoom(made); setScreen('lobby'); });
+    slide('down', () => { setRoom(made); setScreen(made.host ? 'layout' : 'lobby'); });
   }, []);
   const stopShoot = useCallback(() => slide('up', () => setScreen('lobby')), []);
   const retake = () => slide('up', () => { clearPhotos(); setScreen('lobby'); });
@@ -128,13 +130,33 @@ export function App() {
     slide('down', () => { setPhotos(photosRef.current); setScreen('pick'); });
   }, []);
 
+  // Where scrolling, or the Back up button, leads from here. Photos only ever start with Ready.
+  const canGoUp = !closed && !invite && (IN_ROOM.includes(screen) || screen === 'result');
+  const step = (direction: Direction) => {
+    if (asking) return;
+    const go = (to: Screen) => slide(direction, () => setScreen(to));
+    if (direction === 'up') {
+      if (!canGoUp) return;
+      if (screen === 'create') return room ? go('home') : goHome();
+      if (screen === 'layout') return go('create');
+      if (screen === 'result') return go('pick');
+      sayReady(false); // Nobody should be photographed while they're away from the lobby.
+      return go('layout');
+    }
+    if (screen === 'home') return start();
+    if (screen === 'create') return room ? go('layout') : (document.getElementById(ROOM_FORM) as HTMLFormElement | null)?.requestSubmit();
+    if (screen === 'layout') return go('lobby');
+    if (screen === 'pick' && picksShown.length === layout.slots) go('result');
+  };
+  useScrollSteps(step);
+
   return (
     <>
       {screen === 'home' && <Home onStart={start} />}
-      {(screen === 'create' || screen === 'lobby' || screen === 'shoot') && <Booth draft={draftRef} stage={screen} room={room} invite={invite} lobby={lobby} ready={ready} closed={closed} onRoom={enterLobby} onHome={goHome} onReady={sayReady} onStop={stopShoot} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
+      {(screen === 'create' || screen === 'layout' || screen === 'lobby' || screen === 'shoot') && <Booth onUp={canGoUp ? () => step('up') : undefined} onDown={() => step('down')} draft={draftRef} stage={screen} room={room} invite={invite} lobby={lobby} ready={ready} closed={closed} onRoom={enterLobby} onHome={goHome} onReady={sayReady} onStop={stopShoot} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
       {screen === 'pick' && <Pick photos={photos} picks={picksShown} layout={layout} caption={caption} onLayout={setLayout} onPick={setPicks} onDone={() => slide('down', () => setScreen('result'))} onRetake={retake} onLeave={askToLeave} />}
       {screen === 'result' && <Result photos={photos} picks={picksShown} layout={layout} caption={caption} onBack={() => slide('up', () => setScreen('pick'))} onRetake={retake} onLeave={askToLeave} />}
-      {asking && screen !== 'home' && <LeaveToast inRoom={!!room?.hosted && room.host} onStay={stay} onLeave={goHome} />}
+      {asking && <LeaveToast inRoom={!!room?.hosted && room.host} onStay={stay} onLeave={goHome} />}
     </>
   );
 }

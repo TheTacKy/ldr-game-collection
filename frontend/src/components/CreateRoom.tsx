@@ -13,8 +13,13 @@ const ICONS: Record<RoomSize, ReactNode> = {
 export interface Draft { size: RoomSize; title: string; password: string }
 export const EMPTY_DRAFT: Draft = { size: 2, title: '', password: '' };
 
-/** The draft outlives this form, so going back up and returning loses nothing. */
-export function CreateRoom({ draft, onCreated }: { draft: RefObject<Draft>; onCreated: (room: Room) => void }) {
+export const ROOM_FORM = 'room-form';
+
+/**
+ * The draft outlives this form, so going back up and returning loses nothing.
+ * Once the room is made its details are fixed, and the form only leads on.
+ */
+export function CreateRoom({ draft, made, onCreated, onNext }: { draft: RefObject<Draft>; made: boolean; onNext: () => void; onCreated: (room: Room) => void }) {
   const [size, setSize] = useState(draft.current.size);
   const [title, setTitle] = useState(draft.current.title);
   const [password, setPassword] = useState(draft.current.password);
@@ -26,9 +31,9 @@ export function CreateRoom({ draft, onCreated }: { draft: RefObject<Draft>; onCr
   useEffect(() => { draft.current = { size, title, password }; }, [draft, size, title, password]);
   useEffect(() => {
     liveRef.current = true;
-    titleRef.current?.focus({ preventScroll: true });
+    if (!made) titleRef.current?.focus({ preventScroll: true });
     return () => { liveRef.current = false; };
-  }, []);
+  }, [made]);
 
   function show(found: RoomProblem) {
     setProblem(found);
@@ -38,6 +43,7 @@ export function CreateRoom({ draft, onCreated }: { draft: RefObject<Draft>; onCr
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (made) return onNext();
     const name = title.trim();
     if (!name) return show(new RoomProblem('Add a title.', 'title'));
     // Nobody joins a shared camera, so there is nothing to open on the server.
@@ -60,9 +66,9 @@ export function CreateRoom({ draft, onCreated }: { draft: RefObject<Draft>; onCr
   const wrong = (field: 'title' | 'password') => problem?.field === field
     ? { 'aria-invalid': true, 'aria-describedby': `${field}-problem` } : {};
   return (
-      <form onSubmit={submit} noValidate>
+      <form id={ROOM_FORM} onSubmit={submit} noValidate>
         <h1>Create your room</h1>
-        <fieldset className="sizes" disabled={busy}>
+        <fieldset className="sizes" disabled={busy || made}>
           <legend className="sr-only">Who’s taking photos</legend>
           {SIZES.map(({ size: value, name }) => (
             <label className="choice" key={value}>
@@ -73,16 +79,16 @@ export function CreateRoom({ draft, onCreated }: { draft: RefObject<Draft>; onCr
         </fieldset>
         <div className="field">
           <label htmlFor="room-title">Title</label>
-          <input id="room-title" ref={titleRef} value={title} maxLength={TITLE_MAX} autoComplete="off" onChange={(e) => setTitle(e.target.value)} {...wrong('title')} />
+          <input id="room-title" ref={titleRef} value={title} disabled={made} maxLength={TITLE_MAX} autoComplete="off" onChange={(e) => setTitle(e.target.value)} {...wrong('title')} />
           {note('title')}
         </div>
         <div className="field">
           <label htmlFor="room-password">Password <span>(optional)</span></label>
-          <input id="room-password" ref={passwordRef} value={size === 1 ? '' : password} disabled={size === 1} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => setPassword(e.target.value)} {...wrong('password')} />
+          <input id="room-password" ref={passwordRef} value={size === 1 ? '' : password} disabled={made || size === 1} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => setPassword(e.target.value)} {...wrong('password')} />
           {note('password')}
         </div>
         {note(null)}
-        <button type="submit" className="button primary big" disabled={busy}>{busy ? 'Creating room…' : 'Create room'}</button>
+        <button type="submit" className="button primary big" disabled={busy}>{made ? 'Continue' : busy ? 'Creating room…' : 'Create room'}</button>
       </form>
   );
 }
