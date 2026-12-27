@@ -2,7 +2,7 @@
 
 Take a photo strip together, even when you're apart.
 
-**So far:** create a room, invite friends by link, wait in the lobby until everyone is ready, then a countdown. Each person still photographs their own camera; combining everyone into one picture comes next. After that, pick your best photos and download the strip. Layouts run from a single shot to 3 × 3, plus the classic strip of four. The booth takes two more photos than the layout needs. You can keep your real background or swap it for a plain colour.
+Make a room and send its link, such as `/booth/7k2m9xq4hd`. Friends open it on their own devices and appear next to you in one live picture, in somebody's real room or on a plain colour. Once everybody is ready, one countdown fires every camera at the same moment. Pick the best photos together, then download the strip and all the photos. Friends in one place can share a camera instead. Layouts run from a single shot to 3 × 3.
 
 ## Run it
 
@@ -15,16 +15,33 @@ npm run dev
 
 Open http://localhost:5173 and allow the camera.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Runs the site (5173) and the room server (3001) |
-| `npm test` | Runs all tests |
-| `npm run typecheck` | Checks types |
-| `npm run build` | Builds both for production |
+| Command             | What it does                                    |
+| ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Runs the site (5173) and the room server (3001) |
+| `npm test`          | Runs all tests                                  |
+| `npm run typecheck` | Checks types                                    |
+| `npm run build`     | Builds both for production                      |
 
 ## Layout
 
 - `frontend/` React and TypeScript, built with Vite
-- `backend/` Node.js room server. Hosts open a room with a title, a size (two people or 2+) and an optional password. A shared camera never touches it. Friends join with the invite link, and photos start once everybody is ready. Rooms live in memory and close when the host leaves, or after five minutes without them
+- `backend/` Node.js room server. It holds the rooms, says who is ready, and starts the countdown on every device at once. Rooms live in memory, so a restart closes them. A shared camera never touches it
 
-Photos stay in the browser tab and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
+Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
+
+## Room codes
+
+Each code is ten letters and digits, made with HMAC-SHA-256 from a random id and a secret that only the running server knows. That gives 2⁵⁰ possibilities. Anyone with the link can join while there is space, and the host can remove people.
+
+## Before putting it online
+
+- **HTTPS is required.** Browsers only allow the camera on secure pages.
+- Send every address that isn't a file, such as `/booth/<code>`, to `index.html`.
+- Send `/api` to the room server, including WebSocket connections. Run exactly one copy of it.
+- Set up a TURN server, for networks that block direct video. Without one, some friends can't connect.
+
+| Setting            | For                                                                                               | Default                     |
+| ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------- |
+| `API_PORT`, `HOST` | Where the room server listens                                                                     | `3001`, `127.0.0.1`         |
+| `TRUST_PROXY=1`    | Set when the room server is behind a load balancer, so limits count visitors and not the balancer | off                         |
+| `VITE_ICE_SERVERS` | STUN and TURN servers as JSON, set when building the frontend                                     | Google's public STUN server |

@@ -34,7 +34,8 @@ export function useScrollSteps(onStep: (direction: Direction) => void) {
     const scroll = { direction: '' as Direction | '', start: 0, last: 0, size: 0, travelled: 0, used: false };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // Zooming, or sideways.
-      const direction = e.deltaY > 0 ? 'down' : 'up', now = e.timeStamp;
+      const direction = e.deltaY > 0 ? 'down' : 'up',
+        now = e.timeStamp;
       const size = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1);
       // Trackpads glide on after the fingers lift, fading out. A sudden jump in speed is a new push.
       const pushed = now - scroll.start > 300 && size > 30 && size > scroll.size * 2;
@@ -46,20 +47,30 @@ export function useScrollSteps(onStep: (direction: Direction) => void) {
       scroll.size = size;
       if (scroll.used) return;
       scroll.travelled += size;
-      if (scroll.travelled >= WHEEL) { scroll.used = true; ask(direction); }
+      if (scroll.travelled >= WHEEL) {
+        scroll.used = true;
+        ask(direction);
+      }
     };
 
     let touch: { y: number; up: boolean; down: boolean } | null = null;
     const onStart = (e: TouchEvent) => {
       const sliding = isSliding();
-      touch = e.touches.length === 1 ? { y: e.touches[0]!.clientY, up: sliding || atEdge('up'), down: sliding || atEdge('down') } : null;
+      touch =
+        e.touches.length === 1
+          ? { y: e.touches[0]!.clientY, up: sliding || atEdge('up'), down: sliding || atEdge('down') }
+          : null;
     };
     const onMove = (e: TouchEvent) => {
       if (!touch) return;
-      if (e.touches.length !== 1) { touch = null; return; }
+      if (e.touches.length !== 1) {
+        touch = null;
+        return;
+      }
       const moved = e.touches[0]!.clientY - touch.y;
       if (Math.abs(moved) < SWIPE) return;
-      const direction = moved > 0 ? 'up' : 'down', allowed = touch[direction];
+      const direction = moved > 0 ? 'up' : 'down',
+        allowed = touch[direction];
       touch = null;
       if (allowed) ask(direction);
     };

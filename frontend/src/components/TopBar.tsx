@@ -1,16 +1,23 @@
-import type { ReactNode } from 'react';
 import { StepButton } from './StepButton';
 
 export const APP_NAME = 'Photobooth';
 
-export function TopBar({ onTitle, onUp, children }: { onUp?: () => void; onTitle?: () => void; children?: ReactNode }) {
+export function TopBar({ onUp, onLeave }: { onUp?: () => void; onLeave?: () => void }) {
   return (
     <header className="topbar">
-      {onTitle ? <button type="button" className="wordmark" onClick={onTitle}>{APP_NAME}</button> : <span className="wordmark">{APP_NAME}</span>}
-      {onUp && (
-        <StepButton direction="up" onStep={onUp} />
+      {onLeave ? (
+        <button type="button" className="wordmark" onClick={onLeave}>
+          {APP_NAME}
+        </button>
+      ) : (
+        <span className="wordmark">{APP_NAME}</span>
       )}
-      {children}
+      {onUp && <StepButton direction="up" onStep={onUp} />}
+      {onLeave && (
+        <button type="button" className="button small" onClick={onLeave}>
+          Leave
+        </button>
+      )}
     </header>
   );
 }

@@ -1,0 +1,121 @@
+:root {
+  /* One neutral family: cool greys with charcoal doing the work. The photos bring the colour. */
+  --paper: #f4f5f5;
+  --surface: #fff;
+  --ink: #1c1e20;
+  --soft-ink: #575d61;
+  --line: #c9ced0;
+  --wash: #e5e8e8;
+  --problem: #a3262a;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --pad: clamp(20px, 5vw, 72px);
+  color: var(--ink);
+  background: var(--paper);
+  accent-color: var(--ink);
+  font:
+    500 1rem/1.5 'Schibsted Grotesk Variable',
+    sans-serif;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  overscroll-behavior-y: contain;
+}
+body,
+h1,
+h2,
+p,
+ul,
+ol,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+img,
+svg,
+canvas {
+  display: block;
+  width: 100%;
+}
+[hidden] {
+  display: none !important;
+}
+::selection {
+  background: var(--ink);
+  color: #fff;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+h1 {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+h2,
+legend {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.page {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 68px;
+  padding: 12px var(--pad);
+}
+button.wordmark {
+  min-height: 44px;
+  margin-left: -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.wordmark:hover {
+  background: var(--wash);
+}
+.wordmark {
+  font-weight: 750;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar .button {
+  flex: none;
+  margin-left: 16px;
+}

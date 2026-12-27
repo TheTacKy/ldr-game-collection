@@ -1,0 +1,45 @@
+/* One long page: each part arrives from below while the bar at the top stays put. */
+.topbar {
+  view-transition-name: topbar;
+  background: var(--paper);
+}
+::view-transition-group(topbar) {
+  z-index: 1;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: 0.95s cubic-bezier(0.7, 0, 0.15, 1) both;
+}
+[data-slide='down']::view-transition-old(root) {
+  animation-name: above-out;
+}
+[data-slide='down']::view-transition-new(root) {
+  animation-name: below-in;
+}
+[data-slide='up']::view-transition-old(root) {
+  animation-name: below-out;
+}
+[data-slide='up']::view-transition-new(root) {
+  animation-name: above-in;
+}
+@keyframes above-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes above-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+@keyframes below-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes below-in {
+  from {
+    transform: translateY(100%);
+  }
+}

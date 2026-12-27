@@ -1,0 +1,120 @@
+.is-shooting .scene {
+  width: min(calc(100dvh - 240px), 56vw);
+  min-width: 280px;
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: flash 0.7s var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
+}
+.counter {
+  display: grid;
+  place-items: center;
+  min-height: 1em;
+}
+.numeral {
+  font-size: clamp(8rem, 24vw, 21rem);
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  animation: land 0.5s var(--ease);
+  min-height: 0.8em;
+}
+@keyframes land {
+  from {
+    transform: scale(1.25);
+    filter: blur(6px);
+    opacity: 0.3;
+  }
+}
+.film {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 14px var(--pad) 22px;
+  border-top: 1.5px solid var(--ink);
+}
+.film-status {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 1.2rem;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.film ol {
+  display: grid;
+  grid-template-columns: repeat(var(--photos), minmax(0, 78px));
+  gap: 8px;
+}
+.film li {
+  width: 78px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  border-radius: 4px;
+  overflow: hidden;
+  color: var(--soft-ink);
+  font-weight: 650;
+}
+.film li.is-next {
+  box-shadow: inset 0 0 0 3px var(--ink);
+  color: var(--ink);
+}
+.counter p {
+  font-size: 1.5rem;
+  font-weight: 650;
+  text-wrap: balance;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .scene,
+  .is-shooting .scene {
+    width: min(100%, 58dvh);
+    justify-self: center;
+    min-width: 0;
+  }
+  .is-shooting .booth-main {
+    gap: 0;
+  }
+  .counter {
+    padding: 18px 0;
+  }
+  .numeral {
+    font-size: min(38vw, 17dvh);
+  }
+  .film {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .film-status {
+    justify-content: space-between;
+  }
+  .film ol {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .film li {
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .numeral {
+    animation: none;
+  }
+  .flash {
+    animation-duration: 0.01s;
+  }
+}

@@ -1,0 +1,41 @@
+.strip {
+  container-type: inline-size;
+}
+.strip-paper {
+  background: var(--frame);
+  color: var(--frame-ink);
+  padding: var(--margin) var(--margin) 0;
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: var(--gap);
+  box-shadow:
+    0 1px 2px rgb(28 30 32 / 0.14),
+    0 18px 40px -12px rgb(28 30 32 / 0.28);
+}
+.strip-slot {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--wash);
+  display: grid;
+  place-items: center;
+}
+.strip-slot > img {
+  height: 100%;
+  object-fit: cover;
+}
+.strip-caption {
+  grid-column: 1 / -1;
+  height: var(--footer);
+  margin-top: calc(var(--gap) * -1);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  font-size: var(--caption);
+  line-height: 1.2;
+}
+.strip-caption span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

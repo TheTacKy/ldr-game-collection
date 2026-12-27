@@ -1,132 +1,273 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
-import type { AddressInfo } from 'node:net';
-import { GUEST_IDLE_MS, IDLE_MS, MAX_PEOPLE, Rooms, type Joined, type Lobby } from './rooms.js';
-import { createApp } from './server.js';
+import { test } from 'node:test';
+import { newCode, readCode } from './codes.js';
+import { RoomError } from './errors.js';
+import { GIVE_WAY_MS, GUEST_AWAY_MS, HOST_AWAY_MS, MAX_PEOPLE, NEVER_CAME_MS, START_DELAY_MS } from './room.js';
+import { Rooms } from './rooms.js';
 
+interface Message {
+  type: string;
+  [key: string]: any;
+}
 let clock = 0;
 const rooms = new Rooms(() => clock);
-const app = createApp(rooms);
-let base = '';
-before(async () => {
-  await new Promise<void>((done) => app.listen(0, '127.0.0.1', done));
-  base = `http://127.0.0.1:${(app.address() as AddressInfo).port}/api/rooms`;
-});
-after(() => app.close());
+const open = (title = 'Room', size: 2 | '2+' = 2) => rooms.create({ title, size });
+type Seat = ReturnType<typeof open>;
 
-const post = (body: string | object | null) => fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body && { size: 2, ...body }) });
-const as = (method: string, who: Joined, body?: object, key = who.key) => fetch(`${base}/${who.id}`, { method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
-const open = async (title: string, size: 2 | '2+' = 2) => await (await post({ title, size })).json() as Joined;
-const join = (room: Joined) => fetch(`${base}/${room.id}/people`, { method: 'POST' });
-const joined = async (room: Joined) => await (await join(room)).json() as Joined;
-const checkIn = async (who: Joined, body: object = {}) => await (await as('PUT', who, body)).json() as Lobby;
-const failure = async (res: Response) => { const { field } = await res.json() as { field: string | null }; return [res.status, field]; };
+/** Connects a person and records everything they are sent. */
+function connect(seat: Seat) {
+  const inbox: Message[] = [];
+  let shut = false;
+  const live = rooms.connect(seat.code, seat.key, {
+    send: (m) => inbox.push(m as Message),
+    close: () => {
+      shut = true;
+    },
+  });
+  const last = (type: string) => inbox.findLast((m) => m.type === type);
+  return {
+    ...live,
+    inbox,
+    last,
+    isShut: () => shut,
+    ready: (round = 0) => live.receive({ type: 'ready', ready: true, round }),
+  };
+}
+const refused =
+  (status: number, field: string | null = null) =>
+  (e: unknown) =>
+    e instanceof RoomError && e.status === status && e.field === field;
 
-test('a password is optional', async () => {
-  const made = await post({ title: '  Beach \n day ' });
-  assert.equal(made.status, 201);
-  const room = await made.json() as Joined;
-  assert.equal(room.title, 'Beach day');
-  assert.equal((await post({ title: 'Locked', password: 'sunny' })).status, 201);
+test('codes mix letters and digits, never repeat, and forgive look-alikes', () => {
+  const codes = Array.from({ length: 5000 }, newCode);
+  assert.equal(new Set(codes).size, codes.length);
+  for (const code of codes) assert.match(code, /^(?=.*\d)(?=.*[a-z])[0-9a-hjkmnp-tv-z]{10}$/);
+  assert.equal(readCode('ABCDEFGHIO'), 'abcdefgh10');
+  for (const bad of ['', 'short', '../../../x', 'abcdefgh1u']) assert.equal(readCode(bad), null);
 });
-test('the plain password is never kept or sent back', async () => {
-  const text = await (await post({ title: 'Secret', password: 'marmalade' })).text();
-  assert.ok(!text.includes('marmalade'));
-  const stored = (rooms as unknown as { rooms: Map<string, unknown> }).rooms;
-  assert.ok(!JSON.stringify([...stored.values()]).includes('marmalade'));
+test('bad details name the field to fix', () => {
+  assert.equal(open('  Beach \n day ').title, 'Beach day');
+  assert.throws(() => open('   '), refused(400, 'title'));
+  assert.throws(() => open('x'.repeat(31)), refused(400, 'title'));
+  for (const size of [1, 3, '2', null]) assert.throws(() => rooms.create({ title: 'Size', size }), refused(400));
+  assert.throws(() => rooms.create(null), refused(400, 'title'));
 });
-test('bad details name the field to fix', async () => {
-  assert.deepEqual(await failure(await post({ title: '   ' })), [400, 'title']);
-  assert.deepEqual(await failure(await post({ title: 'x'.repeat(31) })), [400, 'title']);
-  assert.deepEqual(await failure(await post({ title: 'Short', password: 'abc' })), [400, 'password']);
-  assert.deepEqual(await failure(await post({ title: 'Odd', password: 1234 })), [400, 'password']);
-  assert.deepEqual(await failure(await post(null)), [400, 'title']);
-});
-test('a room is for two people or 2+', async () => {
-  const more = await (await post({ title: 'More', size: '2+' })).json() as Joined;
-  assert.equal(more.size, '2+');
-  for (const size of [1, 3, 4, '2', null]) assert.deepEqual(await failure(await post({ title: 'Size', size })), [400, null]);
-});
-test('two open rooms cannot share a title, even at the same moment', async () => {
-  const both = await Promise.all([post({ title: 'Twins', password: 'first' }), post({ title: 'TWINS', password: 'second' })]);
-  assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
-});
-test('only the host can close a room, and its title is then free', async () => {
-  const room = await (await post({ title: 'Mine' })).json() as Joined;
-  assert.equal((await as('DELETE', room, undefined, 'wrong')).status, 404);
-  assert.equal((await post({ title: 'Mine' })).status, 409);
-  assert.equal((await as('DELETE', room)).status, 204);
-  assert.equal((await post({ title: 'Mine' })).status, 201);
-});
-test('idle rooms close after five minutes unless the host is still there', async () => {
-  const kept = await (await post({ title: 'Kept' })).json() as Joined;
-  await post({ title: 'Left' });
-  clock += IDLE_MS - 1;
-  assert.equal((await as('PUT', kept, {})).status, 200);
-  clock += 1;
-  assert.equal((await post({ title: 'Left' })).status, 201);
-  assert.equal((await post({ title: 'Kept' })).status, 409);
-});
-test('unreadable, oversized and wrongly typed requests are refused', async () => {
-  assert.equal((await post('{oops')).status, 400);
-  assert.equal((await post({ title: 'x'.repeat(5000) })).status, 413);
-  assert.equal((await fetch(base, { method: 'POST', body: 'title=x' })).status, 415);
-  assert.equal((await fetch(base)).status, 405);
-});
-test('friends join by link until the room is full', async () => {
-  const pair = await open('Pair');
-  const friend = await joined(pair);
-  assert.deepEqual([friend.title, friend.id], ['Pair', pair.id]);
+test('friends join by code until the room is full', () => {
+  const pair = open('Pair'),
+    friend = rooms.join(pair.code.toUpperCase());
+  assert.deepEqual([friend.title, friend.host, friend.code], ['Pair', false, pair.code]);
   assert.notEqual(friend.key, pair.key);
-  assert.deepEqual(await failure(await join(pair)), [409, null]);
-  const group = await open('Group', '2+');
-  for (let i = 1; i < MAX_PEOPLE; i++) assert.equal((await join(group)).status, 201);
-  assert.equal((await join(group)).status, 409);
-  assert.equal((await join({ ...pair, id: pair.id.replace(/./g, 'a') })).status, 404);
+  assert.throws(() => rooms.join(pair.code), refused(409));
+  const group = open('Group', '2+');
+  for (let i = 1; i < MAX_PEOPLE; i++) rooms.join(group.code);
+  assert.throws(() => rooms.join(group.code), refused(409));
+  assert.throws(() => rooms.join(newCode()), refused(404));
 });
-test('photos start once everybody is ready, and never with one person', async () => {
-  const host = await open('Go');
-  assert.equal((await checkIn(host, { ready: true, round: 0 })).round, 0);
-  const friend = await joined(host);
-  const waiting = await checkIn(friend, { ready: false, round: 0 });
-  assert.deepEqual(waiting.people.map((p) => [p.host, p.ready, p.you]), [[true, true, false], [false, false, true]]);
-  assert.equal((await checkIn(friend, { ready: true, round: 0 })).round, 1);
-  const late = await checkIn(host, { ready: true, round: 0 });
-  assert.equal(late.round, 1);
-  assert.ok(late.people.every((p) => !p.ready));
+test('photos start together once everybody is ready, and never with one person', () => {
+  const seat = open(),
+    host = connect(seat);
+  host.ready();
+  assert.equal(host.last('start'), undefined);
+  const friend = connect(rooms.join(seat.code));
+  friend.ready();
+  const start = host.last('start')!;
+  assert.deepEqual([start.round, start.at, start.people.length], [1, clock + START_DELAY_MS, 2]);
+  assert.deepEqual(friend.last('start'), start);
+  assert.ok(host.last('lobby')!.people.every((p: { ready: boolean }) => !p.ready));
+  host.ready(0); // Late, from the round that already started.
+  assert.equal(host.last('lobby')!.people[0].ready, false);
 });
-test('only the host chooses the layout', async () => {
-  const host = await open('Layouts');
-  const friend = await joined(host);
-  assert.equal((await checkIn(host, { layout: '3x3' })).layout, '3x3');
-  assert.equal((await checkIn(friend, { layout: '1x1' })).layout, '3x3');
-  assert.equal((await checkIn(host, { layout: '<b>' })).layout, '3x3');
+test('only the host chooses the strip, and nonsense is ignored', () => {
+  const seat = open(),
+    host = connect(seat),
+    friend = connect(rooms.join(seat.code));
+  host.receive({
+    type: 'strip',
+    strip: { layout: '3x3', title: false, date: true },
+  });
+  assert.deepEqual(friend.last('lobby')!.strip, {
+    layout: '3x3',
+    title: false,
+    date: true,
+  });
+  friend.receive({ type: 'strip', strip: { layout: '1x1' } });
+  host.receive({ type: 'strip', strip: { layout: '<b>' } });
+  for (const junk of [null, 4, 'x', {}, { type: 'nope' }]) host.receive(junk);
+  friend.receive({ type: 'ready', ready: false, round: 0 });
+  assert.equal(host.last('lobby')!.strip.layout, '3x3');
 });
-test('a guest can leave or go quiet, but the host leaving closes the room', async () => {
-  const host = await open('Leaving');
-  const first = await joined(host);
-  assert.equal((await as('DELETE', first)).status, 204);
-  assert.equal((await checkIn(host)).people.length, 1);
-  await joined(host);
-  clock += GUEST_IDLE_MS;
-  assert.equal((await checkIn(host)).people.length, 1);
-  const last = await joined(host);
-  assert.equal((await as('DELETE', host)).status, 204);
-  assert.equal((await as('PUT', last, {})).status, 404);
+test('scene changes reach the others, and only valid parts are kept', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = rooms.join(seat.code),
+    friend = connect(guest);
+  friend.receive({
+    type: 'scene',
+    change: {
+      background: '#cdd3d5',
+      place: { id: guest.you, x: 0.2, y: 0.1, size: 0.8 },
+    },
+  });
+  assert.deepEqual(host.last('scene')!.change, {
+    background: '#cdd3d5',
+    place: { id: guest.you, x: 0.2, y: 0.1, size: 0.8 },
+  });
+  assert.equal(friend.last('scene'), undefined);
+  const before = host.inbox.length;
+  for (const change of [
+    { background: 'url(x)' },
+    { room: 'nobody' },
+    { place: { id: guest.you, x: 99, y: 0, size: 1 } },
+    { place: { id: '__proto__', x: 0, y: 0, size: 1 } },
+  ])
+    friend.receive({ type: 'scene', change });
+  assert.equal(host.inbox.length, before);
 });
-test('the host can change the title, size and password while friends stay', async () => {
-  const host = await open('Before');
-  const friend = await joined(host);
-  const patch = (who: Joined, body: object) => as('PATCH', who, { size: 2, ...body });
-  assert.equal((await patch(host, { title: 'After', size: '2+', password: 'sunny' })).status, 200);
-  assert.equal((await checkIn(friend)).title, 'After');
-  assert.equal((await post({ title: 'Before' })).status, 201);
-  assert.deepEqual(await failure(await patch(host, { title: 'before' })), [409, 'title']);
-  assert.equal((await patch(host, { title: 'AFTER', size: '2+' })).status, 200);
-  assert.deepEqual(await failure(await patch(host, { title: 'After', password: 'abc' })), [400, 'password']);
-  assert.equal((await patch(friend, { title: 'Mine now' })).status, 403);
-  assert.equal((await join(host)).status, 201);
-  assert.deepEqual(await failure(await patch(host, { title: 'After', size: 2 })), [409, null]);
-  assert.equal((await as('DELETE', host)).status, 204);
-  assert.equal((await post({ title: 'After' })).status, 201);
+test('video set-up messages go only to the person named', () => {
+  const seat = open('Three', '2+'),
+    host = connect(seat);
+  const a = rooms.join(seat.code),
+    b = rooms.join(seat.code);
+  const first = connect(a),
+    second = connect(b);
+  host.receive({ type: 'signal', to: a.you, data: { hi: 1 } });
+  assert.deepEqual(first.last('signal'), {
+    type: 'signal',
+    from: seat.you,
+    data: { hi: 1 },
+  });
+  assert.equal(second.last('signal'), undefined);
+});
+test('the host can change the details while friends stay', () => {
+  const seat = open('Before'),
+    guest = rooms.join(seat.code),
+    friend = connect(guest);
+  assert.deepEqual(rooms.change(seat.code, seat.key, { title: 'After', size: '2+' }), { title: 'After', size: '2+' });
+  assert.equal(friend.last('lobby')!.title, 'After');
+  assert.throws(() => rooms.change(guest.code, guest.key, { title: 'Mine', size: 2 }), refused(403));
+  rooms.join(seat.code);
+  assert.throws(() => rooms.change(seat.code, seat.key, { title: 'After', size: 2 }), refused(409));
+});
+test('a dropped connection keeps its place for a while', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = rooms.join(seat.code),
+    friend = connect(guest);
+  friend.ready();
+  friend.disconnect();
+  assert.deepEqual([host.last('lobby')!.people[1].here, host.last('lobby')!.people[1].ready], [false, false]);
+  assert.equal(rooms.resume(guest.code, guest.key).you, guest.you);
+  const back = connect(guest);
+  assert.equal(back.last('lobby')!.people[1].session, 2);
+  back.disconnect();
+  clock += GUEST_AWAY_MS;
+  rooms.sweep();
+  assert.equal(host.last('lobby')!.people.length, 1);
+  assert.throws(() => rooms.resume(guest.code, guest.key), refused(404));
+});
+test('the room closes when the host leaves, or stays away too long', () => {
+  const first = open(),
+    friend = connect(rooms.join(first.code));
+  assert.throws(() => rooms.leave(first.code, 'wrong'), refused(404));
+  rooms.leave(first.code, first.key);
+  assert.ok(friend.last('closed') && friend.isShut());
+  const second = open();
+  connect(second).disconnect();
+  clock += HOST_AWAY_MS - 1;
+  rooms.sweep();
+  assert.ok(rooms.resume(second.code, second.key));
+  clock += 1;
+  rooms.sweep();
+  assert.throws(() => rooms.join(second.code), refused(404));
+});
+test('opening the same place twice keeps the newest', () => {
+  const seat = open(),
+    old = connect(seat),
+    recent = connect(seat);
+  old.disconnect();
+  assert.ok(old.isShut() && old.last('replaced'));
+  assert.equal(recent.last('lobby')!.people[0].here, true);
+});
+test('stopping and picking reach the others, for the current round only', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = rooms.join(seat.code),
+    friend = connect(guest),
+    friendId = guest.you;
+  host.ready();
+  friend.ready();
+  for (const round of [0, 1]) {
+    friend.receive({ type: 'picks', round, picks: [2, 0], layout: '1x2' });
+    friend.receive({ type: 'stop', round });
+  }
+  assert.equal(host.inbox.filter((m) => m.type === 'picks' || m.type === 'stop').length, 2);
+  assert.deepEqual(host.last('picks'), {
+    type: 'picks',
+    from: friendId,
+    round: 1,
+    picks: [2, 0],
+    layout: '1x2',
+  });
+  friend.receive({ type: 'picks', round: 1, picks: ['x'], layout: '1x2' });
+  assert.deepEqual(host.last('picks')!.picks, [2, 0]);
+});
+test('only the host can remove someone', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = rooms.join(seat.code),
+    friend = connect(guest);
+  friend.receive({ type: 'remove', id: seat.you });
+  host.receive({ type: 'remove', id: seat.you });
+  assert.equal(host.last('lobby')!.people.length, 2);
+  host.receive({ type: 'remove', id: guest.you });
+  assert.ok(friend.last('removed') && friend.isShut());
+  assert.equal(host.last('lobby')!.people.length, 1);
+  assert.throws(() => rooms.resume(guest.code, guest.key), refused(404));
+});
+
+test('when two people pick at once, everybody ends on the same photos', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = rooms.join(seat.code),
+    friend = connect(guest);
+  host.ready();
+  friend.ready();
+  host.receive({ type: 'picks', round: 1, picks: [0], layout: '1x1' });
+  friend.receive({ type: 'picks', round: 1, picks: [2], layout: '1x1' });
+  assert.deepEqual(host.last('picks'), friend.last('picks'));
+  assert.deepEqual(connect(guest).last('lobby')!.picked, { picks: [2], layout: '1x1' });
+});
+test('photos start when the last person being waited for goes', () => {
+  const seat = open('Three', '2+'),
+    host = connect(seat),
+    friend = connect(rooms.join(seat.code)),
+    slow = rooms.join(seat.code);
+  connect(slow);
+  host.ready();
+  friend.ready();
+  assert.equal(host.last('start'), undefined);
+  rooms.leave(slow.code, slow.key);
+  assert.equal(host.last('start')!.people.length, 2);
+});
+test('a removed person can do nothing more', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = rooms.join(seat.code),
+    friend = connect(guest);
+  host.receive({ type: 'remove', id: guest.you });
+  const before = host.inbox.length;
+  friend.receive({ type: 'scene', change: { background: '#000000' } });
+  assert.equal(host.inbox.length, before);
+});
+test('places of people who never came, or are away from a full room, are given up', () => {
+  const seat = open();
+  connect(seat);
+  rooms.join(seat.code);
+  clock += NEVER_CAME_MS;
+  rooms.sweep();
+  const friend = connect(rooms.join(seat.code));
+  friend.disconnect();
+  assert.throws(() => rooms.join(seat.code), refused(409));
+  clock += GIVE_WAY_MS;
+  assert.ok(rooms.join(seat.code));
 });

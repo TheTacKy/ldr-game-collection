@@ -1,81 +1,160 @@
+import type { Scene } from './scene';
+
 /** Who the room is for. 1 is a single shared camera. */
 export type RoomSize = 1 | 2 | '2+';
 export const SIZES: readonly { size: RoomSize; name: string }[] = [
-  { size: 1, name: 'Shared camera' }, { size: 2, name: 'Two people' }, { size: '2+', name: '2+ people' },
+  { size: 1, name: 'Shared camera' },
+  { size: 2, name: 'Two people' },
+  { size: '2+', name: '2+ people' },
 ];
-/** `hosted` is missing for a shared camera, which never touches the server. */
-export interface Room { title: string; size: RoomSize; host: boolean; password?: string; hosted?: { id: string; key: string; round: number } }
-export interface Person { id: string; host: boolean; ready: boolean; you: boolean }
-export interface Lobby { title: string; round: number; layout: string; people: Person[] }
 export const TITLE_MAX = 30;
-const CHECK_IN_EVERY = 1000;
-const JOIN_HASH = '#join=';
+
+/** A place in a room on the server. The key proves it's ours. */
+export interface Seat {
+  code: string;
+  key: string;
+  you: string;
+}
+/** `seat` is missing for a shared camera, which never touches the server. */
+export interface Room {
+  title: string;
+  size: RoomSize;
+  host: boolean;
+  seat?: Seat;
+  resumed?: boolean;
+}
+
+export interface Person {
+  id: string;
+  host: boolean;
+  ready: boolean;
+  here: boolean;
+  session: number;
+}
+/** What goes on the strip: its layout, and the small print under the photos. */
+export interface StripChoice {
+  layout: string;
+  title: boolean;
+  date: boolean;
+}
+export interface Lobby {
+  title: string;
+  strip: StripChoice;
+  scene: Scene;
+  round: number;
+  picked: { picks: number[]; layout: string } | null;
+  people: Person[];
+}
+/** Everything needed to take one set of photos in step with everybody else. */
+export interface Start {
+  round: number;
+  at: number;
+  scene: Scene;
+  strip: StripChoice;
+  people: string[];
+}
 
 export class RoomProblem extends Error {
-  constructor(message: string, readonly field: 'title' | 'password' | null = null) { super(message); }
+  constructor(
+    message: string,
+    readonly field: 'title' | null = null,
+    readonly status = 0,
+  ) {
+    super(message);
+  }
 }
 
-/** The part after # is never sent to a server, so invites stay out of logs. */
-export const inviteLink = (id: string) => `${location.origin}${location.pathname}${JOIN_HASH}${id}`;
-export const invitedTo = () => (location.hash.startsWith(JOIN_HASH) ? location.hash.slice(JOIN_HASH.length) : null);
+interface Request {
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  path?: string;
+  key?: string;
+  body?: object;
+  keepalive?: boolean;
+}
 
-async function send(method: 'POST' | 'PATCH', path: string, failed: string, body?: object, key?: string): Promise<unknown> {
-  let res: Response, answer: { error?: string; field?: 'title' | 'password' | null };
+async function ask<T>(failed: string, { method, path = '', key, body, keepalive }: Request): Promise<T> {
+  let res: Response, answer: { error?: string; field?: 'title' | null } | null;
   try {
-    res = await fetch(path, { method, headers: { 'content-type': 'application/json', ...(key && { authorization: `Bearer ${key}` }) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
-    answer = await res.json();
-  } catch { throw new RoomProblem(`${failed} Check your connection, then try again.`); }
-  if (!res.ok) throw new RoomProblem(answer.error ?? `${failed} Try again.`, answer.field);
-  return answer;
+    res = await fetch(`/api/rooms${path}`, {
+      method,
+      keepalive,
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+      headers: { ...(body && { 'content-type': 'application/json' }), ...(key && { authorization: `Bearer ${key}` }) },
+    });
+    answer = res.status === 204 ? null : await res.json();
+  } catch {
+    throw new RoomProblem(`${failed} Check your connection, then try again.`);
+  }
+  if (!res.ok) throw new RoomProblem(answer?.error ?? `${failed} Try again.`, answer?.field, res.status);
+  return answer as T;
 }
-async function enter(path: string, failed: string, body?: { title: string; password: string; size: RoomSize }): Promise<Room> {
-  const { id, title, size, round, key } = await send('POST', path, failed, body) as { id: string; title: string; size: RoomSize; round: number; key: string };
-  return { title, size, host: !!body, password: body?.password, hosted: { id, key, round } };
+
+interface Entered {
+  code: string;
+  title: string;
+  size: RoomSize;
+  you: string;
+  host: boolean;
+  key: string;
 }
-export const createRoom = (title: string, password: string, size: RoomSize) => enter('/api/rooms', 'The room couldn’t be created.', { title, password, size });
-/** Changes the details of an open room. The link and everybody in it stay as they are. */
-export async function changeRoom(room: Room & Required<Pick<Room, 'hosted'>>, title: string, password: string, size: RoomSize): Promise<Room> {
-  const { id, key } = room.hosted;
-  const saved = await send('PATCH', `/api/rooms/${id}`, 'The room couldn’t be changed.', { title, password, size }, key) as { title: string; size: RoomSize };
-  return { ...room, ...saved, password };
+
+// Kept for this tab only, so reloading the page gives people their own place back.
+const slot = (code: string) => `photobooth-room-${code}`;
+function saveKey(code: string, key: string | null) {
+  try {
+    if (key) sessionStorage.setItem(slot(code), key);
+    else sessionStorage.removeItem(slot(code));
+  } catch {
+    /* Private windows may refuse. */
+  }
 }
-export const joinRoom = (id: string) => enter(`/api/rooms/${encodeURIComponent(id)}/people`, 'You couldn’t join the room.');
+function savedKey(code: string) {
+  try {
+    return sessionStorage.getItem(slot(code));
+  } catch {
+    return null;
+  }
+}
 
-const request = ({ id, key }: NonNullable<Room['hosted']>, method: 'PUT' | 'DELETE', body?: object) => fetch(`/api/rooms/${id}`, {
-  method, keepalive: method === 'DELETE', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body),
-});
-export function leaveRoom({ hosted }: Pick<Room, 'hosted'>) { if (hosted) void request(hosted, 'DELETE').catch(() => undefined); }
+function toRoom({ code, title, size, you, host, key }: Entered, resumed = false): Room {
+  saveKey(code, key);
+  return { title, size, host, resumed, seat: { code, key, you } };
+}
 
-export interface RoomLink { say: (wish: { ready?: boolean; layout?: string }) => void; close: () => void }
+export async function createRoom(title: string, size: RoomSize): Promise<Room> {
+  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', body: { title, size } }));
+}
 
-/** Stays in touch with the room for as long as this page is in it. */
-export function linkRoom(hosted: Room['hosted'], onLobby: (lobby: Lobby) => void, onClosed: () => void): RoomLink {
-  if (!hosted) return { say: () => undefined, close: () => undefined };
-  const wish: { ready: boolean; layout?: string; round: number } = { ready: false, round: hosted.round };
-  let live = true, busy = false, again = false, timer = 0;
-  async function checkIn() {
-    if (busy) { again = true; return; }
-    busy = true; again = false; clearTimeout(timer);
+/** Follows an invite link, or returns to a room this tab was already in. */
+export async function enterRoom(linkCode: string): Promise<Room> {
+  const failed = 'You couldn’t join the room.',
+    path = `/${encodeURIComponent(linkCode)}`,
+    key = savedKey(linkCode);
+  if (key) {
     try {
-      const res = await request(hosted!, 'PUT', wish);
-      if (!live) return;
-      if (res.status === 404) { live = false; return onClosed(); }
-      if (res.ok) {
-        const lobby = await res.json() as Lobby;
-        if (!live) return;
-        if (lobby.round !== wish.round) { wish.round = lobby.round; wish.ready = false; }
-        onLobby(lobby);
-      }
-    } catch { /* A missed check-in is made up by the next one. */ } finally {
-      busy = false;
-      if (live) { if (again) void checkIn(); else timer = window.setTimeout(checkIn, CHECK_IN_EVERY); }
+      return toRoom({ ...(await ask<Entered>(failed, { method: 'GET', path, key })), key }, true);
+    } catch (error) {
+      if (!(error instanceof RoomProblem) || error.status !== 404) throw error;
+      saveKey(linkCode, null);
     }
   }
-  const leave = () => leaveRoom({ hosted });
-  addEventListener('pagehide', leave);
-  void checkIn();
-  return {
-    say: (change) => { Object.assign(wish, change); if (live) void checkIn(); },
-    close: () => { live = false; clearTimeout(timer); removeEventListener('pagehide', leave); leave(); },
-  };
+  return toRoom(await ask<Entered>(failed, { method: 'POST', path: `${path}/people` }));
+}
+
+/** Changes the details of an open room. The link and everybody in it stay as they are. */
+export async function changeRoom(room: Room, seat: Seat, title: string, size: RoomSize): Promise<Room> {
+  const saved = await ask<{ title: string; size: RoomSize }>('The room couldn’t be changed.', {
+    method: 'PATCH',
+    path: `/${seat.code}`,
+    key: seat.key,
+    body: { title, size },
+  });
+  return { ...room, ...saved };
+}
+
+export function leaveRoom({ seat }: Room) {
+  if (!seat) return;
+  saveKey(seat.code, null);
+  ask('', { method: 'DELETE', path: `/${seat.code}`, key: seat.key, keepalive: true }).catch(() => undefined);
 }
