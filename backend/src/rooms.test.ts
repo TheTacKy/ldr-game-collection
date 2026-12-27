@@ -14,7 +14,7 @@ before(async () => {
 });
 after(() => app.close());
 
-const post = (body: unknown) => fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const post = (body: string | object | null) => fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body && { size: 2, ...body }) });
 const asHost = (method: string, room: CreatedRoom, key = room.hostKey) => fetch(`${base}/${room.id}`, { method, headers: { authorization: `Bearer ${key}` } });
 const failure = async (res: Response) => { const { field } = await res.json() as { field: string | null }; return [res.status, field]; };
 
@@ -38,6 +38,11 @@ test('bad details name the field to fix', async () => {
   assert.deepEqual(await failure(await post({ title: 'Short', password: 'abc' })), [400, 'password']);
   assert.deepEqual(await failure(await post({ title: 'Odd', password: 1234 })), [400, 'password']);
   assert.deepEqual(await failure(await post(null)), [400, 'title']);
+});
+test('a room is for two people or up to four', async () => {
+  const four = await (await post({ title: 'Four', size: 4 })).json() as CreatedRoom;
+  assert.equal(four.size, 4);
+  for (const size of [1, 3, 5, '2', null]) assert.deepEqual(await failure(await post({ title: 'Size', size })), [400, null]);
 });
 test('two open rooms cannot share a title, even at the same moment', async () => {
   const both = await Promise.all([post({ title: 'Twins', password: 'first' }), post({ title: 'TWINS', password: 'second' })]);

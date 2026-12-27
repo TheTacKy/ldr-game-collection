@@ -7,7 +7,7 @@ import { TopBar } from '../components/TopBar';
 import { inWords, type Layout } from '../lib/layouts';
 import { composeStrip, FRAMES } from '../lib/strip';
 
-interface Props { photos: Photo[]; picks: number[]; layout: Layout; caption: string[]; onBack: () => void; onRetake: () => void; onLeave: () => void }
+interface Props { title?: string; photos: Photo[]; picks: number[]; layout: Layout; caption: string[]; onBack: () => void; onRetake: () => void; onLeave: () => void }
 
 function save(url: string, name: string) {
   const link = document.createElement('a');
@@ -16,7 +16,7 @@ function save(url: string, name: string) {
   link.click();
 }
 
-export function Result({ photos, picks, layout, caption, onBack, onRetake, onLeave }: Props) {
+export function Result({ title, photos, picks, layout, caption, onBack, onRetake, onLeave }: Props) {
   const [frame, setFrame] = useState(FRAMES[0]!);
   const [stripUrl, setStripUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -43,7 +43,7 @@ export function Result({ photos, picks, layout, caption, onBack, onRetake, onLea
 
   return (
     <div className="page result">
-      <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
+      <TopBar title={title} onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
       <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
         <div className="result-strip">
           {stripUrl && <img src={stripUrl} alt="Your photo strip" />}

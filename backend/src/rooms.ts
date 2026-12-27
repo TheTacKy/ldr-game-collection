@@ -6,6 +6,7 @@ const scryptAsync = promisify<string, Buffer, number, Buffer>(scrypt);
 export const TITLE_MAX = 30;
 export const PASSWORD_MIN = 4;
 export const PASSWORD_MAX = 64;
+const SIZES = [2, 4];
 /** A room closes when nobody has been in touch for this long. */
 export const IDLE_MS = 5 * 60_000;
 const MAX_ROOMS = 1000;
@@ -15,11 +16,13 @@ interface Room {
   title: string;
   /** Only a scrambled copy is ever kept. Null when the room has no password. */
   password: { salt: Buffer; hash: Buffer } | null;
+  /** The most people it can hold, host included. */
+  size: number;
   hostKey: Buffer;
   lastSeen: number;
 }
 
-export interface CreatedRoom { id: string; title: string; hasPassword: boolean; hostKey: string }
+export interface CreatedRoom { id: string; title: string; size: number; hasPassword: boolean; hostKey: string }
 
 export class RoomError extends Error {
   constructor(readonly status: number, readonly field: 'title' | 'password' | null, message: string) { super(message); }
@@ -36,18 +39,20 @@ export class Rooms {
   constructor(private now: () => number = Date.now) {}
 
   async create(input: unknown): Promise<CreatedRoom> {
-    const { title: rawTitle, password: rawPassword = '' } = (input && typeof input === 'object' ? input : {}) as { title?: unknown; password?: unknown };
+    const { title: rawTitle, password: rawPassword = '', size } = (input && typeof input === 'object' ? input : {}) as { title?: unknown; password?: unknown; size?: unknown };
     const title = typeof rawTitle === 'string' ? rawTitle.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
     if (!title) throw new RoomError(400, 'title', 'Give your room a title.');
     if ([...title].length > TITLE_MAX) throw new RoomError(400, 'title', `Keep the title to ${TITLE_MAX} characters.`);
     if (typeof rawPassword !== 'string') throw new RoomError(400, 'password', 'That password can’t be used.');
     if (rawPassword && (rawPassword.length < PASSWORD_MIN || rawPassword.length > PASSWORD_MAX)) {
-      throw new RoomError(400, 'password', `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters, or leave it empty.`);
+      throw new RoomError(400, 'password', `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`);
     }
+
+    if (typeof size !== 'number' || !SIZES.includes(size)) throw new RoomError(400, null, 'Choose two people or up to four.');
 
     this.sweep();
     const key = titleKey(title);
-    if (this.titles.has(key)) throw new RoomError(409, 'title', 'Another open room has that title. Try a different one.');
+    if (this.titles.has(key)) throw new RoomError(409, 'title', 'That title is taken. Try another.');
     if (this.titles.size >= MAX_ROOMS) throw new RoomError(503, null, 'Every room is in use right now. Try again in a few minutes.');
 
     // Claim the title before the slow hashing step, so two hosts can't both get it.
@@ -57,8 +62,8 @@ export class Rooms {
       const salt = randomBytes(16);
       const password = rawPassword ? { salt, hash: await scryptAsync(rawPassword, salt, 32) } : null;
       const hostKey = randomBytes(24).toString('base64url');
-      this.rooms.set(id, { id, title, password, hostKey: digest(hostKey), lastSeen: this.now() });
-      return { id, title, hasPassword: !!password, hostKey };
+      this.rooms.set(id, { id, title, size, password, hostKey: digest(hostKey), lastSeen: this.now() });
+      return { id, title, size, hasPassword: !!password, hostKey };
     } catch (error) {
       this.titles.delete(key);
       throw error;

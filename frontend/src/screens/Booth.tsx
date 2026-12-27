@@ -20,16 +20,16 @@ const BACKGROUNDS = [
 ];
 
 const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
-  blocked: { title: 'Your camera is blocked', fix: 'Allow the camera for this site from the icon beside the web address, then try again. If you opened this inside a chat app, open it in your browser instead.' },
+  blocked: { title: 'Your camera is blocked', fix: 'Allow it from the icon beside the web address, then try again.' },
   missing: { title: 'No camera found', fix: 'Connect a camera, then try again.' },
   busy: { title: 'Your camera isn’t responding', fix: 'Close any other app that is using it, then try again.' },
   insecure: { title: 'The camera needs a secure page', fix: 'Open this site with an address that starts with https.' },
 };
 
-interface Props { title?: string; layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
+interface Props { title?: string; open: boolean; layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
 
-export function Booth({ title, layout, onLayout, onDone, onLeave }: Props) {
-  const { videoRef, state, retry } = useCamera();
+export function Booth({ title, open, layout, onLayout, onDone, onLeave }: Props) {
+  const { videoRef, state, retry } = useCamera(open);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const cutoutRef = useRef<Cutout | null>(null);
   const runRef = useRef<AbortController | null>(null);
@@ -78,7 +78,7 @@ export function Booth({ title, layout, onLayout, onDone, onLeave }: Props) {
 
   useEffect(() => {
     const onHide = () => {
-      if (document.hidden && runRef.current) { runRef.current.abort(); setNotice('Stopped because you left the page. Start again when you’re ready.'); }
+      if (document.hidden && runRef.current) { runRef.current.abort(); setNotice('Stopped when you left the page.'); }
     };
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
@@ -126,13 +126,13 @@ export function Booth({ title, layout, onLayout, onDone, onLeave }: Props) {
   const next = Math.min(shots.length + 1, layout.photos);
   return (
     <div className={`page booth${shooting ? ' is-shooting' : ''}`}>
-      <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
+      <TopBar title={title} onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
       <main className="booth-main">
         <h1 className="sr-only">{title ?? 'Photobooth'}</h1>
         <div className="scene">
           <video ref={videoRef} playsInline muted aria-hidden="true" tabIndex={-1} />
           <canvas ref={sceneRef} width={PREVIEW} height={PREVIEW} role="img" aria-label="Your camera" hidden={state !== 'ready'} />
-          {state === 'starting' && <p className="scene-message">Allow your camera to begin</p>}
+          {open && state === 'starting' && <p className="scene-message">Allow your camera to begin</p>}
           {problem && (
             <div className="scene-message" role="alert">
               <h2>{problem.title}</h2><p>{problem.fix}</p>
@@ -148,7 +148,6 @@ export function Booth({ title, layout, onLayout, onDone, onLeave }: Props) {
           </div>
         ) : (
           <div className="controls">
-            {title && <p className="room-title">{title}</p>}
             <LayoutPicker layouts={LAYOUTS} value={layout} onChange={onLayout} />
             <fieldset className="options" disabled={state !== 'ready'}>
               <legend>Background</legend>
@@ -161,7 +160,7 @@ export function Booth({ title, layout, onLayout, onDone, onLeave }: Props) {
               ))}
             </fieldset>
             <p className="hint" role="status">
-              {cutoutState === 'failed' ? 'This device can’t swap backgrounds, so we’ll use yours.' : background && !active ? 'Getting the background ready…' : notice}
+              {cutoutState === 'failed' ? 'This device can’t change backgrounds.' : background && !active ? 'Getting the background ready…' : notice}
             </p>
             <button type="button" className="button primary big" disabled={state !== 'ready' || (!!background && !active)} onClick={shoot}>Take {inWords(layout.photos)} photos</button>
           </div>

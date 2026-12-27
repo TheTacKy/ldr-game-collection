@@ -8,13 +8,13 @@ import { inWords, LAYOUTS, type Layout } from '../lib/layouts';
 import { togglePick } from '../lib/picks';
 import { FRAMES } from '../lib/strip';
 
-interface Props { photos: Photo[]; picks: number[]; layout: Layout; caption: string[]; onLayout: (layout: Layout) => void; onPick: (picks: number[]) => void; onDone: () => void; onRetake: () => void; onLeave: () => void }
+interface Props { title?: string; photos: Photo[]; picks: number[]; layout: Layout; caption: string[]; onLayout: (layout: Layout) => void; onPick: (picks: number[]) => void; onDone: () => void; onRetake: () => void; onLeave: () => void }
 
-export function Pick({ photos, picks, layout, caption, onLayout, onPick, onDone, onRetake, onLeave }: Props) {
+export function Pick({ title, photos, picks, layout, caption, onLayout, onPick, onDone, onRetake, onLeave }: Props) {
   const left = layout.slots - picks.length;
   return (
     <div className="page pick">
-      <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
+      <TopBar title={title} onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
       <main className="pick-main">
         <section className="pick-choose" aria-labelledby="pick-title">
           <h1 id="pick-title">Pick {inWords(layout.slots)}</h1>

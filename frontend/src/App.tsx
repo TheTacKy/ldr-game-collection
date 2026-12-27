@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CreateRoom } from './components/CreateRoom';
 import { LeaveToast } from './components/LeaveToast';
 import { CLASSIC, type Layout } from './lib/layouts';
 import { holdRoom, type Room } from './lib/room';
 import { stripCaption } from './lib/strip';
 import { Booth } from './screens/Booth';
-import { CreateRoom } from './screens/CreateRoom';
 import { Home } from './screens/Home';
 import { Pick } from './screens/Pick';
 import { Result } from './screens/Result';
 
 export interface Photo { blob: Blob; url: string }
-type Screen = 'home' | 'room' | 'booth' | 'pick' | 'result';
+type Screen = 'home' | 'booth' | 'pick' | 'result';
 const BOOTH_HASH = '#booth';
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>(() => (location.hash === BOOTH_HASH ? 'room' : 'home'));
+  const [screen, setScreen] = useState<Screen>(() => (location.hash === BOOTH_HASH ? 'booth' : 'home'));
   const [room, setRoom] = useState<Room | null>(null);
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
@@ -47,7 +47,7 @@ export function App() {
       setAsking(false);
       clearPhotos();
       setRoom(null);
-      setScreen(location.hash === BOOTH_HASH ? 'room' : 'home');
+      setScreen(location.hash === BOOTH_HASH ? 'booth' : 'home');
     };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
@@ -74,7 +74,7 @@ export function App() {
   };
   const start = () => {
     history.pushState(null, '', BOOTH_HASH);
-    setScreen('room');
+    setScreen('booth');
   };
   const retake = () => { clearPhotos(); setScreen('booth'); };
   // Picks beyond the current layout are kept, so trying a smaller one loses nothing.
@@ -88,11 +88,11 @@ export function App() {
   return (
     <>
       {screen === 'home' && <Home onStart={start} />}
-      {screen === 'room' && <CreateRoom onCreated={(made) => { setRoom(made); setScreen('booth'); }} onSkip={() => setScreen('booth')} onLeave={goHome} />}
-      {screen === 'booth' && <Booth title={room?.title} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
-      {screen === 'pick' && <Pick photos={photos} picks={picksShown} layout={layout} caption={caption} onLayout={setLayout} onPick={setPicks} onDone={() => setScreen('result')} onRetake={retake} onLeave={askToLeave} />}
-      {screen === 'result' && <Result photos={photos} picks={picksShown} layout={layout} caption={caption} onBack={() => setScreen('pick')} onRetake={retake} onLeave={askToLeave} />}
-      {asking && screen !== 'home' && <LeaveToast inRoom={!!room} onStay={stay} onLeave={goHome} />}
+      {screen === 'booth' && <Booth title={room?.title} open={!!room} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
+      {screen === 'booth' && !room && <CreateRoom onCreated={setRoom} onClose={goHome} />}
+      {screen === 'pick' && <Pick title={room?.title} photos={photos} picks={picksShown} layout={layout} caption={caption} onLayout={setLayout} onPick={setPicks} onDone={() => setScreen('result')} onRetake={retake} onLeave={askToLeave} />}
+      {screen === 'result' && <Result title={room?.title} photos={photos} picks={picksShown} layout={layout} caption={caption} onBack={() => setScreen('pick')} onRetake={retake} onLeave={askToLeave} />}
+      {asking && screen !== 'home' && <LeaveToast inRoom={!!room?.hosted} onStay={stay} onLeave={goHome} />}
     </>
   );
 }

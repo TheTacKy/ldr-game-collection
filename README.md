@@ -25,6 +25,6 @@ Open http://localhost:5173 and allow the camera.
 ## Layout
 
 - `frontend/` React and TypeScript, built with Vite
-- `backend/` Node.js room server. Hosts can open a room with a title and an optional password. Joining a room comes in stage 2. Rooms live in memory and close after five minutes without their host
+- `backend/` Node.js room server. Hosts can open a room with a title, a size (two people or up to four) and an optional password. A shared camera never touches it. Joining a room comes in stage 2. Rooms live in memory and close after five minutes without their host
 
 Photos stay in the browser tab and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).

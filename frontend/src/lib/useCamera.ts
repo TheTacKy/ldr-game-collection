@@ -9,12 +9,13 @@ function reason(error: unknown): CameraState {
   return 'busy';
 }
 
-export function useCamera() {
+export function useCamera(open: boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<CameraState>('starting');
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!open) return;
     let stream: MediaStream | null = null;
     let live = true;
     const stop = (s: MediaStream | null) => s?.getTracks().forEach((t) => t.stop());
@@ -38,7 +39,7 @@ export function useCamera() {
       }
     })();
     return () => { live = false; stop(stream); };
-  }, [attempt]);
+  }, [open, attempt]);
 
   return { videoRef, state, retry: useCallback(() => setAttempt((n) => n + 1), []) };
 }
