@@ -52,6 +52,3 @@ DESIGN.json
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Copied from node_modules at build time
-frontend/public/wasm/

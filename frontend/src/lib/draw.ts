@@ -20,3 +20,10 @@ export function wait(ms: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener('abort', stop, { once: true });
   });
 }
+
+/** Copies the middle square of the current camera frame, `size` pixels wide. */
+export function grabSquare(video: HTMLVideoElement, size: number): Promise<ImageBitmap> {
+  const { videoWidth: w, videoHeight: h } = video;
+  const side = Math.min(w, h);
+  return createImageBitmap(video, (w - side) / 2, (h - side) / 2, side, side, { resizeWidth: size, resizeHeight: size, resizeQuality: 'medium' });
+}

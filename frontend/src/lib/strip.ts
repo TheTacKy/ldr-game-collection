@@ -1,21 +1,29 @@
-import { SLOT_COUNT } from './picks';
+import type { Layout } from './layouts';
 
 export interface Frame { id: string; name: string; colour: string; ink: string }
 export const FRAMES: readonly Frame[] = [
-  { id: 'white', name: 'White', colour: '#ffffff', ink: '#14160f' },
-  { id: 'black', name: 'Black', colour: '#14160f', ink: '#ffffff' },
-  { id: 'butter', name: 'Butter', colour: '#ffeaa0', ink: '#14160f' },
-  { id: 'sky', name: 'Sky', colour: '#c4dff2', ink: '#14160f' },
-  { id: 'blush', name: 'Blush', colour: '#f8cdc6', ink: '#14160f' },
+  { id: 'white', name: 'White', colour: '#ffffff', ink: '#1c1e20' },
+  { id: 'mist', name: 'Mist', colour: '#dde1e2', ink: '#1c1e20' },
+  { id: 'stone', name: 'Stone', colour: '#c9c3ba', ink: '#1c1e20' },
+  { id: 'slate', name: 'Slate', colour: '#5f6a72', ink: '#ffffff' },
+  { id: 'charcoal', name: 'Charcoal', colour: '#1c1e20', ink: '#ffffff' },
 ];
 
-/** Strip measurements in pixels. The on-screen strip uses the same proportions. */
-export const STRIP = { photo: 840, gap: 36, margin: 60, footer: 150 } as const;
+/** Measurements in pixels. The on-screen strip uses the same proportions. */
+export const STRIP = { gap: 36, margin: 60, footer: 150, caption: 44 } as const;
+const PHOTO_SIZE: Record<number, number> = { 1: 840, 2: 720, 3: 600 };
 
-export function stripLayout() {
-  const { photo, gap, margin, footer } = STRIP;
-  const slots = Array.from({ length: SLOT_COUNT }, (_, i) => ({ x: margin, y: margin + i * (photo + gap), size: photo }));
-  return { width: photo + margin * 2, height: margin + SLOT_COUNT * photo + (SLOT_COUNT - 1) * gap + footer, slots };
+export function stripLayout({ across, down }: Layout) {
+  const { gap, margin, footer } = STRIP;
+  const photo = across * down === 1 ? 1080 : PHOTO_SIZE[across]!;
+  const slots = Array.from({ length: across * down }, (_, i) => ({
+    x: margin + (i % across) * (photo + gap), y: margin + Math.floor(i / across) * (photo + gap), size: photo,
+  }));
+  return {
+    width: margin * 2 + across * photo + (across - 1) * gap,
+    height: margin + down * photo + (down - 1) * gap + footer,
+    slots,
+  };
 }
 
 export function formatDate(date: Date) {
@@ -32,8 +40,8 @@ export async function toBlob(canvas: HTMLCanvasElement, quality = 0.93): Promise
   return (await fetch(url)).blob();
 }
 
-export async function composeStrip(photos: Blob[], frame: Frame, caption: string): Promise<Blob> {
-  const layout = stripLayout();
+export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, caption: string): Promise<Blob> {
+  const layout = stripLayout(shape);
   const canvas = document.createElement('canvas');
   canvas.width = layout.width;
   canvas.height = layout.height;
@@ -46,7 +54,7 @@ export async function composeStrip(photos: Blob[], frame: Frame, caption: string
     const image = images[i];
     if (image) { ctx.drawImage(image, slot.x, slot.y, slot.size, slot.size); image.close(); }
   });
-  const font = '500 44px "Schibsted Grotesk Variable"';
+  const font = `500 ${STRIP.caption}px "Schibsted Grotesk Variable"`;
   await document.fonts.load(font).catch(() => undefined);
   ctx.font = `${font}, sans-serif`;
   ctx.fillStyle = frame.ink;

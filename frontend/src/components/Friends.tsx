@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** Drawn stand-ins for the example strip until there is a real one to show. */
-const INK = '#14160f';
+const INK = '#1c1e20';
 type Eyes = 'open' | 'happy' | 'wink' | 'wide';
 type Mouth = 'smile' | 'grin' | 'ooh' | 'tongue';
 
@@ -59,8 +59,8 @@ const scene = (colour: string, people: ReactNode) => (
 );
 
 export const EXAMPLE_SLOTS = [
-  scene('#8fc4e8', <><Ari x={70} y={92} eyes="open" mouth="smile" /><Bo x={136} y={104} eyes="happy" mouth="smile" /></>),
-  scene('#f59a86', <><Bo x={62} y={100} tilt={-9} eyes="wide" mouth="ooh" /><Ari x={136} y={88} tilt={8} eyes="wink" mouth="grin" /></>),
-  scene('#93cf9e', <><Ari x={74} y={108} tilt={12} eyes="happy" mouth="tongue" /><Bo x={132} y={92} tilt={-10} eyes="wink" mouth="tongue" /></>),
-  scene('#ffd86b', <><Bo x={72} y={98} tilt={9} eyes="happy" mouth="grin" /><Ari x={130} y={94} tilt={-9} eyes="happy" mouth="grin" /></>),
+  scene('#cdd3d5', <><Ari x={70} y={92} eyes="open" mouth="smile" /><Bo x={136} y={104} eyes="happy" mouth="smile" /></>),
+  scene('#c4bdb2', <><Bo x={62} y={100} tilt={-9} eyes="wide" mouth="ooh" /><Ari x={136} y={88} tilt={8} eyes="wink" mouth="grin" /></>),
+  scene('#8c979e', <><Ari x={74} y={108} tilt={12} eyes="happy" mouth="tongue" /><Bo x={132} y={92} tilt={-10} eyes="wink" mouth="tongue" /></>),
+  scene('#e2e4e4', <><Bo x={72} y={98} tilt={9} eyes="happy" mouth="grin" /><Ari x={130} y={94} tilt={-9} eyes="happy" mouth="grin" /></>),
 ];

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LeaveToast } from './components/LeaveToast';
+import { CLASSIC, type Layout } from './lib/layouts';
 import { Booth } from './screens/Booth';
 import { Home } from './screens/Home';
 import { Pick } from './screens/Pick';
@@ -12,6 +14,10 @@ export function App() {
   const [screen, setScreen] = useState<Screen>(() => (location.hash === BOOTH_HASH ? 'booth' : 'home'));
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [picks, setPicks] = useState<number[]>([]);
+  const [layout, setLayout] = useState<Layout>(CLASSIC);
+  const [asking, setAsking] = useState(false);
+  const askingRef = useRef(false);
+  askingRef.current = asking;
   const photosRef = useRef<Photo[]>([]);
 
   const clearPhotos = useCallback(() => {
@@ -21,9 +27,15 @@ export function App() {
     setPicks([]);
   }, []);
 
-  // The browser's Back button leaves the booth instead of the site.
+  // The browser's Back button leaves the booth instead of the site. With photos
+  // at stake it asks first; pressing Back again goes through.
   useEffect(() => {
     const onPop = () => {
+      if (photosRef.current.length && !askingRef.current) {
+        history.pushState(null, '', BOOTH_HASH);
+        return setAsking(true);
+      }
+      setAsking(false);
       clearPhotos();
       setScreen(location.hash === BOOTH_HASH ? 'booth' : 'home');
     };
@@ -41,7 +53,10 @@ export function App() {
 
   useEffect(() => { scrollTo(0, 0); }, [screen]);
 
+  const stay = useCallback(() => setAsking(false), []);
+  const askToLeave = useCallback(() => setAsking(true), []);
   const goHome = () => {
+    setAsking(false);
     clearPhotos();
     history.replaceState(null, '', location.pathname);
     setScreen('home');
@@ -51,16 +66,20 @@ export function App() {
     setScreen('booth');
   };
   const retake = () => { clearPhotos(); setScreen('booth'); };
+  const changeLayout = (next: Layout) => { setLayout(next); setPicks((p) => p.slice(0, next.slots)); };
   const finishShoot = useCallback((blobs: Blob[]) => {
     photosRef.current = blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
     setPhotos(photosRef.current);
     setScreen('pick');
   }, []);
 
-  switch (screen) {
-    case 'home': return <Home onStart={start} />;
-    case 'booth': return <Booth onDone={finishShoot} onLeave={goHome} />;
-    case 'pick': return <Pick photos={photos} picks={picks} onPick={setPicks} onDone={() => setScreen('result')} onRetake={retake} onLeave={goHome} />;
-    case 'result': return <Result photos={photos} picks={picks} onBack={() => setScreen('pick')} onRetake={retake} onLeave={goHome} />;
-  }
+  return (
+    <>
+      {screen === 'home' && <Home onStart={start} />}
+      {screen === 'booth' && <Booth layout={layout} onLayout={changeLayout} onDone={finishShoot} onLeave={askToLeave} />}
+      {screen === 'pick' && <Pick photos={photos} picks={picks} layout={layout} onLayout={changeLayout} onPick={setPicks} onDone={() => setScreen('result')} onRetake={retake} onLeave={askToLeave} />}
+      {screen === 'result' && <Result photos={photos} picks={picks} layout={layout} onBack={() => setScreen('pick')} onRetake={retake} onLeave={askToLeave} />}
+      {asking && screen !== 'home' && <LeaveToast onStay={stay} onLeave={goHome} />}
+    </>
+  );
 }

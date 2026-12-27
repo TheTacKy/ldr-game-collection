@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { LAYOUTS } from './layouts';
 import { boxBlur, firm, guidedUpscale } from './matte';
 import { togglePick } from './picks';
 import { stripLayout, STRIP } from './strip';
 
 describe('togglePick', () => {
-  it('fills slots in the order chosen', () => expect(togglePick([4], 1)).toEqual([4, 1]));
-  it('removes a picked photo and closes the gap', () => expect(togglePick([4, 1, 0], 1)).toEqual([4, 0]));
-  it('ignores a fifth photo', () => expect(togglePick([0, 1, 2, 3], 5)).toEqual([0, 1, 2, 3]));
+  it('fills slots in the order chosen', () => expect(togglePick([4], 1, 4)).toEqual([4, 1]));
+  it('removes a picked photo and closes the gap', () => expect(togglePick([4, 1, 0], 1, 4)).toEqual([4, 0]));
+  it('ignores a photo when every slot is full', () => expect(togglePick([0, 1, 2, 3], 5, 4)).toEqual([0, 1, 2, 3]));
+  it('swaps the photo in a single shot', () => expect(togglePick([0], 2, 1)).toEqual([2]));
 });
 
-describe('stripLayout', () => {
-  it('has four equal slots inside the strip', () => {
-    const { slots, width, height } = stripLayout();
-    expect(slots).toHaveLength(4);
-    const last = slots[3]!;
-    expect(last.y + last.size + STRIP.footer).toBe(height);
+describe('layouts', () => {
+  it('has unique ids and always offers spare photos', () => {
+    expect(new Set(LAYOUTS.map((l) => l.id)).size).toBe(LAYOUTS.length);
+    for (const l of LAYOUTS) expect(l.photos).toBeGreaterThan(l.slots);
+  });
+  it.each(LAYOUTS.map((l) => [l.id, l] as const))('%s fits its slots exactly inside the margins', (_, l) => {
+    const { slots, width, height } = stripLayout(l);
+    expect(slots).toHaveLength(l.slots);
+    expect(new Set(slots.map((s) => `${s.x},${s.y}`)).size).toBe(l.slots);
+    const last = slots.at(-1)!;
     expect(last.x + last.size + STRIP.margin).toBe(width);
+    expect(last.y + last.size + STRIP.footer).toBe(height);
   });
 });
 

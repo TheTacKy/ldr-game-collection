@@ -1,22 +1,27 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { SLOT_COUNT } from '../lib/picks';
+import type { Layout } from '../lib/layouts';
 import { STRIP, stripLayout, type Frame } from '../lib/strip';
 
-const { width } = stripLayout();
-const share = (px: number) => `${(px / width) * 100}cqw`;
-
 /** A strip drawn in the page, with the same proportions as the saved picture. */
-export function Strip({ slots, frame, caption, className = '' }: { slots: ReactNode[]; frame: Frame; caption: string; className?: string }) {
+export function Strip({ layout, slots, frame, caption, className = '' }: { layout: Layout; slots: ReactNode[]; frame: Frame; caption: string; className?: string }) {
+  const { width } = stripLayout(layout);
+  const share = (px: number) => `${(px / width) * 100}cqw`;
   const style = {
-    '--frame': frame.colour, '--frame-ink': frame.ink,
-    '--margin': share(STRIP.margin), '--gap': share(STRIP.gap), '--footer': share(STRIP.footer), '--caption': share(44),
+    '--frame': frame.colour, '--frame-ink': frame.ink, '--across': layout.across,
+    '--margin': share(STRIP.margin), '--gap': share(STRIP.gap), '--footer': share(STRIP.footer), '--caption': share(STRIP.caption),
   } as CSSProperties;
   return (
     <div className={`strip ${className}`} style={style}>
       <div className="strip-paper">
-        {Array.from({ length: SLOT_COUNT }, (_, i) => <div className="strip-slot" key={i}>{slots[i]}</div>)}
+        {Array.from({ length: layout.slots }, (_, i) => <div className="strip-slot" key={i}>{slots[i]}</div>)}
         <p className="strip-caption">{caption}</p>
       </div>
     </div>
   );
+}
+
+/** Width divided by height, for sizing a strip to the space it has. */
+export function stripRatio(layout: Layout) {
+  const { width, height } = stripLayout(layout);
+  return width / height;
 }

@@ -2,7 +2,7 @@
 
 Take a photo strip together, even when you're apart.
 
-**Stage 1 (this branch):** one camera, a countdown, six photos, pick four, download the strip. You can keep your real background or swap it for a plain colour.
+**Stage 1 (this branch):** one camera, a countdown, pick your best photos and download the strip. Layouts run from a single shot to 3 × 3, plus the classic strip of four. The booth takes two more photos than the layout needs. You can keep your real background or swap it for a plain colour.
 
 ## Run it
 

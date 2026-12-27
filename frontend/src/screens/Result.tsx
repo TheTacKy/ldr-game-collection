@@ -1,11 +1,13 @@
 import { zipSync } from 'fflate';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { Photo } from '../App';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { stripRatio } from '../components/Strip';
 import { TopBar } from '../components/TopBar';
-import { composeStrip, formatDate, FRAMES, stripLayout } from '../lib/strip';
+import { inWords, type Layout } from '../lib/layouts';
+import { composeStrip, formatDate, FRAMES } from '../lib/strip';
 
-interface Props { photos: Photo[]; picks: number[]; onBack: () => void; onRetake: () => void; onLeave: () => void }
+interface Props { photos: Photo[]; picks: number[]; layout: Layout; onBack: () => void; onRetake: () => void; onLeave: () => void }
 
 function save(url: string, name: string) {
   const link = document.createElement('a');
@@ -14,21 +16,21 @@ function save(url: string, name: string) {
   link.click();
 }
 
-export function Result({ photos, picks, onBack, onRetake, onLeave }: Props) {
+export function Result({ photos, picks, layout, onBack, onRetake, onLeave }: Props) {
   const [frame, setFrame] = useState(FRAMES[0]!);
   const [stripUrl, setStripUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
   const caption = useMemo(() => formatDate(new Date()), []);
-  const size = useMemo(stripLayout, []);
+  const ratio = stripRatio(layout);
 
   useEffect(() => {
     let live = true, url = '';
-    composeStrip(picks.map((i) => photos[i]!.blob), frame, caption).then(
+    composeStrip(picks.map((i) => photos[i]!.blob), layout, frame, caption).then(
       (blob) => { if (live) { url = URL.createObjectURL(blob); setStripUrl(url); setError(''); } },
       () => live && setError('The strip couldn’t be made. Choose a frame colour to try again.'),
     );
     return () => { live = false; if (url) setTimeout(() => URL.revokeObjectURL(url), 10_000); };
-  }, [photos, picks, frame, caption]);
+  }, [photos, picks, layout, frame, caption]);
 
   async function saveAll() {
     try {
@@ -42,14 +44,14 @@ export function Result({ photos, picks, onBack, onRetake, onLeave }: Props) {
 
   return (
     <div className="page result">
-      <TopBar><ConfirmButton className="button small" label="Leave" confirm="Discard?" onConfirm={onLeave} /></TopBar>
-      <main className="result-main">
-        <div className="result-strip" style={{ aspectRatio: `${size.width} / ${size.height}` }}>
+      <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
+      <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
+        <div className="result-strip">
           {stripUrl && <img src={stripUrl} alt="Your photo strip" />}
         </div>
         <div className="result-side">
           <h1>Here’s your photo strip</h1>
-          <fieldset className="backgrounds">
+          <fieldset className="options">
             <legend>Frame colour</legend>
             {FRAMES.map((f) => (
               <label className="choice" key={f.id} title={f.name}>
@@ -65,9 +67,9 @@ export function Result({ photos, picks, onBack, onRetake, onLeave }: Props) {
           </div>
           {error && <p className="hint" role="alert">{error}</p>}
           <section className="all-photos">
-            <h2>All six photos</h2>
+            <h2>All {inWords(photos.length)} photos</h2>
             <ul>{photos.map((p, i) => <li key={p.url}><a href={p.url} download={`photo-${i + 1}.jpg`} aria-label={`Download photo ${i + 1}`}><img src={p.url} alt="" /></a></li>)}</ul>
-            <button type="button" className="button" onClick={saveAll}>Download all six</button>
+            <button type="button" className="button" onClick={saveAll}>Download all {inWords(photos.length)}</button>
           </section>
         </div>
       </main>
