@@ -114,3 +114,19 @@ test('a guest can leave or go quiet, but the host leaving closes the room', asyn
   assert.equal((await as('DELETE', host)).status, 204);
   assert.equal((await as('PUT', last, {})).status, 404);
 });
+test('the host can change the title, size and password while friends stay', async () => {
+  const host = await open('Before');
+  const friend = await joined(host);
+  const patch = (who: Joined, body: object) => as('PATCH', who, { size: 2, ...body });
+  assert.equal((await patch(host, { title: 'After', size: '2+', password: 'sunny' })).status, 200);
+  assert.equal((await checkIn(friend)).title, 'After');
+  assert.equal((await post({ title: 'Before' })).status, 201);
+  assert.deepEqual(await failure(await patch(host, { title: 'before' })), [409, 'title']);
+  assert.equal((await patch(host, { title: 'AFTER', size: '2+' })).status, 200);
+  assert.deepEqual(await failure(await patch(host, { title: 'After', password: 'abc' })), [400, 'password']);
+  assert.equal((await patch(friend, { title: 'Mine now' })).status, 403);
+  assert.equal((await join(host)).status, 201);
+  assert.deepEqual(await failure(await patch(host, { title: 'After', size: 2 })), [409, null]);
+  assert.equal((await as('DELETE', host)).status, 204);
+  assert.equal((await post({ title: 'After' })).status, 201);
+});

@@ -35,7 +35,7 @@ interface Room {
 
 /** What one person gets back when they open or join a room. The key is theirs alone. */
 export interface Joined { id: string; title: string; size: Size; round: number; key: string }
-export interface Lobby { round: number; layout: string; people: { id: string; host: boolean; ready: boolean; you: boolean }[] }
+export interface Lobby { title: string; round: number; layout: string; people: { id: string; host: boolean; ready: boolean; you: boolean }[] }
 
 export class RoomError extends Error {
   constructor(readonly status: number, readonly field: 'title' | 'password' | null, message: string) { super(message); }
@@ -46,6 +46,25 @@ const isLayout = (value: unknown): value is string => typeof value === 'string' 
 const digest = (text: string) => createHash('sha256').update(text).digest();
 const titleKey = (title: string) => title.normalize('NFKC').toLowerCase();
 
+/** Checks what a host typed. Used for new rooms and for changes. */
+function readDetails(input: unknown) {
+  const { title: rawTitle, password = '', size } = (input && typeof input === 'object' ? input : {}) as { title?: unknown; password?: unknown; size?: unknown };
+  const title = typeof rawTitle === 'string' ? rawTitle.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
+  if (!title) throw new RoomError(400, 'title', 'Give your room a title.');
+  if ([...title].length > TITLE_MAX) throw new RoomError(400, 'title', `Keep the title to ${TITLE_MAX} characters.`);
+  if (typeof password !== 'string') throw new RoomError(400, 'password', 'That password can’t be used.');
+  if (password && (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX)) {
+    throw new RoomError(400, 'password', `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`);
+  }
+  if (!isSize(size)) throw new RoomError(400, null, 'Choose two people or 2+ people.');
+  return { title, password, size };
+}
+async function scramble(password: string): Promise<Room['password']> {
+  if (!password) return null;
+  const salt = randomBytes(16);
+  return { salt, hash: await scryptAsync(password, salt, 32) };
+}
+
 /** Open rooms, held in memory. They do not survive a restart. */
 export class Rooms {
   private rooms = new Map<string, Room>();
@@ -54,35 +73,48 @@ export class Rooms {
   constructor(private now: () => number = Date.now) {}
 
   async create(input: unknown): Promise<Joined> {
-    const { title: rawTitle, password: rawPassword = '', size } = (input && typeof input === 'object' ? input : {}) as { title?: unknown; password?: unknown; size?: unknown };
-    const title = typeof rawTitle === 'string' ? rawTitle.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
-    if (!title) throw new RoomError(400, 'title', 'Give your room a title.');
-    if ([...title].length > TITLE_MAX) throw new RoomError(400, 'title', `Keep the title to ${TITLE_MAX} characters.`);
-    if (typeof rawPassword !== 'string') throw new RoomError(400, 'password', 'That password can’t be used.');
-    if (rawPassword && (rawPassword.length < PASSWORD_MIN || rawPassword.length > PASSWORD_MAX)) {
-      throw new RoomError(400, 'password', `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`);
-    }
-
-    if (!isSize(size)) throw new RoomError(400, null, 'Choose two people or 2+ people.');
-
+    const { title, password, size } = readDetails(input);
     this.sweep();
-    const key = titleKey(title);
-    if (this.titles.has(key)) throw new RoomError(409, 'title', 'That title is taken. Try another.');
     if (this.titles.size >= MAX_ROOMS) throw new RoomError(503, null, 'Every room is in use right now. Try again in a few minutes.');
-
-    // Claim the title before the slow hashing step, so two hosts can't both get it.
     const id = randomUUID();
-    this.titles.set(key, id);
+    this.claim(title, id);
     try {
-      const salt = randomBytes(16);
-      const password = rawPassword ? { salt, hash: await scryptAsync(rawPassword, salt, 32) } : null;
-      const room: Room = { id, title, size, password, people: [], layout: '1x4', round: 0 };
+      const room: Room = { id, title, size, password: await scramble(password), people: [], layout: '1x4', round: 0 };
       this.rooms.set(id, room);
       return this.enter(room, true);
     } catch (error) {
-      this.titles.delete(key);
+      this.titles.delete(titleKey(title));
       throw error;
     }
+  }
+
+  /** Changes an open room's details. Everybody in it stays, and the invite link keeps working. */
+  async change(id: string, key: string, input: unknown): Promise<{ title: string; size: Size }> {
+    const { title, password, size } = readDetails(input);
+    const { room, person } = this.find(id, key);
+    if (!person.host) throw new RoomError(403, null, 'Only the host can change the room.');
+    if (size === 2 && room.people.length > 2) throw new RoomError(409, null, `${room.people.length} people are already here.`);
+    const before = titleKey(room.title), after = titleKey(title);
+    if (after !== before) this.claim(title, id);
+    try {
+      room.password = await scramble(password);
+    } catch (error) {
+      if (after !== before) this.titles.delete(after);
+      throw error;
+    }
+    // It may have closed during the slow step above.
+    if (this.rooms.get(id) !== room) { this.titles.delete(after); throw new RoomError(404, null, CLOSED); }
+    if (after !== before) this.titles.delete(before);
+    room.title = title;
+    room.size = size;
+    return { title, size };
+  }
+
+  /** Takes the title before any slow step, so two rooms can't both get it. */
+  private claim(title: string, id: string) {
+    const key = titleKey(title);
+    if (this.titles.has(key)) throw new RoomError(409, 'title', 'That title is taken. Try another.');
+    this.titles.set(key, id);
   }
 
   /** Lets in whoever has the invite link. The room's id can't be guessed, so the link is the invitation. */
@@ -106,7 +138,7 @@ export class Rooms {
       room.round++;
       for (const p of room.people) p.ready = false;
     }
-    return { round: room.round, layout: room.layout, people: room.people.map((p) => ({ id: p.id, host: p.host, ready: p.ready, you: p === person })) };
+    return { title: room.title, round: room.round, layout: room.layout, people: room.people.map((p) => ({ id: p.id, host: p.host, ready: p.ready, you: p === person })) };
   }
 
   /** The room closes when its host leaves. */

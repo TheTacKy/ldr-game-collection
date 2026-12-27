@@ -35,7 +35,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, rooms: Rooms) {
   if (people) return req.method === 'POST' ? sendJson(res, 201, rooms.join(id)) : notAllowed(res, 'POST');
   const key = req.headers.authorization?.replace(/^Bearer /, '') ?? '';
   if (req.method === 'PUT') return sendJson(res, 200, rooms.checkIn(id, key, await readJson(req)));
-  if (req.method !== 'DELETE') return notAllowed(res, 'PUT, DELETE');
+  if (req.method === 'PATCH') return sendJson(res, 200, await rooms.change(id, key, await readJson(req)));
+  if (req.method !== 'DELETE') return notAllowed(res, 'PUT, PATCH, DELETE');
   rooms.leave(id, key);
   res.writeHead(204).end();
 }

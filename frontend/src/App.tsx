@@ -47,21 +47,25 @@ export function App() {
 
   const startShoot = useCallback(() => slide('down', () => { setReady(false); setScreen('shoot'); }), []);
 
+  // Changing a room's details keeps `hosted` the same, so the connection stays up.
+  const hosted = room?.hosted;
   // Everybody follows the lobby, and it moves on by itself once all are ready.
   useEffect(() => {
     setLobby(null); setReady(false); setClosed(false);
-    if (!room) return;
-    let round = room.hosted?.round;
-    const link = linkRoom(room, (now) => {
+    if (!hosted) return;
+    let round = hosted.round;
+    const link = linkRoom(hosted, (now) => {
       setLobby(now);
-      if (screenRef.current === 'lobby' && !room.host) setLayout(LAYOUTS.find((l) => l.id === now.layout) ?? CLASSIC);
+      const isHost = roomRef.current?.host;
+      if (!isHost) setRoom((r) => (r && r.title !== now.title ? { ...r, title: now.title } : r));
+      if (screenRef.current === 'lobby' && !isHost) setLayout(LAYOUTS.find((l) => l.id === now.layout) ?? CLASSIC);
       if (now.round === round) return;
       round = now.round;
       if (IN_ROOM.includes(screenRef.current)) startShoot();
     }, () => { setClosed(true); setReady(false); });
     linkRef.current = link;
     return () => { linkRef.current = null; link.close(); };
-  }, [room, startShoot]);
+  }, [hosted, startShoot]);
   useEffect(() => { if (IN_ROOM.includes(screen) && room?.host) linkRef.current?.say({ layout: layout.id }); }, [room, screen, layout]);
   const sayReady = useCallback((now: boolean) => {
     if (now && !roomRef.current?.hosted) return startShoot();
@@ -119,6 +123,9 @@ export function App() {
     slide('down', () => setScreen('create'));
   };
   const enterLobby = useCallback((made: Room) => {
+    // Saved after they'd already moved on: keep the change, but don't pull them along.
+    if (screenRef.current !== 'create') return setRoom((now) => (now?.hosted && now.hosted === made.hosted ? made : now));
+    if (made.host) draftRef.current = { size: made.size, title: made.title, password: made.password ?? draftRef.current.password };
     slide('down', () => { setRoom(made); setScreen(made.host ? 'layout' : 'lobby'); });
   }, []);
   const stopShoot = useCallback(() => slide('up', () => setScreen('lobby')), []);
@@ -144,7 +151,7 @@ export function App() {
       return go('layout');
     }
     if (screen === 'home') return start();
-    if (screen === 'create') return room ? go('layout') : (document.getElementById(ROOM_FORM) as HTMLFormElement | null)?.requestSubmit();
+    if (screen === 'create') return (document.getElementById(ROOM_FORM) as HTMLFormElement | null)?.requestSubmit();
     if (screen === 'layout') return go('lobby');
     if (screen === 'pick' && picksShown.length === layout.slots) go('result');
   };

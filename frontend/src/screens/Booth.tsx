@@ -3,6 +3,7 @@ import { ChooseLayout } from '../components/ChooseLayout';
 import { CreateRoom, type Draft } from '../components/CreateRoom';
 import { JoinRoom } from '../components/JoinRoom';
 import { InviteButton, LobbyPeople } from '../components/LobbyPeople';
+import { StepButton } from '../components/StepButton';
 import { TopBar } from '../components/TopBar';
 import { Cutout } from '../lib/cutout';
 import { drawSquare, grabSquare, wait } from '../lib/draw';
@@ -50,6 +51,7 @@ export function Booth({ draft, stage, room, invite, lobby, ready, closed, onUp, 
   const [wanted, setWanted] = useState(false);
   useEffect(() => { if (stage !== 'layout') setWanted(stage !== 'create'); }, [stage]);
   const { videoRef, state, start } = useCamera(wanted);
+  const [valid, setValid] = useState(false);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const cutoutRef = useRef<Cutout | null>(null);
   const runRef = useRef<AbortController | null>(null);
@@ -171,7 +173,7 @@ export function Booth({ draft, stage, room, invite, lobby, ready, closed, onUp, 
       {stage === 'create' ? (
         <main className="room-main">
           <div className="room">
-            {invite && !room ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} made={!!room} onNext={onDown} onCreated={onRoom} />}
+            {invite && !room ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} made={room} company={(lobby?.people.length ?? 0) > 1} onNext={onDown} onValid={setValid} onCreated={onRoom} />}
           </div>
         </main>
       ) : stage === 'layout' ? (
@@ -225,6 +227,7 @@ export function Booth({ draft, stage, room, invite, lobby, ready, closed, onUp, 
           )}
         </main>
       )}
+      {(stage === 'layout' || (stage === 'create' && !invite && valid)) && <StepButton direction="down" onStep={onDown} />}
       {shooting && (
         <footer className="film" style={{ '--photos': layout.photos } as CSSProperties}>
           <div className="film-status">

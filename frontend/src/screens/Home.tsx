@@ -1,4 +1,5 @@
 import { EXAMPLE_SLOTS } from '../components/Friends';
+import { StepButton } from '../components/StepButton';
 import { Strip } from '../components/Strip';
 import { TopBar } from '../components/TopBar';
 import { CLASSIC } from '../lib/layouts';
@@ -17,6 +18,7 @@ export function Home({ onStart }: { onStart: () => void }) {
           <Strip layout={CLASSIC} slots={EXAMPLE_SLOTS} frame={FRAMES[0]!} caption={stripCaption()} />
         </div>
       </main>
+      <StepButton direction="down" onStep={onStart} />
     </div>
   );
 }
