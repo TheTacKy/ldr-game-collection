@@ -3,7 +3,7 @@ import type { Layout } from '../lib/layouts';
 import { STRIP, stripLayout, type Frame } from '../lib/strip';
 
 /** A strip drawn in the page, with the same proportions as the saved picture. */
-export function Strip({ layout, slots, frame, caption, className = '' }: { layout: Layout; slots: ReactNode[]; frame: Frame; caption: string; className?: string }) {
+export function Strip({ layout, slots, frame, caption, className = '' }: { layout: Layout; slots: ReactNode[]; frame: Frame; caption: string[]; className?: string }) {
   const { width } = stripLayout(layout);
   const share = (px: number) => `${(px / width) * 100}cqw`;
   const style = {
@@ -14,7 +14,7 @@ export function Strip({ layout, slots, frame, caption, className = '' }: { layou
     <div className={`strip ${className}`} style={style}>
       <div className="strip-paper">
         {Array.from({ length: layout.slots }, (_, i) => <div className="strip-slot" key={i}>{slots[i]}</div>)}
-        <p className="strip-caption">{caption}</p>
+        <p className="strip-caption">{caption.map((line, i) => <span key={i}>{line}</span>)}</p>
       </div>
     </div>
   );

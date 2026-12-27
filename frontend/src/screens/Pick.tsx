@@ -1,24 +1,24 @@
-import type { Photo } from '../App';
 import type { CSSProperties } from 'react';
+import type { Photo } from '../App';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { LayoutPicker } from '../components/LayoutPicker';
 import { Strip, stripRatio } from '../components/Strip';
 import { TopBar } from '../components/TopBar';
 import { inWords, LAYOUTS, type Layout } from '../lib/layouts';
 import { togglePick } from '../lib/picks';
-import { formatDate, FRAMES } from '../lib/strip';
+import { FRAMES } from '../lib/strip';
 
-interface Props { photos: Photo[]; picks: number[]; layout: Layout; onLayout: (layout: Layout) => void; onPick: (picks: number[]) => void; onDone: () => void; onRetake: () => void; onLeave: () => void }
+interface Props { photos: Photo[]; picks: number[]; layout: Layout; caption: string[]; onLayout: (layout: Layout) => void; onPick: (picks: number[]) => void; onDone: () => void; onRetake: () => void; onLeave: () => void }
 
-export function Pick({ photos, picks, layout, onLayout, onPick, onDone, onRetake, onLeave }: Props) {
+export function Pick({ photos, picks, layout, caption, onLayout, onPick, onDone, onRetake, onLeave }: Props) {
   const left = layout.slots - picks.length;
   return (
     <div className="page pick">
       <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
-      <main className="pick-main" style={{ '--ratio': stripRatio(layout) } as CSSProperties}>
-        <div className="pick-choose">
-          <h1>Pick {inWords(layout.slots)}</h1>
-          <ul className={`contact${photos.length > 6 ? ' is-many' : ''}`} style={{ '--columns': Math.ceil(photos.length / 2) } as CSSProperties}>
+      <main className="pick-main">
+        <section className="pick-choose" aria-labelledby="pick-title">
+          <h1 id="pick-title">Pick {inWords(layout.slots)}</h1>
+          <ul className="contact" style={{ '--columns': photos.length > 6 ? 4 : 3 } as CSSProperties} data-many={photos.length > 6 || undefined}>
             {photos.map((photo, i) => {
               const slot = picks.indexOf(i);
               return (
@@ -31,19 +31,23 @@ export function Pick({ photos, picks, layout, onLayout, onPick, onDone, onRetake
               );
             })}
           </ul>
-          <LayoutPicker layouts={LAYOUTS.filter((l) => l.slots <= photos.length)} value={layout} onChange={onLayout} />
           <div className="actions">
             <button type="button" className="button primary big" disabled={left > 0} onClick={onDone}>{left > 0 ? `Pick ${left} more` : 'Make my strip'}</button>
             <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />
           </div>
-        </div>
-        <Strip
-          className="pick-strip" layout={layout} frame={FRAMES[0]!} caption={formatDate(new Date())}
-          slots={Array.from({ length: layout.slots }, (_, i) => {
-            const photo = photos[picks[i] ?? -1];
-            return photo ? <img key={photo.url} src={photo.url} alt={`Slot ${i + 1}: photo ${picks[i]! + 1}`} /> : <span className="empty">{i + 1}</span>;
-          })}
-        />
+        </section>
+        <section className="pick-preview" aria-label="Your photo strip">
+          <LayoutPicker layouts={LAYOUTS.filter((l) => l.slots <= photos.length)} value={layout} onChange={onLayout} />
+          <div className="stage" style={{ '--ratio': stripRatio(layout) } as CSSProperties}>
+            <Strip
+              className="pick-strip" layout={layout} frame={FRAMES[0]!} caption={caption}
+              slots={Array.from({ length: layout.slots }, (_, i) => {
+                const photo = photos[picks[i] ?? -1];
+                return photo ? <img key={photo.url} src={photo.url} alt={`Slot ${i + 1}: photo ${picks[i]! + 1}`} /> : <span className="empty">{i + 1}</span>;
+              })}
+            />
+          </div>
+        </section>
       </main>
     </div>
   );

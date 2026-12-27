@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LAYOUTS } from './layouts';
 import { boxBlur, firm, guidedUpscale } from './matte';
 import { togglePick } from './picks';
-import { stripLayout, STRIP } from './strip';
+import { stripLayout, STRIP, stripCaption } from './strip';
 
 describe('togglePick', () => {
   it('fills slots in the order chosen', () => expect(togglePick([4], 1, 4)).toEqual([4, 1]));
@@ -23,6 +23,13 @@ describe('layouts', () => {
     const last = slots.at(-1)!;
     expect(last.x + last.size + STRIP.margin).toBe(width);
     expect(last.y + last.size + STRIP.footer).toBe(height);
+  });
+});
+
+describe('caption', () => {
+  it('puts the room title above the date', () => {
+    expect(stripCaption()).toHaveLength(1);
+    expect(stripCaption('Beach day')).toEqual(['Beach day', ...stripCaption()]);
   });
 });
 

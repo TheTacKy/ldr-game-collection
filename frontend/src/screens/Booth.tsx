@@ -26,9 +26,9 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
   insecure: { title: 'The camera needs a secure page', fix: 'Open this site with an address that starts with https.' },
 };
 
-interface Props { layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
+interface Props { title?: string; layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void }
 
-export function Booth({ layout, onLayout, onDone, onLeave }: Props) {
+export function Booth({ title, layout, onLayout, onDone, onLeave }: Props) {
   const { videoRef, state, retry } = useCamera();
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const cutoutRef = useRef<Cutout | null>(null);
@@ -128,7 +128,7 @@ export function Booth({ layout, onLayout, onDone, onLeave }: Props) {
     <div className={`page booth${shooting ? ' is-shooting' : ''}`}>
       <TopBar onTitle={onLeave}><button type="button" className="button small" onClick={onLeave}>Leave</button></TopBar>
       <main className="booth-main">
-        <h1 className="sr-only">Photobooth</h1>
+        <h1 className="sr-only">{title ?? 'Photobooth'}</h1>
         <div className="scene">
           <video ref={videoRef} playsInline muted aria-hidden="true" tabIndex={-1} />
           <canvas ref={sceneRef} width={PREVIEW} height={PREVIEW} role="img" aria-label="Your camera" hidden={state !== 'ready'} />
@@ -148,6 +148,7 @@ export function Booth({ layout, onLayout, onDone, onLeave }: Props) {
           </div>
         ) : (
           <div className="controls">
+            {title && <p className="room-title">{title}</p>}
             <LayoutPicker layouts={LAYOUTS} value={layout} onChange={onLayout} />
             <fieldset className="options" disabled={state !== 'ready'}>
               <legend>Background</legend>

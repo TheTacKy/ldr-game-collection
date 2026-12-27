@@ -1,13 +1,13 @@
 import { zipSync } from 'fflate';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { Photo } from '../App';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { stripRatio } from '../components/Strip';
 import { TopBar } from '../components/TopBar';
 import { inWords, type Layout } from '../lib/layouts';
-import { composeStrip, formatDate, FRAMES } from '../lib/strip';
+import { composeStrip, FRAMES } from '../lib/strip';
 
-interface Props { photos: Photo[]; picks: number[]; layout: Layout; onBack: () => void; onRetake: () => void; onLeave: () => void }
+interface Props { photos: Photo[]; picks: number[]; layout: Layout; caption: string[]; onBack: () => void; onRetake: () => void; onLeave: () => void }
 
 function save(url: string, name: string) {
   const link = document.createElement('a');
@@ -16,11 +16,10 @@ function save(url: string, name: string) {
   link.click();
 }
 
-export function Result({ photos, picks, layout, onBack, onRetake, onLeave }: Props) {
+export function Result({ photos, picks, layout, caption, onBack, onRetake, onLeave }: Props) {
   const [frame, setFrame] = useState(FRAMES[0]!);
   const [stripUrl, setStripUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const caption = useMemo(() => formatDate(new Date()), []);
   const ratio = stripRatio(layout);
 
   useEffect(() => {

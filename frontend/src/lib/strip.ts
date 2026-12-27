@@ -10,7 +10,7 @@ export const FRAMES: readonly Frame[] = [
 ];
 
 /** Measurements in pixels. The on-screen strip uses the same proportions. */
-export const STRIP = { gap: 36, margin: 60, footer: 150, caption: 44 } as const;
+export const STRIP = { gap: 36, margin: 60, footer: 150, caption: 44, lineHeight: 1.2 } as const;
 const PHOTO_SIZE: Record<number, number> = { 1: 840, 2: 720, 3: 600 };
 
 export function stripLayout({ across, down }: Layout) {
@@ -30,6 +30,12 @@ export function formatDate(date: Date) {
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** The small print under the photos: the room's title, if there is one, and the date. */
+export function stripCaption(title?: string): string[] {
+  const date = formatDate(new Date());
+  return title ? [title, date] : [date];
+}
+
 /**
  * Encodes right away. canvas.toBlob waits for an idle moment in Chrome, which
  * can take two seconds while the camera preview or an animation is running.
@@ -40,7 +46,7 @@ export async function toBlob(canvas: HTMLCanvasElement, quality = 0.93): Promise
   return (await fetch(url)).blob();
 }
 
-export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, caption: string): Promise<Blob> {
+export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, caption: string[]): Promise<Blob> {
   const layout = stripLayout(shape);
   const canvas = document.createElement('canvas');
   canvas.width = layout.width;
@@ -60,6 +66,10 @@ export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, 
   ctx.fillStyle = frame.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(caption, layout.width / 2, layout.height - STRIP.footer / 2);
+  const middle = layout.height - STRIP.footer / 2;
+  caption.forEach((line, i) => {
+    const y = middle + (i - (caption.length - 1) / 2) * STRIP.caption * STRIP.lineHeight;
+    ctx.fillText(line, layout.width / 2, y, layout.width - STRIP.margin * 2);
+  });
   return toBlob(canvas);
 }
