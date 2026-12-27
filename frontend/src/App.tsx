@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { EMPTY_DRAFT } from './components/CreateRoom';
 import { LeaveToast } from './components/LeaveToast';
 import { CLASSIC, LAYOUTS, type Layout } from './lib/layouts';
 import { invitedTo, linkRoom, type Lobby, type Room, type RoomLink } from './lib/room';
@@ -23,6 +24,7 @@ export function App() {
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
   const linkRef = useRef<RoomLink | null>(null);
+  const draftRef = useRef(EMPTY_DRAFT);
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [ready, setReady] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -113,7 +115,10 @@ export function App() {
     history.pushState(null, '', BOOTH_HASH);
     slide('down', () => setScreen('create'));
   };
-  const enterLobby = useCallback((made: Room) => slide('down', () => { setRoom(made); setScreen('lobby'); }), []);
+  const enterLobby = useCallback((made: Room) => {
+    draftRef.current = EMPTY_DRAFT;
+    slide('down', () => { setRoom(made); setScreen('lobby'); });
+  }, []);
   const stopShoot = useCallback(() => slide('up', () => setScreen('lobby')), []);
   const retake = () => slide('up', () => { clearPhotos(); setScreen('lobby'); });
   // Picks beyond the current layout are kept, so trying a smaller one loses nothing.
@@ -126,7 +131,7 @@ export function App() {
   return (
     <>
       {screen === 'home' && <Home onStart={start} />}
-      {(screen === 'create' || screen === 'lobby' || screen === 'shoot') && <Booth stage={screen} room={room} invite={invite} lobby={lobby} ready={ready} closed={closed} onRoom={enterLobby} onHome={goHome} onReady={sayReady} onStop={stopShoot} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
+      {(screen === 'create' || screen === 'lobby' || screen === 'shoot') && <Booth draft={draftRef} stage={screen} room={room} invite={invite} lobby={lobby} ready={ready} closed={closed} onRoom={enterLobby} onHome={goHome} onReady={sayReady} onStop={stopShoot} layout={layout} onLayout={setLayout} onDone={finishShoot} onLeave={askToLeave} />}
       {screen === 'pick' && <Pick photos={photos} picks={picksShown} layout={layout} caption={caption} onLayout={setLayout} onPick={setPicks} onDone={() => slide('down', () => setScreen('result'))} onRetake={retake} onLeave={askToLeave} />}
       {screen === 'result' && <Result photos={photos} picks={picksShown} layout={layout} caption={caption} onBack={() => slide('up', () => setScreen('pick'))} onRetake={retake} onLeave={askToLeave} />}
       {asking && screen !== 'home' && <LeaveToast inRoom={!!room?.hosted && room.host} onStay={stay} onLeave={goHome} />}

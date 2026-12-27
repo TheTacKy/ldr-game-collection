@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { createRoom, leaveRoom, RoomProblem, SIZES, TITLE_MAX, type Room, type RoomSize } from '../lib/room';
 
 const Person = ({ x, y = 0 }: { x: number; y?: number }) => (
@@ -10,15 +10,20 @@ const ICONS: Record<RoomSize, ReactNode> = {
   '2+': <><Person x={9} y={2} /><Person x={27} y={2} /><path d="M42 11v10M37 16h10" /></>,
 };
 
-export function CreateRoom({ onCreated }: { onCreated: (room: Room) => void }) {
-  const [size, setSize] = useState<RoomSize>(2);
-  const [title, setTitle] = useState('');
-  const [password, setPassword] = useState('');
+export interface Draft { size: RoomSize; title: string; password: string }
+export const EMPTY_DRAFT: Draft = { size: 2, title: '', password: '' };
+
+/** The draft outlives this form, so going back up and returning loses nothing. */
+export function CreateRoom({ draft, onCreated }: { draft: RefObject<Draft>; onCreated: (room: Room) => void }) {
+  const [size, setSize] = useState(draft.current.size);
+  const [title, setTitle] = useState(draft.current.title);
+  const [password, setPassword] = useState(draft.current.password);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const liveRef = useRef(true);
+  useEffect(() => { draft.current = { size, title, password }; }, [draft, size, title, password]);
   useEffect(() => {
     liveRef.current = true;
     titleRef.current?.focus({ preventScroll: true });

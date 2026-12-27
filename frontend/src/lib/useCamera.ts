@@ -1,26 +1,48 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type CameraState = 'starting' | 'ready' | 'blocked' | 'missing' | 'busy' | 'insecure';
+export type CameraState = 'off' | 'starting' | 'ready' | 'blocked' | 'missing' | 'busy' | 'insecure';
+const REMEMBER = 'photobooth-camera';
 
-function reason(error: unknown): CameraState {
+/** Asks the browser, without showing a prompt, how the camera permission stands. */
+async function permission(): Promise<PermissionState | null> {
+  try { return (await navigator.permissions.query({ name: 'camera' as PermissionName })).state; } catch { return null; }
+}
+// Only the browser can keep the permission itself. This notes that the person
+// has said yes before, so the camera can start without another click from them.
+const saidYes = () => { try { return localStorage.getItem(REMEMBER) === 'yes'; } catch { return false; } };
+const remember = (yes: boolean) => { try { if (yes) localStorage.setItem(REMEMBER, 'yes'); else localStorage.removeItem(REMEMBER); } catch { /* Private windows may refuse. */ } };
+
+async function reason(error: unknown): Promise<CameraState> {
   const name = error instanceof DOMException ? error.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'blocked';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    remember(false);
+    // Closing the question isn't a no, so it can simply be asked again.
+    return await permission() === 'prompt' ? 'off' : 'blocked';
+  }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'missing';
   return 'busy';
 }
 
-export function useCamera() {
+/**
+ * The camera, once it's wanted. It starts by itself for someone who has allowed
+ * it before; otherwise it stays off until `start` is called from a click.
+ */
+export function useCamera(wanted: boolean) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<CameraState>('starting');
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!wanted) return;
     let stream: MediaStream | null = null;
     let live = true;
     const stop = (s: MediaStream | null) => s?.getTracks().forEach((t) => t.stop());
     setState('starting');
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) return setState('insecure');
+      const standing = await permission();
+      if (!live) return;
+      if (!attempt && standing !== 'granted' && (standing === 'denied' || !saidYes())) return setState(standing === 'denied' ? 'blocked' : 'off');
       try {
         const opened = await navigator.mediaDevices.getUserMedia({
           audio: false,
@@ -28,17 +50,29 @@ export function useCamera() {
         });
         if (!live) return stop(opened);
         stream = opened;
+        remember(true);
         opened.getVideoTracks()[0]?.addEventListener('ended', () => live && setState('busy'));
         const video = videoRef.current!;
         video.srcObject = opened;
         await video.play();
         if (live) setState('ready');
       } catch (error) {
-        if (live) { stop(stream); setState(reason(error)); }
+        stop(stream);
+        const why = await reason(error);
+        if (live) setState(why);
       }
     })();
     return () => { live = false; stop(stream); };
-  }, [attempt]);
+  }, [wanted, attempt]);
 
-  return { videoRef, state, retry: useCallback(() => setAttempt((n) => n + 1), []) };
+  // Allowing it from the browser's own menu starts the camera straight away.
+  useEffect(() => {
+    if (state !== 'off' && state !== 'blocked') return;
+    let status: PermissionStatus | null = null, live = true;
+    const onChange = () => { if (status?.state === 'granted') setAttempt((n) => n + 1); };
+    navigator.permissions?.query({ name: 'camera' as PermissionName }).then((s) => { if (live) { status = s; s.addEventListener('change', onChange); } }, () => undefined);
+    return () => { live = false; status?.removeEventListener('change', onChange); };
+  }, [state]);
+
+  return { videoRef, state, start: useCallback(() => setAttempt((n) => n + 1), []) };
 }

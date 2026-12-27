@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { CreateRoom } from '../components/CreateRoom';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { CreateRoom, type Draft } from '../components/CreateRoom';
 import { JoinRoom } from '../components/JoinRoom';
 import { LayoutPicker } from '../components/LayoutPicker';
 import { InviteButton, LobbyPeople } from '../components/LobbyPeople';
@@ -10,6 +10,7 @@ import { LAYOUTS, type Layout } from '../lib/layouts';
 import type { Lobby, Room } from '../lib/room';
 import { toBlob } from '../lib/strip';
 import { useCamera, type CameraState } from '../lib/useCamera';
+import { useScrollUp } from '../lib/useScrollUp';
 
 const PREVIEW = 720;
 const MAX_PHOTO = 1200;
@@ -37,16 +38,17 @@ export type Stage = 'create' | 'lobby' | 'shoot';
 const SETTLE_MS = 1100;
 
 interface Props {
+  draft: RefObject<Draft>;
   stage: Stage; room: Room | null; invite: string | null; lobby: Lobby | null; ready: boolean; closed: boolean;
   onRoom: (room: Room) => void; onHome: () => void; onReady: (ready: boolean) => void; onStop: () => void;
   layout: Layout; onLayout: (layout: Layout) => void; onDone: (photos: Blob[]) => void; onLeave: () => void;
 }
 
-export function Booth({ stage, room, invite, lobby, ready, closed, onRoom, onHome, onReady, onStop, layout, onLayout, onDone, onLeave }: Props) {
-  const { videoRef, state, retry } = useCamera();
-  // The room comes after the camera is allowed. Once shown, its form stays up even if the camera drops out.
-  const [allowed, setAllowed] = useState(false);
-  useEffect(() => { if (state === 'ready') setAllowed(true); }, [state]);
+export function Booth({ draft, stage, room, invite, lobby, ready, closed, onRoom, onHome, onReady, onStop, layout, onLayout, onDone, onLeave }: Props) {
+  // The camera waits for the lobby, where people can see why it's needed.
+  const { videoRef, state, start } = useCamera(stage !== 'create');
+  const creating = stage === 'create' && !invite;
+  useScrollUp(creating, onHome);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const cutoutRef = useRef<Cutout | null>(null);
   const runRef = useRef<AbortController | null>(null);
@@ -155,9 +157,11 @@ export function Booth({ stage, room, invite, lobby, ready, closed, onRoom, onHom
   const cameraMessage = problem ? (
     <div className="scene-message" role="alert">
       <h2>{problem.title}</h2><p>{problem.fix}</p>
-      <button type="button" className="button" onClick={retry}>Try again</button>
+      <button type="button" className="button" onClick={start}>Try again</button>
     </div>
-  ) : state === 'starting' && <p className="scene-message">Allow your camera to begin</p>;
+  ) : state === 'off' ? (
+    <div className="scene-message"><button type="button" className="button primary big" onClick={start}>Allow camera</button></div>
+  ) : state === 'starting' && <p className="scene-message" role="status">Starting your camera…</p>;
 
   return (
     <div className={`page booth${shooting ? ' is-shooting' : ''}`}>
@@ -165,8 +169,13 @@ export function Booth({ stage, room, invite, lobby, ready, closed, onRoom, onHom
       <video ref={videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
       {stage === 'create' ? (
         <main className="room-main">
+          {creating && (
+            <button type="button" className="up" onClick={onHome}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>Back up
+            </button>
+          )}
           <div className="room">
-            {!allowed ? cameraMessage : invite ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom onCreated={onRoom} />}
+            {invite ? <JoinRoom id={invite} onJoined={onRoom} onClose={onHome} /> : <CreateRoom draft={draft} onCreated={onRoom} />}
           </div>
         </main>
       ) : (
