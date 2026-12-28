@@ -53,7 +53,7 @@ On Google Cloud Run, connect this repository with the build type **Dockerfile**,
 - Instances from 0 to **1**. Rooms live in memory, so a second copy wouldn't know about them
 - Request timeout 3600 seconds and concurrency 1000, because everybody in a room keeps a connection open
 
-Every push to the connected branch then goes live, which closes any open rooms.
+Every push to the connected branch then goes live, which closes any open rooms. GitHub Actions runs the same checks on every branch, so check there before merging.
 
 Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some friends can't connect without a TURN server.
 
