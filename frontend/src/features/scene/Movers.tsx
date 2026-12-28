@@ -15,6 +15,7 @@ const KEYS: Record<string, Partial<Record<keyof Place, number>>> = {
 };
 interface Drag {
   id: string;
+  pointer: number;
   resize: boolean;
   x: number;
   y: number;
@@ -46,13 +47,14 @@ export function Movers({ layers, nameOf, onMove }: Props) {
   const drag = useRef<Drag | null>(null);
 
   function begin(e: PointerEvent, { id, place }: Layer) {
-    if (e.button) return;
+    // A second finger must not take over from the first, or the person jumps between them.
+    if (e.button || !e.isPrimary) return;
     const resize = !!(e.target as Element).closest('.mover-corner');
-    drag.current = { id, resize, x: e.clientX, y: e.clientY, place };
+    drag.current = { id, pointer: e.pointerId, resize, x: e.clientX, y: e.clientY, place };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
-    if (!drag.current) return;
+    if (drag.current?.pointer !== e.pointerId) return;
     const { id, resize, x, y, place } = drag.current,
       width = areaRef.current!.clientWidth;
     const dx = (e.clientX - x) / width,
@@ -72,8 +74,8 @@ export function Movers({ layers, nameOf, onMove }: Props) {
     const { x = 0, y = 0, size = 0 } = change;
     onMove({ id, ...keepInside({ x: place.x + x, y: place.y + y, size: place.size + size }) });
   }
-  const end = () => {
-    drag.current = null;
+  const end = (e: PointerEvent) => {
+    if (drag.current?.pointer === e.pointerId) drag.current = null;
   };
 
   return (

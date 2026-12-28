@@ -1,6 +1,7 @@
 .scene {
   position: relative;
-  width: min(calc(100dvh - 124px), 56vw);
+  /* The last part leaves the controls their least width, on tablets held upright. */
+  width: min(calc(100dvh - 124px), 56vw, calc(85vw - 260px));
   aspect-ratio: 1;
   background: var(--wash);
   border-radius: 6px;
@@ -29,6 +30,13 @@
   padding: 28px;
   text-align: center;
   text-wrap: balance;
+}
+/* On a phone held sideways the picture is too small for the message, so it scrolls. */
+@supports (align-content: safe center) {
+  .scene-message {
+    align-content: safe center;
+    overflow-y: auto;
+  }
 }
 .scene-message h2 {
   font-size: 1.5rem;

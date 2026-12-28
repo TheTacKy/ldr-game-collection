@@ -45,33 +45,35 @@ export function App() {
   /** After a reload the host takes the strip from the server, instead of the other way round. */
   const adoptStrip = useRef(false);
   const allTaken = useRef(false);
+  /** True as soon as photos begin, because a stop can arrive before the slide to that page has. */
+  const shooting = useRef(false);
   const { picks, showMine, receive, clearPicks, forgetWaiting } = usePicks();
   const now = useLatest({ screen, room, strip, start });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
 
   const begin = useCallback(
-    (next: Start) =>
+    (next: Start) => {
+      shooting.current = true;
+      allTaken.current = false;
       slide('down', () => {
         setStart(next);
         setStrip(next.strip);
         showPhotos([]);
         clearPicks();
         setNotice('');
-        allTaken.current = false;
         setScreen('shoot');
-      }),
+      });
+    },
     [showPhotos, clearPicks],
   );
-  const backToLobby = useCallback(
-    (why = '') => {
-      if (now.current.screen === 'shoot')
-        slide('up', () => {
-          setNotice(why);
-          setScreen('lobby');
-        });
-    },
-    [now],
-  );
+  const backToLobby = useCallback((why = '') => {
+    if (!shooting.current) return;
+    shooting.current = false;
+    slide('up', () => {
+      setNotice(why);
+      setScreen('lobby');
+    });
+  }, []);
 
   const takePicks = ({ from, round, picks: theirs, layout }: Partial<Picks> & Omit<Picks, 'from'>) => {
     const { screen: at, start: current, room: ours } = now.current;
@@ -126,11 +128,14 @@ export function App() {
     [now, send, backToLobby],
   );
   const finishShoot = useCallback(
-    (blobs: Blob[]) =>
+    (blobs: Blob[]) => {
+      if (!shooting.current) return; // They left just before the last one was ready.
+      shooting.current = false;
       slide('down', () => {
         showPhotos(blobs);
         setScreen('pick');
-      }),
+      });
+    },
     [showPhotos],
   );
   const noteTaken = useCallback(() => {
@@ -168,6 +173,7 @@ export function App() {
       if (endingRef.current !== 'replaced') leaveRoom(now.current.room);
       draftRef.current = EMPTY_DRAFT;
     }
+    shooting.current = false;
     const booth = isBooth();
     slide(booth ? 'down' : 'up', () => {
       setAsking(false);

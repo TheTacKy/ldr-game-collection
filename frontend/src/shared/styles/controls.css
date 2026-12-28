@@ -84,7 +84,7 @@
   cursor: pointer;
 }
 .step.is-down {
-  bottom: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
   animation: fade 0.4s var(--ease);
 }
 @keyframes fade {

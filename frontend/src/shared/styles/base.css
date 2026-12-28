@@ -8,7 +8,7 @@
   --wash: #e5e8e8;
   --problem: #a3262a;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --pad: clamp(20px, 5vw, 72px);
+  --pad: max(clamp(20px, 5vw, 72px), env(safe-area-inset-left), env(safe-area-inset-right));
   color: var(--ink);
   background: var(--paper);
   accent-color: var(--ink);
@@ -81,6 +81,7 @@ legend {
 .page {
   position: relative;
   min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
 }
@@ -114,6 +115,12 @@ button.wordmark:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Leaves room for Back up in the middle. */
+@media (max-width: 350px) {
+  .wordmark {
+    font-size: 1rem;
+  }
 }
 .topbar .button {
   flex: none;

@@ -1,5 +1,5 @@
 .is-shooting .scene {
-  width: min(calc(100dvh - 240px), 56vw);
+  width: min(calc(100dvh - 240px), 56vw, calc(85vw - 260px));
   min-width: 280px;
 }
 .flash {
@@ -86,8 +86,13 @@
     justify-self: center;
     min-width: 0;
   }
+  /* Keeps Stop on the screen. */
+  .is-shooting .scene {
+    width: min(100%, 50dvh);
+  }
   .is-shooting .booth-main {
     gap: 0;
+    padding-bottom: 0;
   }
   .counter {
     padding: 18px 0;
@@ -108,6 +113,38 @@
   }
   .film li {
     width: auto;
+  }
+}
+/* A phone held sideways: the number beside the picture, and everything on one screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .is-shooting .topbar {
+    min-height: 52px;
+    padding-block: 4px;
+  }
+  .is-shooting .booth-main {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    padding-block: 0 8px;
+  }
+  .is-shooting .scene {
+    width: calc(100dvh - 122px);
+    min-width: 0;
+  }
+  .counter {
+    padding: 0;
+  }
+  .numeral {
+    font-size: min(24vw, 48dvh);
+  }
+  .film {
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+    padding-block: 6px;
+  }
+  .film ol {
+    grid-template-columns: repeat(var(--photos), minmax(0, 44px));
   }
 }
 @media (prefers-reduced-motion: reduce) {

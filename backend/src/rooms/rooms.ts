@@ -49,7 +49,7 @@ export class Rooms {
     const { room, person } = this.find(code, key);
     room.connect(person, line);
     return {
-      receive: (message: unknown) => room.receive(person, message),
+      receive: (message: unknown) => room.receive(person, line, message),
       disconnect: () => room.disconnect(person, line),
     };
   }

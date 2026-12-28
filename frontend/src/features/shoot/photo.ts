@@ -26,26 +26,33 @@ export async function combine(
     scene,
     people.filter((id) => photos.has(id)),
   );
-  const open = () => Promise.all(layers.map((layer) => createImageBitmap(photos.get(layer.id)!)));
+  // A friend's photo that can't be read, or is larger than any camera here takes, is left out, so it doesn't cost everybody the whole set.
+  const open = async () => {
+    const opened = await Promise.all(
+      layers.map(async (layer) => {
+        const picture = await createImageBitmap(photos.get(layer.id)!).catch(() => null);
+        if (!picture || picture.width > MAX_PHOTO) return picture?.close() ?? null;
+        return { ...layer, picture };
+      }),
+    );
+    const readable = opened.filter((layer) => layer !== null);
+    if (!readable.length) throw new Error('No photo could be read');
+    return { readable, size: Math.max(...readable.map((l) => l.picture.width)) };
+  };
   if (cutout && layers.some((l) => l.cut)) {
-    const pictures = await open(),
-      size = Math.max(...pictures.map((p) => p.width));
+    const { readable, size } = await open();
     try {
-      return await cutout.photo(
-        layers.map((l, i) => ({ ...l, picture: pictures[i]! })),
-        scene.background,
-        size,
-      );
+      return await cutout.photo(readable, scene.background, size);
     } catch {
       /* Side by side is better than no photo. */
     }
   }
-  const pictures = await open(),
-    canvas = makeCanvas(Math.max(...pictures.map((p) => p.width)));
+  const { readable, size } = await open(),
+    canvas = makeCanvas(size);
   drawColumns(
     canvas,
-    pictures.map((image) => ({ image, width: image.width, height: image.height })),
+    readable.map(({ picture: image }) => ({ image, width: image.width, height: image.height })),
   );
-  pictures.forEach((p) => p.close());
+  readable.forEach((l) => l.picture.close());
   return toBlob(canvas);
 }

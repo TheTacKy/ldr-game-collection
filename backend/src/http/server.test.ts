@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { WebSocket } from 'ws';
 import { createApp } from './server.js';
+
+/** The test runner catches what would end a real server, so crashes are noted here. */
+const crashes: unknown[] = [];
+process.on('uncaughtExceptionMonitor', (error) => crashes.push(error));
 
 const { server: app, close } = createApp();
 let base = '';
@@ -77,5 +81,45 @@ test('one visitor cannot use up every room', async () => {
   const answers = await Promise.all(Array.from({ length: 40 }, make));
   assert.equal(answers.filter((status) => status === 201).length, 30);
   assert.equal(answers.filter((status) => status === 429).length, 10);
+  other.close();
+});
+test('a message nested too deeply to pass on ends that connection, not the server', async () => {
+  const seat = (await (await create('{"title":"Deep","size":2}')).json()) as { code: string; key: string };
+  const socket = new WebSocket(`${base.replace('http', 'ws')}/api/rooms/${seat.code}/live`);
+  await new Promise((done) => socket.on('open', done));
+  const ended = new Promise((done) => socket.on('close', done));
+  socket.send(JSON.stringify({ key: seat.key }));
+  socket.send(`{"type":"time","sent":${'['.repeat(30_000)}${']'.repeat(30_000)}}`);
+  await ended;
+  assert.equal((await fetch(`${base}/api/health`)).status, 200);
+  assert.deepEqual(crashes, []);
+});
+test('a visitor who hangs up during a refused upgrade does no harm', async () => {
+  const port = (app.address() as AddressInfo).port;
+  for (let i = 0; i < 20; i++) {
+    const socket = connect(port, '127.0.0.1');
+    await new Promise((done) => socket.on('connect', done));
+    socket.on('error', () => undefined);
+    socket.write('GET /nope HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n');
+    await new Promise((done) => setTimeout(done, i % 4));
+    socket.resetAndDestroy();
+  }
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal((await fetch(`${base}/api/health`)).status, 200);
+  assert.deepEqual(crashes, []);
+});
+test('changing the end of an IPv6 address does not get around the limit', async () => {
+  const other = createApp({ behindProxy: true });
+  await new Promise<void>((done) => other.server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(other.server.address() as AddressInfo).port}/api/rooms/x/people`;
+  const tries = async (from: (i: number) => string) => {
+    const ask = async (_: unknown, i: number) =>
+      (await fetch(url, { method: 'POST', headers: { 'x-forwarded-for': `made-up, ${from(i)}` } })).status;
+    const answers = await Promise.all(Array.from({ length: 40 }, ask));
+    return answers.filter((status) => status === 429).length;
+  };
+  assert.equal(await tries((i) => `2001:db8:1:2:${i.toString(16)}::1`), 10);
+  assert.equal(await tries((i) => `2001:db8:${i.toString(16)}::1`), 0);
+  assert.equal(await tries((i) => `::ffff:192.0.2.${i}`), 0);
   other.close();
 });

@@ -51,6 +51,9 @@
   opacity: 0.75;
 }
 @media (max-width: 760px) {
+  .result-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .result-strip {
     width: min(100%, calc(46dvh * var(--ratio)));
     justify-self: center;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync, type ReadStream } from 'node:fs';
 import { get, type IncomingHttpHeaders } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +16,8 @@ writeFileSync(join(root, 'secret.txt'), 'secret');
 writeFileSync(join(site, 'index.html'), '<p>home</p>');
 writeFileSync(join(site, 'assets/app-1.js'), 'run()');
 writeFileSync(join(site, 'assets/app-1.js.gz'), gzipSync('run()'));
+const BIG = 30_000_000;
+writeFileSync(join(site, 'assets/big.wasm'), Buffer.alloc(BIG));
 
 const { server, close } = createApp({ siteDir: site });
 let port = 0;
@@ -38,7 +41,7 @@ const ask = (path: string, headers = {}) =>
   });
 
 test('pages open the frontend, and are never kept', async () => {
-  for (const path of ['/', '/booth', '/booth/7k2m9xq4hd?x=1']) {
+  for (const path of ['/', '/booth', '/booth/7k2m9xq4hd?x=1', '/booth/7k2m9xq4hd.']) {
     const page = await ask(path);
     assert.deepEqual([page.status, page.body.toString()], [200, '<p>home</p>'], path);
     assert.equal(page.headers['cache-control'], 'no-cache');
@@ -56,4 +59,52 @@ test('missing files, the API and anything outside the folder stay apart from the
   for (const path of ['/assets/old.js', '/../secret.txt', '/..%2fsecret.txt', '/..\\secret.txt', '/api', '/api/nope'])
     assert.equal((await ask(path)).status, 404, path);
   assert.equal((await ask('/api/health')).body.toString(), '{"status":"ok"}');
+});
+test('a download given up halfway closes its file', async () => {
+  const files: ReadStream[] = [],
+    real = fs.createReadStream;
+  fs.createReadStream = ((...args: Parameters<typeof real>) => {
+    const file = real(...args);
+    files.push(file);
+    return file;
+  }) as typeof real;
+  syncBuiltinESMExports();
+  try {
+    await new Promise<void>((done) => {
+      get({ port, path: '/assets/big.wasm', host: '127.0.0.1' }, (res) => {
+        res.on('error', () => undefined).on('close', done);
+        res.once('data', () => res.destroy());
+      });
+    });
+    await new Promise((done) => setTimeout(done, 200));
+    assert.deepEqual(
+      files.map((file) => file.destroyed),
+      [true],
+    );
+  } finally {
+    fs.createReadStream = real;
+    syncBuiltinESMExports();
+  }
+});
+test('closing lets a download finish first', async () => {
+  const other = createApp({ siteDir: site });
+  await new Promise<void>((done) => other.server.listen(0, '127.0.0.1', done));
+  const started = Date.now();
+  let closed!: Promise<void>;
+  const size = await new Promise<number>((resolve, reject) => {
+    const at = { port: (other.server.address() as AddressInfo).port, path: '/assets/big.wasm', host: '127.0.0.1' };
+    get(at, async (res) => {
+      closed = new Promise((done) => other.close(done));
+      let got = 0;
+      try {
+        for await (const chunk of res) got += (chunk as Buffer).length;
+        resolve(got);
+      } catch (error) {
+        reject(error);
+      }
+    }).on('error', reject);
+  });
+  assert.equal(size, BIG);
+  await closed;
+  assert.ok(Date.now() - started < 4000);
 });

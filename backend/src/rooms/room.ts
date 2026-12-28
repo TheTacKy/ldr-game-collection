@@ -136,8 +136,9 @@ export class Room {
     return !!this.people[0]?.host;
   }
 
-  receive(person: Person, input: unknown) {
-    if (!this.people.includes(person)) return; // Removed, but their connection is still closing.
+  receive(person: Person, line: Line, input: unknown) {
+    // Removed, or replaced by a newer connection, while this one is still closing.
+    if (person.line !== line || !this.people.includes(person)) return;
     const message = asObject(input);
     switch (message.type) {
       case 'time':
@@ -169,6 +170,8 @@ export class Room {
           const { id, ...spot } = place;
           this.scene.places[id] = spot;
         }
+        // Also back to the sender, so two people choosing at once end on the same. Not a drag, which would jump about.
+        if (Object.keys(rest).length) person.line?.send({ type: 'scene', change: rest });
         return this.tellOthers(person, { type: 'scene', change });
       }
       case 'stop':

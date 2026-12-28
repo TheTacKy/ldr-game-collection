@@ -1,6 +1,7 @@
 import { createReadStream, readdirSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, relative } from 'node:path';
+import { pipeline } from 'node:stream';
 
 const TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -34,7 +35,7 @@ export function createSite(dir: string) {
   return (req: IncomingMessage, res: ServerResponse, address: string): boolean => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
     // Pages such as /booth/<code> aren't files. The frontend works out what to show.
-    const path = extname(address) ? address : '/index.html';
+    const path = extname(address) && !address.startsWith('/booth/') ? address : '/index.html';
     if (!sizes.has(path)) return false;
 
     const zipped = sizes.has(`${path}.gz`);
@@ -50,10 +51,8 @@ export function createSite(dir: string) {
       ...(sendZipped && { 'content-encoding': 'gzip' }),
     });
     if (req.method === 'HEAD') res.end();
-    else
-      createReadStream(join(dir, file))
-        .on('error', () => res.destroy())
-        .pipe(res);
+    // Unlike pipe, this also closes the file when the visitor leaves halfway.
+    else pipeline(createReadStream(join(dir, file)), res, () => undefined);
     return true;
   };
 }

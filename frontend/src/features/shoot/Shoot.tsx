@@ -72,6 +72,11 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [finishing, onStop, onTaken]);
+  // Nobody touches the screen meanwhile. A long layout outlasts most phones' screen timeout, which would stop it.
+  useEffect(() => {
+    const lock = navigator.wakeLock?.request('screen').catch(() => null);
+    return () => void lock?.then((held) => held?.release());
+  }, []);
 
   return (
     <div className="page booth is-shooting">
@@ -85,7 +90,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
           scene={start.scene}
           people={start.people}
         >
-          {count === 0 && !finishing && <div key={shots.length} className="flash" />}
+          {count === 0 && !finishing && <div className="flash" />}
         </ScenePreview>
         <div className="counter" role="timer" aria-live="assertive">
           {finishing ? (

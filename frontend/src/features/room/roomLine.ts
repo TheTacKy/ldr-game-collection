@@ -24,6 +24,9 @@ type TimeReply = { type: 'time'; sent: number; now: number };
 const RETRY_MS = 1000;
 const CLOCK_CHECKS = 5;
 const CLOCK_EVERY_MS = 150;
+const BEAT_MS = 10_000;
+/** A browser can take many minutes to notice that a network has gone. */
+const MAX_SILENT_BEATS = 2;
 
 /** The live connection to a room. It reconnects by itself until the room ends. */
 export class RoomLine {
@@ -72,14 +75,25 @@ export class RoomLine {
       this.send({ type: 'hello', key: this.seat.key });
       this.clock.delay = Infinity;
       this.onMessage({ type: 'connected' });
-      for (let i = 0; i < CLOCK_CHECKS; i++)
-        this.later(i * CLOCK_EVERY_MS, () => this.send({ type: 'time', sent: Date.now() }));
+      for (let i = 0; i < CLOCK_CHECKS; i++) this.later(i * CLOCK_EVERY_MS, () => this.askTime());
     };
+    let silent = 0;
+    const beat = window.setInterval(() => {
+      if (!this.open) return clearInterval(beat);
+      if (silent++ < MAX_SILENT_BEATS) return this.askTime();
+      clearInterval(beat);
+      // Nothing more from this one counts, such as being told that the next one replaced it.
+      socket.onopen = socket.onclose = socket.onmessage = null;
+      socket.close();
+      this.connect();
+    }, BEAT_MS);
     socket.onclose = () => {
+      clearInterval(beat);
       if (this.open) this.later(RETRY_MS, () => this.connect());
     };
     socket.onmessage = ({ data }) => {
       if (!this.open) return;
+      silent = 0;
       const message = JSON.parse(data) as RoomMessage | TimeReply;
       if (message.type === 'time') return this.setClock(message);
       if (message.type === 'closed' || message.type === 'removed' || message.type === 'replaced') this.close();
@@ -87,9 +101,15 @@ export class RoomLine {
     };
   }
 
+  private askTime() {
+    this.send({ type: 'time', sent: Date.now() });
+  }
   private setClock({ sent, now }: TimeReply) {
     const received = Date.now(),
-      delay = received - sent;
-    if (delay < this.clock.delay) this.clock = { delay, offset: now - (sent + received) / 2 };
+      delay = received - sent,
+      offset = now - (sent + received) / 2;
+    // Each answer is right to within half its delay. Two that can't both be mean this device's clock was changed.
+    const changed = Math.abs(offset - this.clock.offset) > (delay + this.clock.delay) / 2 + 1;
+    if (delay < this.clock.delay || changed) this.clock = { delay, offset };
   }
 }

@@ -12,6 +12,7 @@ const NO_ROOM = '#e5e8e8';
 const scope = self as unknown as {
   postMessage(message: CutoutReply, transfer?: Transferable[]): void;
   onmessage: ((e: MessageEvent<CutoutRequest>) => void) | null;
+  ModuleFactory: unknown;
 };
 
 function surface(width: number, height = width, readback = false) {
@@ -23,6 +24,8 @@ function surface(width: number, height = width, readback = false) {
 type Surface = ReturnType<typeof surface>;
 
 let segmenter: ImageSegmenter;
+/** Every picture waits for this, because the model may have to start again. */
+let ready: Promise<void>;
 let lastTime = 0;
 /** Each person's last mask, to keep their edge steady. */
 const previous = new Map<string, Float32Array>();
@@ -128,34 +131,58 @@ function compose(layers: PictureLayer[], background: string, size: number, photo
 }
 
 async function load() {
-  const create = (delegate: 'GPU' | 'CPU') =>
-    ImageSegmenter.createFromOptions(
+  const canvas = new OffscreenCanvas(1, 1);
+  const create = async (delegate: 'GPU' | 'CPU') => {
+    // MediaPipe uses this up each time, and its own import of the same script only sets it once.
+    scope.ModuleFactory = (await import(/* @vite-ignore */ wasmLoaderPath)).default;
+    return ImageSegmenter.createFromOptions(
       { wasmLoaderPath, wasmBinaryPath },
       {
+        canvas: delegate === 'GPU' ? canvas : undefined,
         baseOptions: { modelAssetPath: '/models/selfie_segmenter.tflite', delegate },
         runningMode: 'VIDEO',
         outputConfidenceMasks: true,
         outputCategoryMask: false,
       },
     );
+  };
   input = surface(MODEL_INPUT);
   input.ctx.fillRect(0, 0, MODEL_INPUT, MODEL_INPUT);
   // The first run is by far the slowest, so do it now rather than on the first real frame.
   try {
     segmenter = await create('GPU');
     confidence();
+    // Phones may take the graphics away from a page in the background. MediaPipe
+    // doesn't notice, and from then on finds nobody in any picture.
+    canvas.addEventListener('webglcontextlost', restart, { once: true });
   } catch {
     segmenter = await create('CPU');
     confidence();
   }
 }
 
+function start() {
+  ready = load();
+  ready.catch(() => undefined); // Reported to whoever asks for the next picture.
+}
+
+function restart() {
+  try {
+    segmenter.close();
+  } catch {
+    /* Its graphics are already gone. */
+  }
+  start();
+}
+
 scope.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      await load();
+      start();
+      await ready;
       return scope.postMessage({ id: data.id });
     }
+    await ready;
     compose(data.layers, data.background, data.size, data.type === 'photo');
     if (data.type === 'photo')
       return scope.postMessage({

@@ -1,3 +1,14 @@
+import { isIPv6 } from 'node:net';
+
+/** An IPv6 visitor can use any address that shares the first half of theirs, so only that half counts. */
+export function visitorAt(address: string): string {
+  if (!isIPv6(address) || address.includes('.')) return address;
+  const [start = '', end] = address.split('::');
+  const groups = start.split(':');
+  if (end !== undefined) groups.push(...Array<string>(8 - groups.length).fill('0'));
+  return groups.slice(0, 4).join(':');
+}
+
 /** Counts requests per visitor, so one of them can't use up every room. */
 export class Limiter {
   private counts = new Map<string, number>();

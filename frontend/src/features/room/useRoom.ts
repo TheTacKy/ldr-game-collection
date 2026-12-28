@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LinkState } from '../connection/peer';
 import { Peers } from '../connection/peers';
-import { PhotoInbox } from '../connection/photoInbox';
+import { PhotoInbox, type Presence } from '../connection/photoInbox';
 import type { Lobby, Room, Start } from './room';
 import { RoomLine, type Ending, type Picks } from './roomLine';
 import { changeScene, EMPTY_SCENE, type Scene, type SceneChange } from '../scene/scene';
@@ -116,8 +116,11 @@ export function useRoom(room: Room | null, events: RoomEvents) {
   );
 
   const people = useMemo(() => lobby?.people.map((p) => p.id) ?? (seat ? [seat.you] : ALONE), [lobby, seat]);
-  const hereRef = useRef(people);
-  hereRef.current = ending ? [] : people;
+  const presence = useRef<(id: string) => Presence>(() => 'gone');
+  presence.current = (id) => {
+    const person = ending ? undefined : lobby?.people.find((p) => p.id === id);
+    return !person ? 'gone' : person.here ? 'here' : 'away';
+  };
   const me = seat?.you ?? ME;
   /** Everybody else's photo number `index`, once it has arrived. */
   const gather = useCallback(
@@ -125,7 +128,7 @@ export function useRoom(room: Room | null, events: RoomEvents) {
       inbox.gather(
         index,
         from.filter((id) => id !== me),
-        (id) => hereRef.current.includes(id),
+        (id) => presence.current(id),
         signal,
       ),
     [me, inbox],

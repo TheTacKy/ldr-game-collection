@@ -47,7 +47,14 @@ function welcome(socket: WebSocket, code: string, rooms: Rooms) {
   socket.on('message', (data) => {
     if (++count > MAX_PER_SECOND) return socket.close();
     const message = parse(data);
-    if (seat) return seat.receive(message);
+    if (seat) {
+      try {
+        return seat.receive(message);
+      } catch {
+        // Such as nesting too deep to pass on. Uncaught, it would end every room.
+        return socket.terminate();
+      }
+    }
     clearTimeout(tooSlow);
     try {
       seat = rooms.connect(code, String(asObject(message).key), {
@@ -69,8 +76,13 @@ export function attachSockets(server: Server, rooms: Rooms) {
   });
   server.on('upgrade', (req, socket, head) => {
     const code = PATH.exec(req.url ?? '')?.[1];
-    // Cutting it off without an answer can make a load balancer think the server is broken.
-    if (!code) return void socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    if (!code) {
+      // Node leaves these errors to us, and an unhandled one would stop the server.
+      socket.on('error', () => socket.destroy());
+      // Cutting it off without an answer can make a load balancer think the server is broken.
+      socket.once('finish', () => socket.destroy());
+      return void socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    }
     sockets.handleUpgrade(req, socket, head, (ws) => welcome(ws, code, rooms));
   });
   return () => {

@@ -1,12 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { closed, RoomError } from '../rooms/errors.js';
-import { Limiter } from './limiter.js';
+import { Limiter, visitorAt } from './limiter.js';
 import { Rooms } from '../rooms/rooms.js';
 import { createSite } from './site.js';
 import { attachSockets } from './sockets.js';
 
 const MAX_BODY = 2048;
 const SWEEP_MS = 5000;
+/** Cloud Run allows ten seconds to stop. */
+const FINISH_MS = 5000;
 /** New rooms and joins, per visitor. Friends often share one address. */
 const MAX_ENTRIES = 30;
 const ENTRIES_PER_MS = 60_000;
@@ -96,7 +98,7 @@ export function createApp({ rooms = new Rooms(), behindProxy = false, siteDir }:
         .split(',')
         .at(-1)!
         .trim();
-    if (!entries.allows(forwarded || (req.socket.remoteAddress ?? '')))
+    if (!entries.allows(visitorAt(forwarded || (req.socket.remoteAddress ?? ''))))
       throw new RoomError(429, 'Too many tries. Wait a minute, then try again.');
   });
 
@@ -119,6 +121,8 @@ export function createApp({ rooms = new Rooms(), behindProxy = false, siteDir }:
   }
 
   const server = createServer((req, res) => {
+    // While closing, a finished connection would otherwise wait for another request.
+    res.on('close', () => setImmediate(() => server.listening || server.closeIdleConnections()));
     answer(req, res).catch((error: unknown) => {
       if (res.headersSent) return res.destroy();
       if (error instanceof RoomError) {
@@ -136,11 +140,11 @@ export function createApp({ rooms = new Rooms(), behindProxy = false, siteDir }:
   const sweeping = setInterval(() => rooms.sweep(), SWEEP_MS);
   sweeping.unref();
   server.on('close', () => clearInterval(sweeping));
-  /** Open connections would otherwise keep the server from ever closing. */
+  /** Ends live connections, which would otherwise keep the server open, and lets downloads finish. */
   const close = (done?: () => void) => {
     server.close(done);
     endSockets();
-    server.closeAllConnections();
+    setTimeout(() => server.closeAllConnections(), FINISH_MS).unref();
   };
   return { server, close };
 }

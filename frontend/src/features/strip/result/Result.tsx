@@ -36,9 +36,10 @@ function useLastComplete<T extends Pick<Props, 'picks' | 'layout' | 'caption'>>(
 export function Result({ friendWaiting, ...news }: Props) {
   const { photos, picks, layout, caption, onBack, onRetake, onLeave } = useLastComplete(news);
   const [frame, setFrame] = useState(FRAMES[0]!);
-  const [stripUrl, setStripUrl] = useState<string | null>(null);
+  const [strip, setStrip] = useState<{ url: string; of: unknown[] } | null>(null);
   const [error, setError] = useState('');
   const ratio = stripRatio(layout, caption);
+  const current = !!strip && [photos, picks, layout, frame, caption].every((part, i) => part === strip.of[i]);
 
   useEffect(() => {
     let live = true,
@@ -52,11 +53,15 @@ export function Result({ friendWaiting, ...news }: Props) {
       (blob) => {
         if (live) {
           url = URL.createObjectURL(blob);
-          setStripUrl(url);
+          setStrip({ url, of: [photos, picks, layout, frame, caption] });
           setError('');
         }
       },
-      () => live && setError('The strip couldn’t be made. Choose a frame colour to try again.'),
+      () => {
+        if (!live) return;
+        setStrip(null); // The one before has the wrong frame or photos.
+        setError('The strip couldn’t be made. Choose a frame colour to try again.');
+      },
     );
     return () => {
       live = false;
@@ -83,7 +88,7 @@ export function Result({ friendWaiting, ...news }: Props) {
     <div className="page result">
       <TopBar onLeave={onLeave} onUp={onBack} />
       <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
-        <div className="result-strip">{stripUrl && <img src={stripUrl} alt="Your photo strip" />}</div>
+        <div className="result-strip">{strip && <img src={strip.url} alt="Your photo strip" />}</div>
         <div className="result-side">
           <h1>Here’s your photo strip</h1>
           <fieldset className="options">
@@ -101,8 +106,8 @@ export function Result({ friendWaiting, ...news }: Props) {
             <button
               type="button"
               className="button primary big"
-              disabled={!stripUrl}
-              onClick={() => stripUrl && save(stripUrl, 'photobooth-strip.jpg')}
+              disabled={!current}
+              onClick={() => strip && save(strip.url, 'photobooth-strip.jpg')}
             >
               Download strip
             </button>

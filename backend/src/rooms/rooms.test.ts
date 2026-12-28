@@ -112,7 +112,11 @@ test('scene changes reach the others, and only valid parts are kept', () => {
     background: '#cdd3d5',
     place: { id: guest.you, x: 0.2, y: 0.1, size: 0.8 },
   });
-  assert.equal(friend.last('scene'), undefined);
+  // Everybody ends on the same background when two people choose at once. A drag would jump about if it came back.
+  assert.deepEqual(friend.last('scene')!.change, { background: '#cdd3d5' });
+  friend.receive({ type: 'scene', change: { place: { id: guest.you, x: 0.3, y: 0.1, size: 0.8 } } });
+  assert.equal(host.last('scene')!.change.place.x, 0.3);
+  assert.equal(friend.last('scene')!.change.place, undefined);
   const before = host.inbox.length;
   for (const change of [
     { background: 'url(x)' },
@@ -187,6 +191,8 @@ test('opening the same place twice keeps the newest', () => {
   old.disconnect();
   assert.ok(old.isShut() && old.last('replaced'));
   assert.equal(recent.last('lobby')!.people[0].here, true);
+  old.ready(); // Still on its way when the newer connection took over.
+  assert.equal(recent.last('lobby')!.people[0].ready, false);
 });
 test('stopping and picking reach the others, for the current round only', () => {
   const seat = open(),
