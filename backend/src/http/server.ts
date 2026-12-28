@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { closed, RoomError } from '../rooms/errors.js';
 import { Limiter } from './limiter.js';
 import { Rooms } from '../rooms/rooms.js';
+import { createSite } from './site.js';
 import { attachSockets } from './sockets.js';
 
 const MAX_BODY = 2048;
@@ -81,9 +82,12 @@ interface Options {
   rooms?: Rooms;
   /** Behind a load balancer, the visitor's address is in a header instead. Never set this without one. */
   behindProxy?: boolean;
+  /** The built frontend. Without it, only the API is served. */
+  siteDir?: string;
 }
 
-export function createApp({ rooms = new Rooms(), behindProxy = false }: Options = {}) {
+export function createApp({ rooms = new Rooms(), behindProxy = false, siteDir }: Options = {}) {
+  const site = siteDir ? createSite(siteDir) : null;
   const entries = new Limiter(MAX_ENTRIES, ENTRIES_PER_MS);
   const table = routes(rooms, (req) => {
     const forwarded =
@@ -110,6 +114,7 @@ export function createApp({ rooms = new Rooms(), behindProxy = false }: Options 
       return body === undefined ? void res.writeHead(status).end() : sendJson(res, status, body);
     }
     if (path.startsWith('/api/rooms/')) throw closed();
+    if (!/^\/api(\/|$)/.test(path) && site?.(req, res, path)) return;
     sendJson(res, 404, { error: 'Not found' });
   }
 

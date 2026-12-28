@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { get, type IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { createApp } from './server.js';
+
+const root = mkdtempSync(join(tmpdir(), 'photobooth-site-'));
+const site = join(root, 'site');
+mkdirSync(join(site, 'assets'), { recursive: true });
+writeFileSync(join(root, 'secret.txt'), 'secret');
+writeFileSync(join(site, 'index.html'), '<p>home</p>');
+writeFileSync(join(site, 'assets/app-1.js'), 'run()');
+writeFileSync(join(site, 'assets/app-1.js.gz'), gzipSync('run()'));
+
+const { server, close } = createApp({ siteDir: site });
+let port = 0;
+before(async () => {
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  port = (server.address() as AddressInfo).port;
+});
+after(() => {
+  close();
+  rmSync(root, { recursive: true });
+});
+
+/** Unlike fetch, this sends the path exactly as written. */
+const ask = (path: string, headers = {}) =>
+  new Promise<{ status?: number; headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+    get({ port, path, headers, host: '127.0.0.1' }, async (res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of res) chunks.push(chunk as Buffer);
+      resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) });
+    }).on('error', reject);
+  });
+
+test('pages open the frontend, and are never kept', async () => {
+  for (const path of ['/', '/booth', '/booth/7k2m9xq4hd?x=1']) {
+    const page = await ask(path);
+    assert.deepEqual([page.status, page.body.toString()], [200, '<p>home</p>'], path);
+    assert.equal(page.headers['cache-control'], 'no-cache');
+  }
+});
+test('files are sent compressed only to browsers that can read them', async () => {
+  const plain = await ask('/assets/app-1.js');
+  assert.deepEqual([plain.body.toString(), plain.headers['content-encoding']], ['run()', undefined]);
+  assert.match(plain.headers['content-type']!, /javascript/);
+  assert.match(plain.headers['cache-control']!, /immutable/);
+  const zipped = await ask('/assets/app-1.js', { 'accept-encoding': 'gzip, br' });
+  assert.deepEqual([zipped.headers['content-encoding'], zipped.body], ['gzip', gzipSync('run()')]);
+});
+test('missing files, the API and anything outside the folder stay apart from the site', async () => {
+  for (const path of ['/assets/old.js', '/../secret.txt', '/..%2fsecret.txt', '/..\\secret.txt', '/api', '/api/nope'])
+    assert.equal((await ask(path)).status, 404, path);
+  assert.equal((await ask('/api/health')).body.toString(), '{"status":"ok"}');
+});

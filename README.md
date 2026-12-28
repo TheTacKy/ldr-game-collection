@@ -43,15 +43,23 @@ Live video and photos go directly between the people in the room and are never u
 
 Each code is ten letters and digits, made with HMAC-SHA-256 from a random id and a secret that only the running server knows. That gives 2⁵⁰ possibilities. Anyone with the link can join while there is space, and the host can remove people.
 
-## Before putting it online
+## Putting it online
 
-- **HTTPS is required.** Browsers only allow the camera on secure pages.
-- Send every address that isn't a file, such as `/booth/<code>`, to `index.html`.
-- Send `/api` to the room server, including WebSocket connections. Run exactly one copy of it.
-- Set up a TURN server, for networks that block direct video. Without one, some friends can't connect.
+The `Dockerfile` checks, tests and builds everything, then makes one server that runs both the site and the rooms. A failed test stops the build.
+
+On Google Cloud Run, connect this repository with the build type **Dockerfile**, and set:
+
+- Public access, request-based billing, port 8080
+- Instances from 0 to **1**. Rooms live in memory, so a second copy wouldn't know about them
+- Request timeout 3600 seconds and concurrency 1000, because everybody in a room keeps a connection open
+
+Every push to the connected branch then goes live, which closes any open rooms.
+
+Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some friends can't connect without a TURN server.
 
 | Setting            | For                                                                                               | Default                     |
 | ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------- |
 | `API_PORT`, `HOST` | Where the room server listens                                                                     | `3001`, `127.0.0.1`         |
 | `TRUST_PROXY=1`    | Set when the room server is behind a load balancer, so limits count visitors and not the balancer | off                         |
 | `VITE_ICE_SERVERS` | STUN and TURN servers as JSON, set when building the frontend                                     | Google's public STUN server |
+| `SITE_DIR`         | The built frontend, for one server to run everything                                              | off                         |

@@ -69,7 +69,8 @@ export function attachSockets(server: Server, rooms: Rooms) {
   });
   server.on('upgrade', (req, socket, head) => {
     const code = PATH.exec(req.url ?? '')?.[1];
-    if (!code) return socket.destroy();
+    // Cutting it off without an answer can make a load balancer think the server is broken.
+    if (!code) return void socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     sockets.handleUpgrade(req, socket, head, (ws) => welcome(ws, code, rooms));
   });
   return () => {
