@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { Game, Table } from '../games/game.js';
+import { shuffled, type Game, type Table } from '../games/game.js';
 import { GAMES } from '../games/list.js';
 import { RoomError } from './errors.js';
 import { asObject, readStep, type Profile } from './input.js';
@@ -46,6 +46,10 @@ export class Room {
   private game: { id: string; visit: number; play: Game } | null = null;
   /** Goes up each time a game starts, so messages meant for an earlier one can be told apart. */
   private visit = 0;
+  /** What the game being played has planned for later. */
+  private plans = new Set<() => void>();
+  /** What each list still has to give before anything comes round again. */
+  private lists = new Map<string, number[]>();
   /** The game both are standing on, and when it starts. */
   private soon: { game: string; at: number; cancel: () => void } | null = null;
 
@@ -134,7 +138,7 @@ export class Room {
       line?.close();
     }
     this.people = [];
-    this.game = null;
+    this.dropGame();
     this.consider();
   }
 
@@ -223,8 +227,14 @@ export class Room {
   /** Ends the game, with everybody standing beside its spot. */
   private stepOut() {
     const spot = FLOOR.spots.find((s) => s.id === this.game?.id);
-    this.game = null;
+    this.dropGame();
     if (spot) this.people.forEach((p, i) => Object.assign(p, { place: beside(spot, i), at: null }));
+  }
+
+  private dropGame() {
+    this.game = null;
+    this.plans.forEach((cancel) => cancel());
+    this.plans.clear();
   }
 
   /** The game that both people are waiting for on its spot, if it can be played right now. */
@@ -233,7 +243,7 @@ export class Room {
     if (this.game || this.people.length < 2 || !first?.at) return null;
     const spot = FLOOR.spots.find((s) => s.id === first.at);
     const fits = this.people.every((p) => p.line && p.at === first.at && (p.camera || !spot?.needsCameras));
-    return spot?.built && fits ? spot.id : null;
+    return spot && fits ? spot.id : null;
   }
   /** Starts or stops the countdown to match where everybody is. Returns whether that changed anything. */
   private consider(): boolean {
@@ -255,6 +265,24 @@ export class Room {
       visit,
       now: this.now,
       players: () => this.people.map(({ id, host, line }) => ({ id, host, here: !!line })),
+      random: Math.random,
+      later: (ms, run) => {
+        const cancel = this.later(ms, () => {
+          this.plans.delete(cancel);
+          run();
+        });
+        this.plans.add(cancel);
+        return () => {
+          this.plans.delete(cancel);
+          cancel();
+        };
+      },
+      draw: (list, size) => {
+        let left = this.lists.get(list);
+        if (!left?.length) left = shuffled([...Array(size).keys()], Math.random);
+        this.lists.set(list, left);
+        return left.pop()!;
+      },
       send: (to, message) => sendTo((id) => id === to, message),
       sendAll: (message) => sendTo(() => true, message),
       sendOthers: (from, message) => sendTo((id) => id !== from, message),

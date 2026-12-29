@@ -1,0 +1,74 @@
+.game-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 22vw, 340px);
+  gap: 32px;
+  padding: 0 var(--pad) 24px;
+}
+.game-table {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+}
+.game-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 48px;
+}
+.game-status {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.game-play {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 20px;
+}
+.game-people {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.game .person-video {
+  width: 100%;
+  height: auto;
+}
+/* One thing to read or do, in the middle. */
+.game-card {
+  width: min(100%, 720px);
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  padding: clamp(24px, 4vw, 48px);
+  text-align: center;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.game-question {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.game-card .actions {
+  justify-content: center;
+}
+.game-note {
+  color: var(--soft-ink);
+}
+@media (max-width: 760px) {
+  .game-main {
+    grid-template-columns: 1fr;
+  }
+  .game-people {
+    grid-row: 1;
+    grid-template-columns: 1fr 1fr;
+  }
+}

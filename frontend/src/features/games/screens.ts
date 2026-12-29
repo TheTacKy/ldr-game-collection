@@ -1,7 +1,13 @@
 import type { ComponentType } from 'react';
 import type { Camera } from '../camera/useCamera';
 import type { SharedRoom } from '../room/useRoom';
+import { QuestionCards } from './cards/QuestionCards';
+import { Charades } from './charades/Charades';
+import { DrawAndGuess } from './drawing/DrawAndGuess';
+import { FourInARow } from './four/FourInARow';
+import { MemoryMatch } from './memory/MemoryMatch';
 import { Photobooth } from './photobooth/Photobooth';
+import { Quiz } from './quiz/Quiz';
 
 /** What every game is given. */
 export interface GameProps {
@@ -19,4 +25,12 @@ export interface GameProps {
 }
 
 /** Which component shows which game, by the id it has on the server. */
-export const SCREENS: Record<string, ComponentType<GameProps>> = { photobooth: Photobooth };
+export const SCREENS: Record<string, ComponentType<GameProps>> = {
+  cards: QuestionCards,
+  four: FourInARow,
+  memory: MemoryMatch,
+  quiz: Quiz,
+  charades: Charades,
+  drawing: DrawAndGuess,
+  photobooth: Photobooth,
+};

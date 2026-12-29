@@ -1,0 +1,36 @@
+.easel {
+  width: min(100%, calc((100dvh - 290px) * 1.6));
+  display: grid;
+  gap: 12px;
+}
+.easel-page,
+.drawing-picture {
+  height: auto;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+}
+.easel-page[data-active] {
+  border-color: var(--ink);
+  cursor: crosshair;
+  touch-action: none;
+}
+.easel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.easel-tools .choice > span {
+  width: 44px;
+  height: 44px;
+}
+.easel-dot {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.drawing-picture {
+  margin-bottom: 8px;
+}

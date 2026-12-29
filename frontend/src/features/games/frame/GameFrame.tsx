@@ -1,0 +1,58 @@
+import { useCallback, useState, type ReactNode } from 'react';
+import { LeaveToast } from '../../../shared/ui/LeaveToast';
+import { TopBar } from '../../../shared/ui/TopBar';
+import { PersonTile } from '../../room/PersonTile';
+import type { GameProps } from '../screens';
+import { playersOf } from './players';
+
+interface Props extends Pick<GameProps, 'shared' | 'camera' | 'onLeave'> {
+  title: string;
+  /** What's happening now, in a few words. Read out whenever it changes. */
+  status: string;
+  /** Shown beside the status, like a clock. */
+  aside?: ReactNode;
+  /** There's something to lose by going back, so ask first. */
+  busy: boolean;
+  children: ReactNode;
+}
+
+/** Around every game except the photobooth: both people, what's happening, and the way back. */
+export function GameFrame({ shared, camera, onLeave, title, status, aside, busy, children }: Props) {
+  const [asking, setAsking] = useState(false);
+  const stay = useCallback(() => setAsking(false), []);
+  const { paused, other } = playersOf(shared.news?.people ?? [], shared.me);
+  const stopped = paused || shared.lost;
+  return (
+    <div className="page game">
+      <TopBar title={title} onBack={() => (busy ? setAsking(true) : onLeave())} />
+      <main className="game-main">
+        <h1 className="sr-only">{title}</h1>
+        <div className="game-table">
+          <div className="game-head">
+            <p className="game-status" role="status">
+              {stopped ? (shared.lost ? 'Paused while you reconnect' : `Paused until ${other?.name} is back`) : status}
+            </p>
+            {aside}
+          </div>
+          {/* Nothing can be pressed while it's paused, because the server wouldn't take it. */}
+          <fieldset className="game-play" disabled={stopped}>
+            {children}
+          </fieldset>
+        </div>
+        <aside className="game-people" aria-label="Cameras">
+          <PersonTile shared={shared} camera={camera} who="other" />
+          <PersonTile shared={shared} camera={camera} who="me" />
+        </aside>
+      </main>
+      {asking && (
+        <LeaveToast
+          title="Go back to the space?"
+          text="You’ll both go back, and this game will end."
+          action="Go back"
+          onStay={stay}
+          onLeave={onLeave}
+        />
+      )}
+    </div>
+  );
+}

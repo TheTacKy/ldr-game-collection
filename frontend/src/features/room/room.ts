@@ -34,7 +34,6 @@ export interface Spot extends Point {
   w: number;
   h: number;
   needsCameras: boolean;
-  built: boolean;
 }
 /** The space to walk around in. The server says how big it is and what's on it. */
 export interface Floor {

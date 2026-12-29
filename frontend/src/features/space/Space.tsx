@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import { TopBar } from '../../shared/ui/TopBar';
 import type { Camera } from '../camera/useCamera';
@@ -9,21 +9,10 @@ import { nameOf } from '../room/people';
 import { PersonTile } from '../room/PersonTile';
 import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
+import { useSecondsTo } from '../room/useSecondsTo';
 import { noteOn, statusLine } from './status';
 import { useWalk } from './useWalk';
 import { standOn } from './walk';
-
-/** Whole seconds until `at`, on this device's clock. */
-function useSecondsTo(at: number | null) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (at === null) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [at]);
-  return at === null ? 0 : Math.max(1, Math.ceil((at - now) / 1000));
-}
 
 interface Props {
   room: Room;
@@ -114,7 +103,6 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
                 type="button"
                 key={spot.id}
                 className="spot"
-                data-built={spot.built || undefined}
                 data-starting={spot === starting || undefined}
                 style={{ ...at(spot), width: across(spot.w), height: down(spot.h) }}
                 onClick={(e) => {

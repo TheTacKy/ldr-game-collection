@@ -6,8 +6,7 @@ import { beside, entrance, FLOOR, spotAt } from './space.js';
 test('every game has exactly one spot', () => {
   assert.deepEqual(FLOOR.spots.map((s) => s.id).sort(), GAMES.map((g) => g.id).sort());
   const booth = FLOOR.spots.find((s) => s.id === 'photobooth')!;
-  assert.deepEqual([booth.name, booth.section, booth.needsCameras, booth.built], ['Photobooth', 'Bonding', true, true]);
-  assert.equal(FLOOR.spots.filter((s) => s.built).length, 1);
+  assert.deepEqual([booth.name, booth.section, booth.needsCameras], ['Photobooth', 'Bonding', true]);
 });
 test('spots fit on the floor and never overlap', () => {
   for (const a of FLOOR.spots) {

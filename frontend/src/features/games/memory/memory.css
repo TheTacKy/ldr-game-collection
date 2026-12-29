@@ -1,0 +1,57 @@
+.memory-board {
+  width: min(100%, calc((100dvh - 190px) * 1.5));
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+.memory-board[data-over] {
+  width: min(100%, calc((100dvh - 256px) * 1.5));
+}
+.memory-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: repeating-linear-gradient(135deg, #2c4a63 0 10px, #35566f 10px 20px);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.memory-card[aria-disabled='true'] {
+  cursor: default;
+}
+.memory-card:not([aria-disabled='true']):hover {
+  filter: brightness(1.2);
+}
+.memory-card[data-up] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.memory-face {
+  font-size: 50cqw;
+  line-height: 1;
+}
+.memory-card[data-kind='words'] .memory-face {
+  font-size: 17cqw;
+  font-weight: 700;
+}
+/* Whose pair it is: a filled dot, or a ring. */
+.memory-mark {
+  width: 14px;
+  height: 14px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+}
+.memory-mark[data-seat='0'] {
+  background: var(--ink);
+}
+.memory-card .memory-mark {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}

@@ -73,11 +73,6 @@
 .spot:hover {
   border-color: var(--ink);
 }
-.spot:not([data-built]) {
-  background: none;
-  border-style: dashed;
-  color: var(--soft-ink);
-}
 .spot[data-starting] {
   border: 4px solid var(--ink);
 }

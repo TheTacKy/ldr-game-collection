@@ -13,7 +13,6 @@ export interface Spot extends Point {
   w: number;
   h: number;
   needsCameras: boolean;
-  built: boolean;
 }
 export interface Floor {
   width: number;
@@ -34,13 +33,12 @@ const PLACES: Record<string, Pick<Spot, 'x' | 'y' | 'w' | 'h'>> = {
 export const FLOOR: Floor = {
   width: 1200,
   height: 440,
-  spots: GAMES.map(({ id, name, section, needsCameras, open }) => ({
+  spots: GAMES.map(({ id, name, section, needsCameras }) => ({
     id,
     name,
     section,
     ...PLACES[id]!,
     needsCameras,
-    built: !!open,
   })),
 };
 

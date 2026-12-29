@@ -1,0 +1,35 @@
+.quiz-form {
+  width: min(100%, 460px);
+  display: grid;
+  gap: 16px;
+  text-align: left;
+}
+.quiz-answers {
+  width: 100%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.quiz-answers > div {
+  padding: 16px;
+  background: var(--wash);
+  border-radius: 8px;
+}
+.quiz-answers dt {
+  color: var(--soft-ink);
+}
+.quiz-answers dd {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.quiz-mark {
+  display: grid;
+  gap: 12px;
+}
+.quiz-result {
+  font-size: 1.25rem;
+  font-weight: 700;
+}

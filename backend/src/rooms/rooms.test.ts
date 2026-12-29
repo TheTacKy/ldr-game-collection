@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newCode, readCode } from './codes.js';
+import { GAMES } from '../games/list.js';
 import { RoomError } from './errors.js';
 import { NEVER_CAME_MS } from './room.js';
 import { Rooms } from './rooms.js';
@@ -256,9 +257,9 @@ test('the game ends when only one person is left', () => {
   host.receive({ type: 'remove', id: other.you });
   assert.equal(host.last('room')!.game, null);
 });
-test('games that are unknown or not built yet cannot be started', () => {
+test('unknown games cannot be started', () => {
   const { host, room } = pair();
-  for (const id of ['cards', 'nope']) room.startGame(id);
+  room.startGame('nope');
   assert.equal(host.last('room')!.game, null);
 });
 
@@ -335,10 +336,19 @@ test('a camera has to be reported again after reconnecting', () => {
   connect(other);
   assert.equal(host.last('room')!.people[1].camera, false);
 });
-test('a game that is not built yet never starts', () => {
-  const { host } = together('cards');
-  assert.equal(host.last('room')!.people[1].at, 'cards');
-  nothingStarts(host);
+test('every game can be opened, and what one had planned never happens once it has ended', () => {
+  for (const { id } of GAMES) {
+    const { host, guest } = together(id);
+    pass(3000);
+    const { game } = host.last('room')!;
+    assert.equal(game.id, id);
+    host.receive({ type: 'state', visit: game.visit });
+    assert.ok(host.last('play'));
+    guest.receive({ type: 'back', visit: game.visit });
+    const before = host.last('play');
+    pass(600_000);
+    assert.equal(host.last('play'), before);
+  }
 });
 test('after a game both stand beside its spot, and nothing starts again by itself', () => {
   const { host, guest } = together('photobooth');

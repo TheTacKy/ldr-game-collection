@@ -1,0 +1,80 @@
+.four-board {
+  /* As big as fits under the status on a laptop. */
+  width: min(100%, calc((100dvh - 180px) * 7 / 6));
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  padding: 10px;
+  overflow: hidden;
+  background: #2c4a63;
+  border-radius: 14px;
+}
+.four-board[data-over] {
+  width: min(100%, calc((100dvh - 250px) * 7 / 6));
+}
+.four-column {
+  display: grid;
+  gap: 8px;
+  padding: 5px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.four-column[aria-disabled='true'] {
+  cursor: default;
+}
+.four-column:not([aria-disabled='true']):hover {
+  background: rgb(255 255 255 / 0.18);
+}
+.four-column:focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
+}
+.four-hole {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper);
+}
+/* The two differ by a ring as well as by colour. */
+.piece {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d9573b;
+}
+.piece[data-seat='1'] {
+  background: radial-gradient(circle, #f0b429 0 28%, #1c1e20 29% 40%, #f0b429 41%);
+}
+.piece[data-new] {
+  animation: piece-drop calc(0.12s + var(--drop) * 0.05s) cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+.piece[data-won] {
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 0 7px var(--ink);
+}
+@keyframes piece-drop {
+  from {
+    transform: translateY(calc(var(--drop) * -110%));
+  }
+}
+.four-key {
+  display: flex;
+  gap: 20px;
+  font-weight: 650;
+}
+.four-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.four-key .piece {
+  width: 26px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .piece[data-new] {
+    animation: none;
+  }
+}

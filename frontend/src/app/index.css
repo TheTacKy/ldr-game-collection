@@ -9,6 +9,13 @@
 @import '../features/enter/enter.css';
 @import '../features/room/person.css';
 @import '../features/space/space.css';
+@import '../features/games/frame/frame.css';
+@import '../features/games/four/four.css';
+@import '../features/games/memory/memory.css';
+@import '../features/games/quiz/quiz.css';
+@import '../features/games/turns/turns.css';
+@import '../features/games/charades/charades.css';
+@import '../features/games/drawing/drawing.css';
 @import '../features/games/photobooth/scene/scene.css';
 @import '../features/games/photobooth/lobby/lobby.css';
 @import '../features/games/photobooth/shoot/shoot.css';
