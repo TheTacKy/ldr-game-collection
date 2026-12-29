@@ -1,10 +1,10 @@
 import type { ReactNode, RefObject } from 'react';
 import type { Scene } from './scene';
-import type { Camera } from '../camera/useCamera';
+import type { Camera } from '../../../camera/useCamera';
 import type { CutoutHandle } from './cutout/useCutout';
 import { PREVIEW, useLivePreview } from './useLivePreview';
-import type { SharedRoom } from '../room/useRoom';
-import { CameraMessage } from '../camera/CameraMessage';
+import type { SharedRoom } from '../../../room/useRoom';
+import { CameraMessage } from '../../../camera/CameraMessage';
 
 interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;

@@ -1,4 +1,4 @@
-import type { Scene } from '../scene/scene';
+import type { Scene } from '../games/photobooth/scene/scene';
 
 export const TITLE_MAX = 30;
 

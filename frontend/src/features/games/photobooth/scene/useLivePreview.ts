@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { CutoutHandle } from './cutout/useCutout';
-import { drawColumns, fromVideo, grabSquare } from '../../shared/lib/draw';
+import { drawColumns, fromVideo, grabSquare } from '../../../../shared/lib/draw';
 import { arrange, type Scene } from './scene';
 
 export const PREVIEW = 720;

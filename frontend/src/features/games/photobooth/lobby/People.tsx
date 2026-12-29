@@ -1,6 +1,6 @@
-import type { LinkState } from '../../connection/peer';
-import { nameOf } from '../people';
-import type { Person } from '../room';
+import type { LinkState } from '../../../connection/peer';
+import { nameOf } from '../../../room/people';
+import type { Person } from '../../../room/room';
 
 interface Props {
   people: readonly Person[];

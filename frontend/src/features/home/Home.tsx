@@ -1,8 +1,8 @@
-import { EXAMPLE_SLOTS } from '../strip/Friends';
-import { Strip } from '../strip/Strip';
+import { EXAMPLE_SLOTS } from '../games/photobooth/strip/Friends';
+import { Strip } from '../games/photobooth/strip/Strip';
 import { TopBar } from '../../shared/ui/TopBar';
-import { CLASSIC } from '../strip/layouts';
-import { FRAMES, stripCaption } from '../strip/stripPicture';
+import { CLASSIC } from '../games/photobooth/strip/layouts';
+import { FRAMES, stripCaption } from '../games/photobooth/strip/stripPicture';
 
 export function Home({ onStart }: { onStart: () => void }) {
   return (

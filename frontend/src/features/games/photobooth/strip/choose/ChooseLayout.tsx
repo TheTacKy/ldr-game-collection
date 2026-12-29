@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react';
-import { Check } from '../../../shared/ui/Check';
+import { Check } from '../../../../../shared/ui/Check';
 import { EXAMPLE_SLOTS } from '../Friends';
 import { LayoutPicker } from '../LayoutPicker';
-import { StepButton } from '../../../shared/ui/StepButton';
+import { StepButton } from '../../../../../shared/ui/StepButton';
 import { Strip, stripRatio } from '../Strip';
-import { TopBar } from '../../../shared/ui/TopBar';
+import { TopBar } from '../../../../../shared/ui/TopBar';
 import { layoutOf, LAYOUTS } from '../layouts';
-import type { StripChoice } from '../../room/room';
+import type { StripChoice } from '../../../../room/room';
 import { FRAMES, stripCaption } from '../stripPicture';
 
 interface Props {

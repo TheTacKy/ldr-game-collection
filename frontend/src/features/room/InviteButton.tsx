@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { inviteLink } from '../../../shared/lib/routes';
+import { inviteLink } from '../../shared/lib/routes';
 
 export function InviteButton({ code }: { code: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');

@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
-import { ConfirmButton } from '../../../shared/ui/ConfirmButton';
+import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { LayoutPicker } from '../LayoutPicker';
 import { Strip, stripRatio } from '../Strip';
-import { TopBar } from '../../../shared/ui/TopBar';
+import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, LAYOUTS, type Layout } from '../layouts';
 import { togglePick } from './picks';
 import { FRAMES } from '../stripPicture';

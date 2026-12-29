@@ -1,5 +1,5 @@
 import type { Lobby, Seat, Start } from './room';
-import type { SceneChange } from '../scene/scene';
+import type { SceneChange } from '../games/photobooth/scene/scene';
 
 export type Ending = 'closed' | 'removed' | 'replaced';
 export interface Picks {

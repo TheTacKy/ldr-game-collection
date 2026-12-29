@@ -1,5 +1,5 @@
-import type { Direction } from '../shared/lib/slide';
-import { useScrollSteps } from '../shared/lib/useScrollSteps';
+import type { Direction } from '../../../shared/lib/slide';
+import { useScrollSteps } from '../../../shared/lib/useScrollSteps';
 
 export type Screen = 'home' | 'create' | 'arrive' | 'enter' | 'layout' | 'lobby' | 'shoot' | 'pick' | 'result';
 

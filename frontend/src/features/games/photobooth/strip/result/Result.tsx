@@ -1,8 +1,8 @@
 import { zipSync } from 'fflate';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ConfirmButton } from '../../../shared/ui/ConfirmButton';
+import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { stripRatio } from '../Strip';
-import { TopBar } from '../../../shared/ui/TopBar';
+import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, type Layout } from '../layouts';
 import { composeStrip, FRAMES } from '../stripPicture';
 import type { Photo } from './usePhotos';

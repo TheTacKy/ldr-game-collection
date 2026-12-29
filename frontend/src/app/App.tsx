@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LeaveToast } from '../shared/ui/LeaveToast';
-import { layoutOf } from '../features/strip/layouts';
+import { layoutOf } from '../features/games/photobooth/strip/layouts';
 import {
   createRoom,
   joinRoom,
@@ -15,25 +15,25 @@ import {
 import type { Picks } from '../features/room/roomLine';
 import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
-import { stripCaption } from '../features/strip/stripPicture';
+import { stripCaption } from '../features/games/photobooth/strip/stripPicture';
 import { useBackButton } from './useBackButton';
 import { useLatest } from '../shared/lib/useLatest';
-import { usePhotos } from '../features/strip/result/usePhotos';
-import { usePicks } from '../features/strip/pick/usePicks';
+import { usePhotos } from '../features/games/photobooth/strip/result/usePhotos';
+import { usePicks } from '../features/games/photobooth/strip/pick/usePicks';
 import { useRejoin } from '../features/room/useRejoin';
 import { useRoom } from '../features/room/useRoom';
-import { useSteps, type Screen } from './useSteps';
+import { useSteps, type Screen } from '../features/games/photobooth/useSteps';
 import { useCamera } from '../features/camera/useCamera';
-import { useCutout } from '../features/scene/cutout/useCutout';
+import { useCutout } from '../features/games/photobooth/scene/cutout/useCutout';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
-import { ChooseLayout } from '../features/strip/choose/ChooseLayout';
+import { ChooseLayout } from '../features/games/photobooth/strip/choose/ChooseLayout';
 import { Create } from '../features/room/create/Create';
 import { Home } from '../features/home/Home';
-import { Lobby } from '../features/room/lobby/Lobby';
-import { Pick } from '../features/strip/pick/Pick';
-import { Result } from '../features/strip/result/Result';
-import { Shoot } from '../features/shoot/Shoot';
+import { Lobby } from '../features/games/photobooth/lobby/Lobby';
+import { Pick } from '../features/games/photobooth/strip/pick/Pick';
+import { Result } from '../features/games/photobooth/strip/result/Result';
+import { Shoot } from '../features/games/photobooth/shoot/Shoot';
 
 const BEFORE_PHOTOS: Screen[] = ['layout', 'lobby'];
 /** Where picks from the others belong. Elsewhere they'd change the next set of photos. */

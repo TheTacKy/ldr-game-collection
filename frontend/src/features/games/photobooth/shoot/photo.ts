@@ -1,5 +1,5 @@
 import type { Cutout } from '../scene/cutout/cutout';
-import { drawColumns, grabSquare, makeCanvas, toBlob } from '../../shared/lib/draw';
+import { drawColumns, grabSquare, makeCanvas, toBlob } from '../../../../shared/lib/draw';
 import { arrange, type Scene } from '../scene/scene';
 
 const MAX_PHOTO = 1200;

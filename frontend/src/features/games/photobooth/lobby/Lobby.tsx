@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { BackgroundPicker } from '../../scene/BackgroundPicker';
-import { InviteButton } from './InviteButton';
-import { Movers } from '../../scene/Movers';
+import { BackgroundPicker } from '../scene/BackgroundPicker';
+import { InviteButton } from '../../../room/InviteButton';
+import { Movers } from '../scene/Movers';
 import { People } from './People';
-import { ScenePreview } from '../../scene/ScenePreview';
-import { TopBar } from '../../../shared/ui/TopBar';
-import { nameOf } from '../people';
-import type { Room } from '../room';
-import type { Ending } from '../roomLine';
-import { arrange } from '../../scene/scene';
-import type { Camera } from '../../camera/useCamera';
-import type { CutoutHandle } from '../../scene/cutout/useCutout';
-import type { SharedRoom } from '../useRoom';
+import { ScenePreview } from '../scene/ScenePreview';
+import { TopBar } from '../../../../shared/ui/TopBar';
+import { nameOf } from '../../../room/people';
+import type { Room } from '../../../room/room';
+import type { Ending } from '../../../room/roomLine';
+import { arrange } from '../scene/scene';
+import type { Camera } from '../../../camera/useCamera';
+import type { CutoutHandle } from '../scene/cutout/useCutout';
+import type { SharedRoom } from '../../../room/useRoom';
 
 const ENDINGS: Record<Ending, string> = {
   closed: 'This room is closed.',

@@ -4,7 +4,7 @@ import { Peers } from '../connection/peers';
 import { PhotoInbox, type Presence } from '../connection/photoInbox';
 import type { Lobby, Room, Start } from './room';
 import { RoomLine, type Ending, type Picks } from './roomLine';
-import { changeScene, EMPTY_SCENE, type Scene, type SceneChange } from '../scene/scene';
+import { changeScene, EMPTY_SCENE, type Scene, type SceneChange } from '../games/photobooth/scene/scene';
 
 const DRAG_EVERY_MS = 50;
 

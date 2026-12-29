@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Film } from './Film';
 import { ScenePreview } from '../scene/ScenePreview';
-import { TopBar } from '../../shared/ui/TopBar';
-import { makeCanvas } from '../../shared/lib/draw';
+import { TopBar } from '../../../../shared/ui/TopBar';
+import { makeCanvas } from '../../../../shared/lib/draw';
 import { layoutOf } from '../strip/layouts';
 import { combine, takePhoto } from './photo';
-import type { Start } from '../room/room';
-import type { Camera } from '../camera/useCamera';
+import type { Start } from '../../../room/room';
+import type { Camera } from '../../../camera/useCamera';
 import type { CutoutHandle } from '../scene/cutout/useCutout';
-import type { SharedRoom } from '../room/useRoom';
+import type { SharedRoom } from '../../../room/useRoom';
 import { useShoot } from './useShoot';
 
 const THUMBNAIL = 156;
