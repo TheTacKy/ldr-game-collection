@@ -1,36 +1,59 @@
-import { useState, type RefObject } from 'react';
-import { CreateRoom } from './CreateRoom';
-import { JoinRoom } from './JoinRoom';
-import { StepButton } from '../../../shared/ui/StepButton';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { TopBar } from '../../../shared/ui/TopBar';
-import type { Room } from '../room';
+import { TITLE_MAX } from '../room';
 
 interface Props {
-  /** The code from an invite link, which joins that room instead of making one. */
-  invite: string | null;
-  draft: RefObject<string>;
-  onRoom: (room: Room) => void;
-  onHome: () => void;
-  onUp?: () => void;
-  onDown: () => void;
+  /** The title so far, when coming back to change it. */
+  draft: string;
+  /** What the server didn't like about that title. */
+  problem: string;
+  onContinue: (title: string) => void;
   onLeave: () => void;
 }
 
-export function Create({ invite, draft, onRoom, onHome, onUp, onDown, onLeave }: Props) {
-  const [valid, setValid] = useState(false);
+/** Only the person who sends the link sees this. The room is made once they enter it. */
+export function Create({ draft, problem: found, onContinue, onLeave }: Props) {
+  const [title, setTitle] = useState(draft);
+  const [problem, setProblem] = useState(found);
+  const titleRef = useRef<HTMLInputElement>(null);
+  useEffect(() => titleRef.current?.focus({ preventScroll: true }), []);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (title.trim()) return onContinue(title.trim());
+    setProblem('Add a title.');
+    titleRef.current?.focus();
+  }
+
   return (
     <div className="page">
-      <TopBar onLeave={onLeave} onUp={onUp} />
+      <TopBar onLeave={onLeave} />
       <main className="room-main">
-        <div className="room">
-          {invite ? (
-            <JoinRoom code={invite} onJoined={onRoom} onClose={onHome} />
-          ) : (
-            <CreateRoom draft={draft} onValid={setValid} onCreated={onRoom} />
-          )}
-        </div>
+        <form className="room" onSubmit={submit} noValidate>
+          <h1>Create your room</h1>
+          <div className="field">
+            <label htmlFor="room-title">Title</label>
+            <input
+              id="room-title"
+              ref={titleRef}
+              value={title}
+              maxLength={TITLE_MAX}
+              autoComplete="off"
+              onChange={(e) => setTitle(e.target.value)}
+              aria-invalid={!!problem}
+              aria-describedby={problem ? 'room-problem' : undefined}
+            />
+            {problem && (
+              <p id="room-problem" className="problem" role="alert">
+                {problem}
+              </p>
+            )}
+          </div>
+          <button type="submit" className="button primary big">
+            Continue
+          </button>
+        </form>
       </main>
-      {!invite && valid && <StepButton direction="down" onStep={onDown} />}
     </div>
   );
 }

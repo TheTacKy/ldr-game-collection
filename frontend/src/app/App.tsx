@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LeaveToast } from '../shared/ui/LeaveToast';
 import { layoutOf } from '../features/strip/layouts';
-import { leaveRoom, type Lobby as LobbyNews, type Room, type Start, type StripChoice } from '../features/room/room';
+import {
+  createRoom,
+  joinRoom,
+  leaveRoom,
+  RoomProblem,
+  type Lobby as LobbyNews,
+  type Profile,
+  type Room,
+  type Start,
+  type StripChoice,
+} from '../features/room/room';
 import type { Picks } from '../features/room/roomLine';
 import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
@@ -13,7 +23,10 @@ import { usePicks } from '../features/strip/pick/usePicks';
 import { useRejoin } from '../features/room/useRejoin';
 import { useRoom } from '../features/room/useRoom';
 import { useSteps, type Screen } from './useSteps';
-import { useStudio } from './useStudio';
+import { useCamera } from '../features/camera/useCamera';
+import { useCutout } from '../features/scene/cutout/useCutout';
+import { Arrive } from '../features/enter/Arrive';
+import { Enter } from '../features/enter/Enter';
 import { ChooseLayout } from '../features/strip/choose/ChooseLayout';
 import { Create } from '../features/room/create/Create';
 import { Home } from '../features/home/Home';
@@ -29,8 +42,11 @@ const DEFAULT_STRIP: StripChoice = { layout: '1x4', title: true, date: true };
 const addressOf = ({ seat }: Room) => roomPath(seat.code);
 const sameStrip = (a: StripChoice, b: StripChoice) => a.layout === b.layout && a.title === b.title && a.date === b.date;
 
+/** What the address leads to, for somebody who isn't in a room. */
+const screenHere = (): Screen => (codeIn() ? 'arrive' : isRoom() ? 'create' : 'home');
+
 export function App() {
-  const [screen, setScreen] = useState<Screen>(() => (isRoom() ? 'create' : 'home'));
+  const [screen, setScreen] = useState(screenHere);
   const [invite, setInvite] = useState(() => codeIn());
   const [room, setRoom] = useState<Room | null>(null);
   const [strip, setStrip] = useState(DEFAULT_STRIP);
@@ -38,14 +54,15 @@ export function App() {
   const [photos, showPhotos] = usePhotos();
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState(false);
-  const draftRef = useRef('');
+  const [title, setTitle] = useState('');
+  const [titleProblem, setTitleProblem] = useState('');
   /** After a reload the host takes the strip from the server, instead of the other way round. */
   const adoptStrip = useRef(false);
   const allTaken = useRef(false);
   /** True as soon as photos begin, because a stop can arrive before the slide to that page has. */
   const shooting = useRef(false);
   const { picks, showMine, receive, clearPicks, forgetWaiting } = usePicks();
-  const now = useLatest({ screen, room, strip, start });
+  const now = useLatest({ screen, room, strip, start, invite, title });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
 
   const begin = useCallback(
@@ -106,7 +123,9 @@ export function App() {
     if (room?.host && lobby && !sameStrip(lobby.strip, strip)) send({ type: 'strip', strip });
   }, [room, lobby, strip, send]);
 
-  const { camera, cutout } = useStudio(!!room, screen);
+  // Wanted from the page that shows it, then on until they leave the room.
+  const camera = useCamera(!!room || screen === 'enter');
+  const cutout = useCutout(!!room && camera.state === 'ready');
   useEffect(() => setCamera(camera.track), [camera.track, setCamera]);
 
   const sayReady = useCallback(
@@ -143,30 +162,46 @@ export function App() {
       setScreen('lobby');
     });
 
-  const enterRoom = useCallback(
-    (made: Room) => {
-      if (now.current.screen !== 'create') return leaveRoom(made); // They'd already moved on.
-      adoptStrip.current = !!made.resumed;
-      history.replaceState(null, '', addressOf(made));
-      slide('down', () => {
-        setRoom(made);
-        setInvite(null);
-        setScreen(made.host && !adoptStrip.current ? 'layout' : 'lobby');
-      });
-    },
-    [now],
-  );
+  const showRoom = useCallback((made: Room) => {
+    adoptStrip.current = !!made.resumed;
+    history.replaceState(null, '', addressOf(made));
+    slide('down', () => {
+      setRoom(made);
+      setScreen(made.host && !adoptStrip.current ? 'layout' : 'lobby');
+    });
+  }, []);
+  const openDoor = useCallback((of: string) => {
+    slide('down', () => {
+      setTitle(of);
+      setScreen('enter');
+    });
+  }, []);
+  const enter = async (profile: Profile) => {
+    try {
+      const made = await (invite ? joinRoom(invite, profile) : createRoom(title, profile));
+      // They left while it was being made, so give the place up again.
+      if (now.current.screen !== 'enter' || now.current.invite !== invite) return leaveRoom(made);
+      showRoom(made);
+    } catch (error) {
+      if (now.current.screen !== 'enter') return;
+      const { status = 0, field = null, message = '' } = error instanceof RoomProblem ? error : {};
+      // Somebody else got there first, or the room closed meanwhile. The link's page says which.
+      if (invite && (status === 409 || status === 404)) return go('up', 'arrive');
+      if (field !== 'title') throw error;
+      setTitleProblem(message);
+      go('up', 'create');
+    }
+  };
 
   /** Ends everything about this session, and shows the page for the current address. */
   const reset = useCallback(() => {
     if (now.current.room) {
       // The place now belongs to the other tab, so leave it alone.
       if (endingRef.current !== 'replaced') leaveRoom(now.current.room);
-      draftRef.current = '';
     }
     shooting.current = false;
-    const inRoom = isRoom();
-    slide(inRoom ? 'down' : 'up', () => {
+    const next = screenHere();
+    slide(next === 'home' ? 'up' : 'down', () => {
       setAsking(false);
       setNotice('');
       setRoom(null);
@@ -175,7 +210,9 @@ export function App() {
       clearPicks();
       showPhotos([]);
       setInvite(codeIn());
-      setScreen(inRoom ? 'create' : 'home');
+      setTitle('');
+      setTitleProblem('');
+      setScreen(next);
     });
   }, [now, endingRef, showPhotos, clearPicks]);
   const goHome = () => {
@@ -199,21 +236,20 @@ export function App() {
   );
   const caption = useMemo(() => stripCaption(room?.title, strip), [room?.title, strip, photos]);
 
-  const openRoom = () => {
-    if (!isRoom()) history.pushState(null, '', NEW_ROOM);
+  const newRoom = () => {
+    history.pushState(null, '', NEW_ROOM);
+    setInvite(null);
     go('down', 'create');
   };
   const { up, down } = useSteps({
     screen,
-    canGoBack: !invite && !ending && (!room || room.host),
+    canGoBack: !ending && !!room?.host,
     paused: asking,
     go: (direction, to) => {
       // Nobody is photographed while they're away from the lobby.
       if (screen === 'lobby') sayReady(false);
       go(direction, to);
     },
-    openRoom,
-    closeRoom: room ? null : goHome,
     picked: shownPicks.length === layout.slots,
   });
 
@@ -223,18 +259,20 @@ export function App() {
   return (
     <>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
-      {screen === 'home' && <Home onStart={openRoom} />}
+      {screen === 'home' && <Home onStart={newRoom} />}
       {screen === 'create' && (
         <Create
-          invite={invite}
-          draft={draftRef}
-          onRoom={enterRoom}
-          onHome={goHome}
-          onUp={up}
-          onDown={down}
-          onLeave={askToLeave}
+          draft={title}
+          problem={titleProblem}
+          onContinue={(next) => {
+            setTitleProblem('');
+            openDoor(next);
+          }}
+          onLeave={goHome}
         />
       )}
+      {screen === 'arrive' && invite && <Arrive code={invite} onReturn={showRoom} onOpen={openDoor} onNew={newRoom} />}
+      {screen === 'enter' && <Enter title={title} camera={camera} onEnter={enter} onLeave={goHome} />}
       {screen === 'layout' && (
         <ChooseLayout
           title={room?.title ?? ''}

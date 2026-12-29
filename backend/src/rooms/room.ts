@@ -1,6 +1,14 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { RoomError } from './errors.js';
-import { asObject, readPicks, readSceneChange, readStrip, type Scene, type StripChoice } from './input.js';
+import {
+  asObject,
+  readPicks,
+  readSceneChange,
+  readStrip,
+  type Profile,
+  type Scene,
+  type StripChoice,
+} from './input.js';
 
 /** A host may switch apps to send the link, so their place is held for longer. */
 export const HOST_AWAY_MS = 5 * 60_000;
@@ -19,7 +27,7 @@ export interface Line {
   send: (message: object) => void;
   close: () => void;
 }
-interface Person {
+interface Person extends Profile {
   id: string;
   keyHash: Buffer;
   host: boolean;
@@ -49,7 +57,7 @@ export class Room {
   ) {}
 
   /** Adds a person. Only they ever see the returned key. */
-  enter() {
+  enter({ name, avatar }: Profile) {
     if (this.people.length >= SEATS) {
       const absent = this.people.find((p) => !p.host && !p.line && this.now() - p.awaySince >= GIVE_WAY_MS);
       if (absent) this.remove(absent);
@@ -58,6 +66,8 @@ export class Room {
     const key = randomBytes(24).toString('base64url');
     const person: Person = {
       id: randomUUID(),
+      name,
+      avatar,
       keyHash: hash(key),
       host: !this.people.length,
       ready: false,
@@ -68,6 +78,11 @@ export class Room {
     this.people.push(person);
     this.tellEveryone();
     return { ...this.seat(person), key };
+  }
+
+  /** What someone with the link sees before they come in. */
+  door() {
+    return { title: this.title, full: this.people.length >= SEATS };
   }
 
   find(key: string): Person | undefined {
@@ -81,6 +96,8 @@ export class Room {
       title: this.title,
       you: person.id,
       host: person.host,
+      name: person.name,
+      avatar: person.avatar,
     };
   }
 
@@ -202,8 +219,10 @@ export class Room {
   }
 
   private tellEveryone() {
-    const people = this.people.map(({ id, host, ready, line, session }) => ({
+    const people = this.people.map(({ id, name, avatar, host, ready, line, session }) => ({
       id,
+      name,
+      avatar,
       host,
       ready,
       here: !!line,

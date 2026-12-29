@@ -1,0 +1,70 @@
+.enter-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(300px, 400px);
+  justify-content: center;
+  align-items: center;
+  gap: clamp(24px, 5vw, 72px);
+  padding: 8px var(--pad) 32px;
+}
+.mirror {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  background: var(--wash);
+  border-radius: 10px;
+}
+.live-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-video.is-mirrored {
+  transform: scaleX(-1);
+}
+.enter {
+  display: grid;
+  gap: 24px;
+}
+.enter h1 {
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  overflow-wrap: anywhere;
+}
+.avatars .choice > span {
+  width: 84px;
+  height: 100px;
+  align-content: center;
+  gap: 6px;
+  font-size: 0.9375rem;
+}
+.avatars .avatar {
+  width: 52px;
+}
+.problem {
+  color: var(--problem);
+  font-weight: 600;
+}
+.notice {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  padding: 0 var(--pad) 80px;
+  text-align: center;
+}
+.notice > div {
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+}
+.notice h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+@media (max-width: 760px) {
+  .enter-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

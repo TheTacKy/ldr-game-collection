@@ -1,35 +1,28 @@
-import { ROOM_FORM } from '../features/room/create/CreateRoom';
 import type { Direction } from '../shared/lib/slide';
 import { useScrollSteps } from '../shared/lib/useScrollSteps';
 
-export type Screen = 'home' | 'create' | 'layout' | 'lobby' | 'shoot' | 'pick' | 'result';
+export type Screen = 'home' | 'create' | 'arrive' | 'enter' | 'layout' | 'lobby' | 'shoot' | 'pick' | 'result';
 
 interface Options {
   screen: Screen;
-  /** Guests, and people whose room has ended, can't go back to its details. */
+  /** Guests, and people whose room has ended, can't go back to the layout. */
   canGoBack: boolean;
   paused: boolean;
   go: (direction: Direction, to: Screen) => void;
-  openRoom: () => void;
-  /** Leaves for good, or null while there is a room to come back to. */
-  closeRoom: (() => void) | null;
   /** Whether every slot on the strip is filled. */
   picked: boolean;
 }
 
 /**
- * Where scrolling, and the Back up and Scroll down buttons, lead from each page.
- * Photos only ever start with Ready.
+ * Where scrolling, and the Back up and Scroll down buttons, lead from each page
+ * of the photobooth. Photos only ever start with Ready.
  */
-export function useSteps({ screen, canGoBack, paused, go, openRoom, closeRoom, picked }: Options) {
+export function useSteps({ screen, canGoBack, paused, go, picked }: Options) {
   const ups: Partial<Record<Screen, () => void>> = {
-    create: closeRoom ?? (() => go('up', 'home')),
     lobby: () => go('up', 'layout'),
     result: () => go('up', 'pick'),
   };
   const downs: Partial<Record<Screen, () => void>> = {
-    home: openRoom,
-    create: () => (document.getElementById(ROOM_FORM) as HTMLFormElement | null)?.requestSubmit(),
     layout: () => go('down', 'lobby'),
     pick: () => {
       if (picked) go('down', 'result');

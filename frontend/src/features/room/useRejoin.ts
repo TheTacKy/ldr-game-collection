@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { enterRoom, type Room } from './room';
+import { joinRoom, type Room } from './room';
 import type { Ending } from './roomLine';
 
 /**
@@ -10,7 +10,7 @@ export function useRejoin(room: Room | null, ending: Ending | null, onRoom: (roo
   useEffect(() => {
     if (ending !== 'closed' || !room || room.host) return;
     let live = true;
-    enterRoom(room.seat.code).then(
+    joinRoom(room.seat.code, room.profile).then(
       (again) => {
         if (live) onRoom(again);
       },

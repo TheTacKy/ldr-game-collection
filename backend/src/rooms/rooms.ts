@@ -1,6 +1,6 @@
 import { newCode, readCode } from './codes.js';
 import { closed, RoomError } from './errors.js';
-import { readTitle } from './input.js';
+import { readProfile, readTitle } from './input.js';
 import { Room, type Line } from './room.js';
 
 const MAX_ROOMS = 1000;
@@ -11,19 +11,25 @@ export class Rooms {
   constructor(private now: () => number = Date.now) {}
 
   create(input: unknown) {
-    const title = readTitle(input);
+    const title = readTitle(input),
+      profile = readProfile(input);
     if (this.rooms.size >= MAX_ROOMS)
       throw new RoomError(503, 'Every room is in use right now. Try again in a few minutes.');
     let code = newCode();
     while (this.rooms.has(code)) code = newCode();
     const room = new Room(code, title, this.now);
     this.rooms.set(code, room);
-    return room.enter();
+    return room.enter(profile);
   }
 
   /** Whoever has the link can come in while there's space. */
-  join(code: string) {
-    return this.open(code).enter();
+  join(code: string, input: unknown) {
+    return this.open(code).enter(readProfile(input));
+  }
+
+  /** Lets someone with the link see whose door it is, without coming in. */
+  knock(code: string) {
+    return this.open(code).door();
   }
 
   /** Lets someone who reloaded the page back into their own place. */

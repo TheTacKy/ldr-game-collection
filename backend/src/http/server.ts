@@ -9,7 +9,7 @@ const MAX_BODY = 2048;
 const SWEEP_MS = 5000;
 /** Cloud Run allows ten seconds to stop. */
 const FINISH_MS = 5000;
-/** New rooms and joins, per visitor. Friends often share one address. */
+/** New rooms, knocks and joins, per visitor. Friends often share one address. */
 const MAX_ENTRIES = 30;
 const ENTRIES_PER_MS = 60_000;
 
@@ -62,7 +62,16 @@ function routes(
       {
         POST: async (req, code) => {
           admit(req);
-          return [201, rooms.join(code)];
+          return [201, rooms.join(code, await readJson(req))];
+        },
+      },
+    ],
+    [
+      /^\/api\/rooms\/([^/]+)\/door$/,
+      {
+        GET: async (req, code) => {
+          admit(req);
+          return [200, rooms.knock(code)];
         },
       },
     ],

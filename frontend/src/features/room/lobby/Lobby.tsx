@@ -40,7 +40,7 @@ export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, o
   const everybody = lobby?.people ?? [];
   const nameFor = (id: string) => {
     const person = everybody.find((p) => p.id === id);
-    return person ? nameOf(person, everybody, me) : 'You';
+    return person ? nameOf(person, me) : '';
   };
 
   const ready = everybody.find((p) => p.id === me)?.ready ?? false;

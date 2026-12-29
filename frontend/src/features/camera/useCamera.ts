@@ -29,8 +29,6 @@ const remember = (yes: boolean) => {
   }
 };
 
-/** Whether it can start now without the browser asking anything. */
-export const cameraAllowed = async () => (await permission()) === 'granted';
 const stop = (stream: MediaStream | null) => stream?.getTracks().forEach((t) => t.stop());
 
 async function reason(error: unknown): Promise<CameraState> {

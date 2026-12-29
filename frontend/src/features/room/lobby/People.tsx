@@ -21,7 +21,7 @@ export function People({ people, me, links, onRemove }: Props) {
   return (
     <ul className="people" aria-label="In the room" aria-live="polite">
       {people.map((person) => {
-        const name = nameOf(person, people, me),
+        const name = nameOf(person, me),
           status = statusOf(person, me, links);
         return (
           <li key={person.id} data-ready={status === 'Ready' || undefined}>
@@ -42,7 +42,7 @@ export function People({ people, me, links, onRemove }: Props) {
       })}
       {people.length < 2 && (
         <li>
-          <span>Friend</span>
+          <span>Waiting…</span>
           <span>Not here yet</span>
         </li>
       )}

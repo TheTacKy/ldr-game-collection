@@ -2,6 +2,12 @@ import type { Scene } from '../scene/scene';
 
 export const TITLE_MAX = 30;
 
+/** What somebody chose to be called and look like. */
+export interface Profile {
+  name: string;
+  avatar: string;
+}
+
 /** A place in a room on the server. The key proves it's ours. */
 export interface Seat {
   code: string;
@@ -12,10 +18,11 @@ export interface Room {
   title: string;
   host: boolean;
   seat: Seat;
+  profile: Profile;
   resumed?: boolean;
 }
 
-export interface Person {
+export interface Person extends Profile {
   id: string;
   host: boolean;
   ready: boolean;
@@ -45,10 +52,11 @@ export interface Start {
   people: string[];
 }
 
+type Field = 'title' | 'name' | null;
 export class RoomProblem extends Error {
   constructor(
     message: string,
-    readonly field: 'title' | null = null,
+    readonly field: Field = null,
     readonly status = 0,
   ) {
     super(message);
@@ -64,7 +72,7 @@ interface Request {
 }
 
 async function ask<T>(failed: string, { method, path = '', key, body, keepalive }: Request): Promise<T> {
-  let res: Response, answer: { error?: string; field?: 'title' | null } | null;
+  let res: Response, answer: { error?: string; field?: Field } | null;
   try {
     res = await fetch(`/api/rooms${path}`, {
       method,
@@ -81,7 +89,7 @@ async function ask<T>(failed: string, { method, path = '', key, body, keepalive 
   return answer as T;
 }
 
-interface Entered {
+interface Entered extends Profile {
   code: string;
   title: string;
   you: string;
@@ -107,29 +115,45 @@ function savedKey(code: string) {
   }
 }
 
-function toRoom({ code, title, you, host, key }: Entered, resumed = false): Room {
+function toRoom({ code, title, you, host, name, avatar, key }: Entered, resumed = false): Room {
   saveKey(code, key);
-  return { title, host, resumed, seat: { code, key, you } };
+  return { title, host, resumed, seat: { code, key, you }, profile: { name, avatar } };
 }
 
-export async function createRoom(title: string): Promise<Room> {
-  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', body: { title } }));
+export async function createRoom(title: string, profile: Profile): Promise<Room> {
+  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', body: { title, ...profile } }));
 }
 
-/** Follows an invite link, or returns to a room this tab was already in. */
-export async function enterRoom(linkCode: string): Promise<Room> {
-  const failed = 'You couldn’t join the room.',
-    path = `/${encodeURIComponent(linkCode)}`,
-    key = savedKey(linkCode);
-  if (key) {
-    try {
-      return toRoom({ ...(await ask<Entered>(failed, { method: 'GET', path, key })), key }, true);
-    } catch (error) {
-      if (!(error instanceof RoomProblem) || error.status !== 404) throw error;
-      saveKey(linkCode, null);
-    }
+const pathOf = (code: string) => `/${encodeURIComponent(code)}`;
+const isGone = (error: unknown) => error instanceof RoomProblem && error.status === 404;
+
+/** Goes back to a room this tab was already in, or gives null when there's no place to go back to. */
+export async function returnToRoom(code: string): Promise<Room | null> {
+  const key = savedKey(code);
+  if (!key) return null;
+  try {
+    const request = { method: 'GET', path: pathOf(code), key } as const;
+    return toRoom({ ...(await ask<Entered>('You couldn’t get back in.', request)), key }, true);
+  } catch (error) {
+    if (!isGone(error)) throw error;
+    saveKey(code, null);
+    return null;
   }
-  return toRoom(await ask<Entered>(failed, { method: 'POST', path: `${path}/people` }));
+}
+
+/** What an invite link leads to, without going in. Null when the room has closed. */
+export async function knock(code: string): Promise<{ title: string; full: boolean } | null> {
+  try {
+    return await ask('The room couldn’t be found.', { method: 'GET', path: `${pathOf(code)}/door` });
+  } catch (error) {
+    if (!isGone(error)) throw error;
+    return null;
+  }
+}
+
+export async function joinRoom(code: string, profile: Profile): Promise<Room> {
+  const request = { method: 'POST', path: `${pathOf(code)}/people`, body: profile } as const;
+  return toRoom(await ask<Entered>('You couldn’t enter the room.', request));
 }
 
 export function leaveRoom({ seat }: Room) {

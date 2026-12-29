@@ -5,6 +5,7 @@
 @import '../features/home/home.css';
 @import '../features/room/create/create.css';
 @import '../features/strip/choose/layout.css';
+@import '../features/enter/enter.css';
 @import '../features/scene/scene.css';
 @import '../features/room/lobby/lobby.css';
 @import '../features/shoot/shoot.css';

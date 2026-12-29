@@ -2,49 +2,22 @@
   flex: 1;
   display: grid;
   place-content: center;
-  grid-template-columns: minmax(0, 540px);
-  justify-items: center;
-  gap: 8px;
-  padding: 0 16px 60px;
+  grid-template-columns: minmax(0, 480px);
+  padding: 0 16px 80px;
 }
 .room {
-  position: relative;
   display: grid;
-  width: min(540px, 100%);
-  min-height: 540px;
+  gap: 28px;
+  padding: 32px;
   background: var(--surface);
   border-radius: 10px;
   box-shadow:
     0 1px 2px rgb(28 30 32 / 0.1),
     0 24px 56px -16px rgb(28 30 32 / 0.28);
 }
-.room form {
-  display: grid;
-  align-content: space-between;
-  gap: 20px;
-  padding: 32px;
-  animation: rise 0.5s var(--ease);
-}
-@keyframes rise {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-}
 .room h1 {
   font-size: 2rem;
   line-height: 1.1;
-}
-.room-message {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 24px;
-  padding: 32px;
-  text-align: center;
-}
-.room-message .actions {
-  justify-content: center;
 }
 .step svg {
   fill: none;
@@ -59,10 +32,6 @@
 }
 .field label {
   font-weight: 650;
-}
-.field label span {
-  font-weight: 500;
-  color: var(--soft-ink);
 }
 .field input {
   width: 100%;
@@ -79,49 +48,6 @@
   outline-offset: 0;
   border-color: var(--ink);
 }
-.field input:disabled {
-  background: var(--wash);
-  border-color: var(--wash);
-  cursor: not-allowed;
-}
-.field:has(:disabled) label {
-  color: var(--soft-ink);
-}
 .field input[aria-invalid='true'] {
   border-color: var(--problem);
-}
-.room .problem {
-  color: var(--problem);
-  font-weight: 600;
-}
-@media (max-height: 720px) and (min-width: 761px) {
-  .room {
-    min-height: 0;
-  }
-  .room form {
-    gap: 14px;
-    padding: 22px 32px 24px;
-  }
-  .room-main {
-    padding-bottom: 58px;
-  }
-}
-@media (max-width: 760px) {
-  .room form {
-    padding: 20px 20px 24px;
-  }
-  .room h1 {
-    font-size: 1.75rem;
-  }
-  .room-main {
-    place-content: start center;
-  }
-  .room {
-    min-height: 480px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .room form {
-    animation: none;
-  }
 }

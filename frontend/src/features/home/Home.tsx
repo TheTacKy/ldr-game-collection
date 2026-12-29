@@ -1,5 +1,4 @@
 import { EXAMPLE_SLOTS } from '../strip/Friends';
-import { StepButton } from '../../shared/ui/StepButton';
 import { Strip } from '../strip/Strip';
 import { TopBar } from '../../shared/ui/TopBar';
 import { CLASSIC } from '../strip/layouts';
@@ -25,7 +24,6 @@ export function Home({ onStart }: { onStart: () => void }) {
           />
         </div>
       </main>
-      <StepButton direction="down" onStep={onStart} />
     </div>
   );
 }
