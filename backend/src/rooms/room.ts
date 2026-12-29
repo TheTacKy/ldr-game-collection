@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { RoomError } from './errors.js';
-import { asObject, readPicks, readSceneChange, readStrip, type Scene, type Size, type StripChoice } from './input.js';
+import { asObject, readPicks, readSceneChange, readStrip, type Scene, type StripChoice } from './input.js';
 
 /** A host may switch apps to send the link, so their place is held for longer. */
 export const HOST_AWAY_MS = 5 * 60_000;
@@ -9,8 +9,8 @@ export const GUEST_AWAY_MS = 60_000;
 export const NEVER_CAME_MS = 15_000;
 /** In a full room, a friend who has been away this long gives up their place to someone at the door. */
 export const GIVE_WAY_MS = 5000;
-/** Everybody sends video to everybody, which stops working well in bigger groups. */
-export const MAX_PEOPLE = 8;
+/** Two people, for now. They stay a list, so that more can join one day. */
+export const SEATS = 2;
 /** Time for every screen to slide to the photo page before the first countdown. */
 export const START_DELAY_MS = 2000;
 
@@ -45,18 +45,16 @@ export class Room {
   constructor(
     readonly code: string,
     private title: string,
-    private size: Size,
     private now: () => number,
   ) {}
 
   /** Adds a person. Only they ever see the returned key. */
   enter() {
-    const limit = this.size === 2 ? 2 : MAX_PEOPLE;
-    if (this.people.length >= limit) {
+    if (this.people.length >= SEATS) {
       const absent = this.people.find((p) => !p.host && !p.line && this.now() - p.awaySince >= GIVE_WAY_MS);
       if (absent) this.remove(absent);
     }
-    if (this.people.length >= limit) throw new RoomError(409, 'This room is full.');
+    if (this.people.length >= SEATS) throw new RoomError(409, 'This room is full.');
     const key = randomBytes(24).toString('base64url');
     const person: Person = {
       id: randomUUID(),
@@ -81,20 +79,9 @@ export class Room {
     return {
       code: this.code,
       title: this.title,
-      size: this.size,
       you: person.id,
       host: person.host,
     };
-  }
-
-  change(person: Person, title: string, size: Size) {
-    if (!person.host) throw new RoomError(403, 'Only the host can change the room.');
-    if (size === 2 && this.people.length > 2)
-      throw new RoomError(409, `${this.people.length} people are already here.`);
-    this.title = title;
-    this.size = size;
-    this.tellEveryone();
-    return { title, size };
   }
 
   connect(person: Person, line: Line) {

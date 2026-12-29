@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { CreateRoom, type Draft } from './CreateRoom';
+import { CreateRoom } from './CreateRoom';
 import { JoinRoom } from './JoinRoom';
 import { StepButton } from '../../../shared/ui/StepButton';
 import { TopBar } from '../../../shared/ui/TopBar';
@@ -8,9 +8,7 @@ import type { Room } from '../room';
 interface Props {
   /** The code from an invite link, which joins that room instead of making one. */
   invite: string | null;
-  draft: RefObject<Draft>;
-  room: Room | null;
-  company: boolean;
+  draft: RefObject<string>;
   onRoom: (room: Room) => void;
   onHome: () => void;
   onUp?: () => void;
@@ -18,7 +16,7 @@ interface Props {
   onLeave: () => void;
 }
 
-export function Create({ invite, draft, room, company, onRoom, onHome, onUp, onDown, onLeave }: Props) {
+export function Create({ invite, draft, onRoom, onHome, onUp, onDown, onLeave }: Props) {
   const [valid, setValid] = useState(false);
   return (
     <div className="page">
@@ -28,7 +26,7 @@ export function Create({ invite, draft, room, company, onRoom, onHome, onUp, onD
           {invite ? (
             <JoinRoom code={invite} onJoined={onRoom} onClose={onHome} />
           ) : (
-            <CreateRoom draft={draft} made={room} company={company} onValid={setValid} onCreated={onRoom} />
+            <CreateRoom draft={draft} onValid={setValid} onCreated={onRoom} />
           )}
         </div>
       </main>

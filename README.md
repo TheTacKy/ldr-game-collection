@@ -1,8 +1,8 @@
-# photobooth
+# LDR Game Collection
 
-Take a photo strip together, even when you're apart.
+A website where two people in a long-distance relationship can spend an evening together on video. The first game is a photobooth.
 
-Make a room and send its link, such as `/booth/7k2m9xq4hd`. Friends open it on their own devices and appear next to you in one live picture, in somebody's real room or on a plain colour. Once everybody is ready, one countdown fires every camera at the same moment. Pick the best photos together, then download the strip and all the photos. Friends in one place can share a camera instead. Layouts run from a single shot to 3 × 3.
+Make a room and send its link, such as `/room/7k2m9xq4hd`. The other person opens it on their own device and appears next to you in one live picture, in somebody's real room or on a plain colour. Once you are both ready, one countdown fires both cameras at the same moment. Pick the best photos together, then download the strip and all the photos. Layouts run from a single shot to 3 × 3.
 
 ## Run it
 
@@ -35,7 +35,7 @@ Open http://localhost:5173 and allow the camera.
     - `strip/` the photo strip, with the `choose/`, `pick/` and `result/` pages
     - `home/` the first page
   - `src/shared/` buttons, styles and helpers used by several features
-- `backend/` Node.js room server: `src/rooms/` has the rules, `src/http/` the connections. It holds the rooms, says who is ready, and starts the countdown on every device at once. Rooms live in memory, so a restart closes them. A shared camera never touches it
+- `backend/` Node.js room server: `src/rooms/` has the rules, `src/http/` the connections. It holds the rooms, says who is ready, and starts the countdown on every device at once. Rooms live in memory, so a restart closes them
 
 Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 

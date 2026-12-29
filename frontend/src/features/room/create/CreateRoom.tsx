@@ -1,45 +1,33 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { changeRoom, createRoom, leaveRoom, RoomProblem, SIZES, TITLE_MAX, type Room, type RoomSize } from '../room';
-import { SizeIcon } from './SizeIcon';
+import { createRoom, leaveRoom, RoomProblem, TITLE_MAX, type Room } from '../room';
 
-export interface Draft {
-  size: RoomSize;
-  title: string;
-}
-export const EMPTY_DRAFT: Draft = { size: 2, title: '' };
 export const ROOM_FORM = 'room-form';
 
 interface Props {
-  /** Outlives this form, so going back up and returning loses nothing. */
-  draft: RefObject<Draft>;
-  /** The room, once there is one. The same form then changes it. */
-  made: Room | null;
-  /** Whether friends are already in the room. */
-  company: boolean;
+  /** The title so far. It outlives this form, so leaving and returning loses nothing. */
+  draft: RefObject<string>;
   onCreated: (room: Room) => void;
   onValid: (valid: boolean) => void;
 }
 
-export function CreateRoom({ draft, made, company, onCreated, onValid }: Props) {
-  const [size, setSize] = useState(draft.current.size);
-  const [title, setTitle] = useState(draft.current.title);
+export function CreateRoom({ draft, onCreated, onValid }: Props) {
+  const [title, setTitle] = useState(draft.current);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const liveRef = useRef(true);
   const name = title.trim();
-  const changed = !made || name !== made.title || size !== made.size;
-  const valid = !busy && !!name && !(size === 1 && company);
+  const valid = !busy && !!name;
 
   useEffect(() => {
-    draft.current = { size, title };
-  }, [draft, size, title]);
+    draft.current = title;
+  }, [draft, title]);
   useEffect(() => {
     onValid(valid);
   }, [valid, onValid]);
   useEffect(() => {
     liveRef.current = true;
-    if (!made) titleRef.current?.focus({ preventScroll: true });
+    titleRef.current?.focus({ preventScroll: true });
     return () => {
       liveRef.current = false;
     };
@@ -53,18 +41,12 @@ export function CreateRoom({ draft, made, company, onCreated, onValid }: Props) 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (made && !changed) return onCreated(made);
     if (!name) return show(new RoomProblem('Add a title.', 'title'));
-    if (size === 1 && company) return show(new RoomProblem('Friends are already here.'));
-    // Nobody joins a shared camera, so it has no room on the server.
-    if (size === 1) return onCreated({ title: name, size, host: true });
-    const seat = made?.seat;
     setProblem(null);
     setBusy(true);
     try {
-      const room = await (made && seat ? changeRoom(made, seat, name, size) : createRoom(name, size));
-      if (liveRef.current || seat)
-        onCreated(room); // A change still counts if they've moved on.
+      const room = await createRoom(name);
+      if (liveRef.current) onCreated(room);
       else leaveRoom(room); // They left while it was being made, so close it again.
     } catch (error) {
       if (!liveRef.current) return;
@@ -73,39 +55,9 @@ export function CreateRoom({ draft, made, company, onCreated, onValid }: Props) 
     }
   }
 
-  const titleWrong = problem?.field === 'title';
-  const action = !made
-    ? busy
-      ? 'Creating room…'
-      : 'Create room'
-    : busy
-      ? 'Saving…'
-      : changed
-        ? 'Save changes'
-        : 'Continue';
   return (
     <form id={ROOM_FORM} onSubmit={submit} noValidate>
       <h1>Create your room</h1>
-      <fieldset className="sizes" disabled={busy}>
-        <legend className="sr-only">Who’s taking photos</legend>
-        {SIZES.map(({ size: value, name: label }) => (
-          <label className="choice" key={value}>
-            <input
-              type="radio"
-              name="size"
-              checked={size === value}
-              onChange={() => {
-                setSize(value);
-                setProblem(null);
-              }}
-            />
-            <span>
-              <SizeIcon size={value} />
-              {label}
-            </span>
-          </label>
-        ))}
-      </fieldset>
       <div className="field">
         <label htmlFor="room-title">Title</label>
         <input
@@ -115,7 +67,7 @@ export function CreateRoom({ draft, made, company, onCreated, onValid }: Props) 
           maxLength={TITLE_MAX}
           autoComplete="off"
           onChange={(e) => setTitle(e.target.value)}
-          aria-invalid={titleWrong}
+          aria-invalid={problem?.field === 'title'}
           aria-describedby={problem ? 'room-problem' : undefined}
         />
         {problem && (
@@ -125,7 +77,7 @@ export function CreateRoom({ draft, made, company, onCreated, onValid }: Props) 
         )}
       </div>
       <button type="submit" className="button primary big" disabled={busy}>
-        {action}
+        {busy ? 'Creating room…' : 'Create room'}
       </button>
     </form>
   );

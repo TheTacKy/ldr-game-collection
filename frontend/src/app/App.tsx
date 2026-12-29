@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EMPTY_DRAFT } from '../features/room/create/CreateRoom';
 import { LeaveToast } from '../shared/ui/LeaveToast';
 import { layoutOf } from '../features/strip/layouts';
 import { leaveRoom, type Lobby as LobbyNews, type Room, type Start, type StripChoice } from '../features/room/room';
 import type { Picks } from '../features/room/roomLine';
-import { codeIn, HOME, isBooth, NEW_ROOM, roomPath } from '../shared/lib/routes';
+import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
 import { stripCaption } from '../features/strip/stripPicture';
 import { useBackButton } from './useBackButton';
@@ -12,7 +11,7 @@ import { useLatest } from '../shared/lib/useLatest';
 import { usePhotos } from '../features/strip/result/usePhotos';
 import { usePicks } from '../features/strip/pick/usePicks';
 import { useRejoin } from '../features/room/useRejoin';
-import { ME, useRoom } from '../features/room/useRoom';
+import { useRoom } from '../features/room/useRoom';
 import { useSteps, type Screen } from './useSteps';
 import { useStudio } from './useStudio';
 import { ChooseLayout } from '../features/strip/choose/ChooseLayout';
@@ -23,17 +22,15 @@ import { Pick } from '../features/strip/pick/Pick';
 import { Result } from '../features/strip/result/Result';
 import { Shoot } from '../features/shoot/Shoot';
 
-const BEFORE_PHOTOS: Screen[] = ['create', 'layout', 'lobby'];
+const BEFORE_PHOTOS: Screen[] = ['layout', 'lobby'];
 /** Where picks from the others belong. Elsewhere they'd change the next set of photos. */
 const WITH_PHOTOS: Screen[] = ['shoot', 'pick', 'result'];
 const DEFAULT_STRIP: StripChoice = { layout: '1x4', title: true, date: true };
-/** Long enough for the slide to finish before the countdown begins. */
-const SETTLE_MS = 1100;
-const addressOf = ({ seat }: Room) => (seat ? roomPath(seat.code) : NEW_ROOM);
+const addressOf = ({ seat }: Room) => roomPath(seat.code);
 const sameStrip = (a: StripChoice, b: StripChoice) => a.layout === b.layout && a.title === b.title && a.date === b.date;
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>(() => (isBooth() ? 'create' : 'home'));
+  const [screen, setScreen] = useState<Screen>(() => (isRoom() ? 'create' : 'home'));
   const [invite, setInvite] = useState(() => codeIn());
   const [room, setRoom] = useState<Room | null>(null);
   const [strip, setStrip] = useState(DEFAULT_STRIP);
@@ -41,7 +38,7 @@ export function App() {
   const [photos, showPhotos] = usePhotos();
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState(false);
-  const draftRef = useRef(EMPTY_DRAFT);
+  const draftRef = useRef('');
   /** After a reload the host takes the strip from the server, instead of the other way round. */
   const adoptStrip = useRef(false);
   const allTaken = useRef(false);
@@ -78,7 +75,7 @@ export function App() {
   const takePicks = ({ from, round, picks: theirs, layout }: Partial<Picks> & Omit<Picks, 'from'>) => {
     const { screen: at, start: current, room: ours } = now.current;
     if (round !== current?.round || !WITH_PHOTOS.includes(at)) return;
-    if (receive(theirs, !!from && from === ours?.seat?.you)) setStrip((s) => ({ ...s, layout }));
+    if (receive(theirs, !!from && from === ours?.seat.you)) setStrip((s) => ({ ...s, layout }));
   };
 
   const shared = useRoom(room, {
@@ -114,11 +111,9 @@ export function App() {
 
   const sayReady = useCallback(
     (ready: boolean) => {
-      if (now.current.room?.seat) return send({ type: 'ready', ready, round: lobby?.round });
-      if (ready)
-        begin({ round: 0, at: Date.now() + SETTLE_MS, scene: shared.scene, strip: now.current.strip, people: [ME] });
+      send({ type: 'ready', ready, round: lobby?.round });
     },
-    [now, send, lobby, shared.scene, begin],
+    [send, lobby],
   );
   const stopShoot = useCallback(
     (why = '') => {
@@ -150,12 +145,8 @@ export function App() {
 
   const enterRoom = useCallback(
     (made: Room) => {
-      const { screen: at, room: old } = now.current;
-      // Saved after they'd already moved on: keep the change, but don't pull them along.
-      if (at !== 'create') return setRoom((r) => (r?.seat && r.seat === made.seat ? made : r));
-      if (old?.seat && old.seat !== made.seat) leaveRoom(old);
-      if (made.host) draftRef.current = { size: made.size, title: made.title };
-      adoptStrip.current = !!made.resumed && !old;
+      if (now.current.screen !== 'create') return leaveRoom(made); // They'd already moved on.
+      adoptStrip.current = !!made.resumed;
       history.replaceState(null, '', addressOf(made));
       slide('down', () => {
         setRoom(made);
@@ -171,11 +162,11 @@ export function App() {
     if (now.current.room) {
       // The place now belongs to the other tab, so leave it alone.
       if (endingRef.current !== 'replaced') leaveRoom(now.current.room);
-      draftRef.current = EMPTY_DRAFT;
+      draftRef.current = '';
     }
     shooting.current = false;
-    const booth = isBooth();
-    slide(booth ? 'down' : 'up', () => {
+    const inRoom = isRoom();
+    slide(inRoom ? 'down' : 'up', () => {
       setAsking(false);
       setNotice('');
       setRoom(null);
@@ -184,7 +175,7 @@ export function App() {
       clearPicks();
       showPhotos([]);
       setInvite(codeIn());
-      setScreen(booth ? 'create' : 'home');
+      setScreen(inRoom ? 'create' : 'home');
     });
   }, [now, endingRef, showPhotos, clearPicks]);
   const goHome = () => {
@@ -208,8 +199,8 @@ export function App() {
   );
   const caption = useMemo(() => stripCaption(room?.title, strip), [room?.title, strip, photos]);
 
-  const openBooth = () => {
-    if (!isBooth()) history.pushState(null, '', NEW_ROOM);
+  const openRoom = () => {
+    if (!isRoom()) history.pushState(null, '', NEW_ROOM);
     go('down', 'create');
   };
   const { up, down } = useSteps({
@@ -218,28 +209,25 @@ export function App() {
     paused: asking,
     go: (direction, to) => {
       // Nobody is photographed while they're away from the lobby.
-      if (screen === 'lobby' && room?.seat) sayReady(false);
+      if (screen === 'lobby') sayReady(false);
       go(direction, to);
     },
-    openBooth,
-    closeBooth: room ? null : goHome,
+    openRoom,
+    closeRoom: room ? null : goHome,
     picked: shownPicks.length === layout.slots,
   });
 
-  const company = (lobby?.people.length ?? 0) > 1;
   const friendWaiting = !!lobby?.people.some((p) => p.ready && p.id !== shared.me);
   const strips = { photos, picks: shownPicks, layout, caption, friendWaiting, onRetake: retake, onLeave: askToLeave };
   const live = { shared, camera, cutout, onLeave: askToLeave };
   return (
     <>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
-      {screen === 'home' && <Home onStart={openBooth} />}
+      {screen === 'home' && <Home onStart={openRoom} />}
       {screen === 'create' && (
         <Create
           invite={invite}
           draft={draftRef}
-          room={room}
-          company={company}
           onRoom={enterRoom}
           onHome={goHome}
           onUp={up}
@@ -272,7 +260,7 @@ export function App() {
         />
       )}
       {screen === 'result' && <Result {...strips} onBack={() => go('up', 'pick')} />}
-      {asking && <LeaveToast inRoom={!!room?.seat && room.host} onStay={stay} onLeave={goHome} />}
+      {asking && <LeaveToast inRoom={!!room?.host} onStay={stay} onLeave={goHome} />}
     </>
   );
 }

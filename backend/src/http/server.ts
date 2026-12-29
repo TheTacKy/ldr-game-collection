@@ -70,7 +70,6 @@ function routes(
       /^\/api\/rooms\/([^/]+)$/,
       {
         GET: async (req, code) => [200, rooms.resume(code, keyOf(req))],
-        PATCH: async (req, code) => [200, rooms.change(code, keyOf(req), await readJson(req))],
         DELETE: async (req, code) => {
           rooms.leave(code, keyOf(req));
           return [204];

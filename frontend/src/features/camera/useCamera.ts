@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type CameraState = 'off' | 'starting' | 'ready' | 'blocked' | 'missing' | 'busy' | 'insecure';
-const REMEMBER = 'photobooth-camera';
+const REMEMBER = 'ldr-camera';
 
 /** Asks the browser, without showing a prompt, how the camera permission stands. */
 async function permission(): Promise<PermissionState | null> {

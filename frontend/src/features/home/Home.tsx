@@ -11,9 +11,9 @@ export function Home({ onStart }: { onStart: () => void }) {
       <TopBar />
       <main className="home-main">
         <div className="home-pitch">
-          <h1>Take a photo strip together, even when you’re apart.</h1>
+          <h1>An evening together, even when you’re apart.</h1>
           <button type="button" className="button primary big" onClick={onStart}>
-            Start photobooth
+            Create a room
           </button>
         </div>
         <div className="home-strip" role="img" aria-label="Example photo strip: two friends in four poses">

@@ -41,7 +41,7 @@ const ask = (path: string, headers = {}) =>
   });
 
 test('pages open the frontend, and are never kept', async () => {
-  for (const path of ['/', '/booth', '/booth/7k2m9xq4hd?x=1', '/booth/7k2m9xq4hd.']) {
+  for (const path of ['/', '/room', '/room/7k2m9xq4hd?x=1', '/room/7k2m9xq4hd.']) {
     const page = await ask(path);
     assert.deepEqual([page.status, page.body.toString()], [200, '<p>home</p>'], path);
     assert.equal(page.headers['cache-control'], 'no-cache');

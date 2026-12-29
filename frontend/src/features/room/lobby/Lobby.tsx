@@ -44,8 +44,7 @@ export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, o
   };
 
   const ready = everybody.find((p) => p.id === me)?.ready ?? false;
-  const linked =
-    !room.seat || (!!lobby && everybody.every((p) => p.id === me || (p.here && links[p.id] === 'connected')));
+  const linked = !!lobby && everybody.every((p) => p.id === me || (p.here && links[p.id] === 'connected'));
   const able = on && !preparing && linked;
   // Somebody whose camera or connection drops out must not be counted as ready.
   useEffect(() => {
@@ -109,7 +108,7 @@ export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, o
                   onRemove={room.host ? (id) => shared.send({ type: 'remove', id }) : undefined}
                 />
               )}
-              {room.seat && <InviteButton code={room.seat.code} />}
+              <InviteButton code={room.seat.code} />
               <button
                 type="button"
                 className={`button big${ready ? '' : ' primary'}`}

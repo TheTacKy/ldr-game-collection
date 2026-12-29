@@ -8,7 +8,7 @@ import type { Ending } from './roomLine';
  */
 export function useRejoin(room: Room | null, ending: Ending | null, onRoom: (room: Room) => void) {
   useEffect(() => {
-    if (ending !== 'closed' || !room?.seat || room.host) return;
+    if (ending !== 'closed' || !room || room.host) return;
     let live = true;
     enterRoom(room.seat.code).then(
       (again) => {

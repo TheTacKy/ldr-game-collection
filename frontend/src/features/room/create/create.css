@@ -46,33 +46,12 @@
 .room-message .actions {
   justify-content: center;
 }
-.room svg,
 .step svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.sizes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.sizes .choice > span {
-  width: 100%;
-  height: 104px;
-  align-content: center;
-  gap: 12px;
-  line-height: 1.2;
-  text-align: center;
-}
-.sizes .choice input:checked + span {
-  background: var(--ink);
-  color: #fff;
-}
-.sizes svg {
-  width: 52px;
 }
 .field {
   display: grid;
@@ -128,10 +107,6 @@
   }
 }
 @media (max-width: 760px) {
-  .sizes .choice > span {
-    align-content: start;
-    padding: 14px 8px 0;
-  }
   .room form {
     padding: 20px 20px 24px;
   }

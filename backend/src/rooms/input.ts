@@ -1,7 +1,5 @@
 import { RoomError } from './errors.js';
 
-/** Exactly two people, or two and more. */
-export type Size = 2 | '2+';
 export interface StripChoice {
   layout: string;
   title: boolean;
@@ -33,14 +31,13 @@ export const asObject = (value: unknown): Loose => (value && typeof value === 'o
 const within = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && value >= min && value <= max;
 
-/** What the host typed. Used for new rooms and for changes. */
-export function readDetails(input: unknown): { title: string; size: Size } {
-  const { title: raw, size } = asObject(input);
+/** The room's title, as the host typed it. */
+export function readTitle(input: unknown): string {
+  const { title: raw } = asObject(input);
   const title = typeof raw === 'string' ? raw.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '';
   if (!title) throw new RoomError(400, 'Add a title.', 'title');
   if ([...title].length > TITLE_MAX) throw new RoomError(400, `Keep the title to ${TITLE_MAX} characters.`, 'title');
-  if (size !== 2 && size !== '2+') throw new RoomError(400, 'Choose two people or 2+ people.');
-  return { title, size };
+  return title;
 }
 
 const isLayout = (value: unknown): value is string => typeof value === 'string' && /^[1-3]x[1-4]$/.test(value);

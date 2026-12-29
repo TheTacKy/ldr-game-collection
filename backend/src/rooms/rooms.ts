@@ -1,6 +1,6 @@
 import { newCode, readCode } from './codes.js';
 import { closed, RoomError } from './errors.js';
-import { readDetails } from './input.js';
+import { readTitle } from './input.js';
 import { Room, type Line } from './room.js';
 
 const MAX_ROOMS = 1000;
@@ -11,12 +11,12 @@ export class Rooms {
   constructor(private now: () => number = Date.now) {}
 
   create(input: unknown) {
-    const { title, size } = readDetails(input);
+    const title = readTitle(input);
     if (this.rooms.size >= MAX_ROOMS)
       throw new RoomError(503, 'Every room is in use right now. Try again in a few minutes.');
     let code = newCode();
     while (this.rooms.has(code)) code = newCode();
-    const room = new Room(code, title, size, this.now);
+    const room = new Room(code, title, this.now);
     this.rooms.set(code, room);
     return room.enter();
   }
@@ -30,12 +30,6 @@ export class Rooms {
   resume(code: string, key: string) {
     const { room, person } = this.find(code, key);
     return room.seat(person);
-  }
-
-  change(code: string, key: string, input: unknown) {
-    const { title, size } = readDetails(input);
-    const { room, person } = this.find(code, key);
-    return room.change(person, title, size);
   }
 
   /** The room closes when its host leaves. */

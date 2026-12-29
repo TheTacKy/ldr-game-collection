@@ -34,8 +34,8 @@ export function createSite(dir: string) {
   /** Returns false when there is no such file. */
   return (req: IncomingMessage, res: ServerResponse, address: string): boolean => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    // Pages such as /booth/<code> aren't files. The frontend works out what to show.
-    const path = extname(address) && !address.startsWith('/booth/') ? address : '/index.html';
+    // Pages such as /room/<code> aren't files. The frontend works out what to show.
+    const path = extname(address) && !address.startsWith('/room/') ? address : '/index.html';
     if (!sizes.has(path)) return false;
 
     const zipped = sizes.has(`${path}.gz`);

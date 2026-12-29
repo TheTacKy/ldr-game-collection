@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newCode, readCode } from './codes.js';
 import { RoomError } from './errors.js';
-import { GIVE_WAY_MS, GUEST_AWAY_MS, HOST_AWAY_MS, MAX_PEOPLE, NEVER_CAME_MS, START_DELAY_MS } from './room.js';
+import { GIVE_WAY_MS, GUEST_AWAY_MS, HOST_AWAY_MS, NEVER_CAME_MS, START_DELAY_MS } from './room.js';
 import { Rooms } from './rooms.js';
 
 interface Message {
@@ -11,7 +11,7 @@ interface Message {
 }
 let clock = 0;
 const rooms = new Rooms(() => clock);
-const open = (title = 'Room', size: 2 | '2+' = 2) => rooms.create({ title, size });
+const open = (title = 'Room') => rooms.create({ title });
 type Seat = ReturnType<typeof open>;
 
 /** Connects a person and records everything they are sent. */
@@ -49,7 +49,6 @@ test('bad details name the field to fix', () => {
   assert.equal(open('  Beach \n day ').title, 'Beach day');
   assert.throws(() => open('   '), refused(400, 'title'));
   assert.throws(() => open('x'.repeat(31)), refused(400, 'title'));
-  for (const size of [1, 3, '2', null]) assert.throws(() => rooms.create({ title: 'Size', size }), refused(400));
   assert.throws(() => rooms.create(null), refused(400, 'title'));
 });
 test('friends join by code until the room is full', () => {
@@ -58,9 +57,6 @@ test('friends join by code until the room is full', () => {
   assert.deepEqual([friend.title, friend.host, friend.code], ['Pair', false, pair.code]);
   assert.notEqual(friend.key, pair.key);
   assert.throws(() => rooms.join(pair.code), refused(409));
-  const group = open('Group', '2+');
-  for (let i = 1; i < MAX_PEOPLE; i++) rooms.join(group.code);
-  assert.throws(() => rooms.join(group.code), refused(409));
   assert.throws(() => rooms.join(newCode()), refused(404));
 });
 test('photos start together once everybody is ready, and never with one person', () => {
@@ -128,29 +124,13 @@ test('scene changes reach the others, and only valid parts are kept', () => {
   assert.equal(host.inbox.length, before);
 });
 test('video set-up messages go only to the person named', () => {
-  const seat = open('Three', '2+'),
-    host = connect(seat);
-  const a = rooms.join(seat.code),
-    b = rooms.join(seat.code);
-  const first = connect(a),
-    second = connect(b);
-  host.receive({ type: 'signal', to: a.you, data: { hi: 1 } });
-  assert.deepEqual(first.last('signal'), {
-    type: 'signal',
-    from: seat.you,
-    data: { hi: 1 },
-  });
-  assert.equal(second.last('signal'), undefined);
-});
-test('the host can change the details while friends stay', () => {
-  const seat = open('Before'),
+  const seat = open(),
+    host = connect(seat),
     guest = rooms.join(seat.code),
     friend = connect(guest);
-  assert.deepEqual(rooms.change(seat.code, seat.key, { title: 'After', size: '2+' }), { title: 'After', size: '2+' });
-  assert.equal(friend.last('lobby')!.title, 'After');
-  assert.throws(() => rooms.change(guest.code, guest.key, { title: 'Mine', size: 2 }), refused(403));
-  rooms.join(seat.code);
-  assert.throws(() => rooms.change(seat.code, seat.key, { title: 'After', size: 2 }), refused(409));
+  host.receive({ type: 'signal', to: guest.you, data: { hi: 1 } });
+  assert.deepEqual(friend.last('signal'), { type: 'signal', from: seat.you, data: { hi: 1 } });
+  assert.equal(host.last('signal'), undefined);
 });
 test('a dropped connection keeps its place for a while', () => {
   const seat = open(),
@@ -242,18 +222,6 @@ test('when two people pick at once, everybody ends on the same photos', () => {
   friend.receive({ type: 'picks', round: 1, picks: [2], layout: '1x1' });
   assert.deepEqual(host.last('picks'), friend.last('picks'));
   assert.deepEqual(connect(guest).last('lobby')!.picked, { picks: [2], layout: '1x1' });
-});
-test('photos start when the last person being waited for goes', () => {
-  const seat = open('Three', '2+'),
-    host = connect(seat),
-    friend = connect(rooms.join(seat.code)),
-    slow = rooms.join(seat.code);
-  connect(slow);
-  host.ready();
-  friend.ready();
-  assert.equal(host.last('start'), undefined);
-  rooms.leave(slow.code, slow.key);
-  assert.equal(host.last('start')!.people.length, 2);
 });
 test('a removed person can do nothing more', () => {
   const seat = open(),

@@ -10,9 +10,9 @@ interface Options {
   canGoBack: boolean;
   paused: boolean;
   go: (direction: Direction, to: Screen) => void;
-  openBooth: () => void;
-  /** Leaves the booth for good, or null while there is a room to come back to. */
-  closeBooth: (() => void) | null;
+  openRoom: () => void;
+  /** Leaves for good, or null while there is a room to come back to. */
+  closeRoom: (() => void) | null;
   /** Whether every slot on the strip is filled. */
   picked: boolean;
 }
@@ -21,15 +21,14 @@ interface Options {
  * Where scrolling, and the Back up and Scroll down buttons, lead from each page.
  * Photos only ever start with Ready.
  */
-export function useSteps({ screen, canGoBack, paused, go, openBooth, closeBooth, picked }: Options) {
+export function useSteps({ screen, canGoBack, paused, go, openRoom, closeRoom, picked }: Options) {
   const ups: Partial<Record<Screen, () => void>> = {
-    create: closeBooth ?? (() => go('up', 'home')),
-    layout: () => go('up', 'create'),
+    create: closeRoom ?? (() => go('up', 'home')),
     lobby: () => go('up', 'layout'),
     result: () => go('up', 'pick'),
   };
   const downs: Partial<Record<Screen, () => void>> = {
-    home: openBooth,
+    home: openRoom,
     create: () => (document.getElementById(ROOM_FORM) as HTMLFormElement | null)?.requestSubmit(),
     layout: () => go('down', 'lobby'),
     pick: () => {

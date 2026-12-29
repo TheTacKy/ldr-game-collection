@@ -1,6 +1,6 @@
 import { StepButton } from './StepButton';
 
-export const APP_NAME = 'Photobooth';
+export const APP_NAME = 'LDR Game Collection';
 
 export function TopBar({ onUp, onLeave }: { onUp?: () => void; onLeave?: () => void }) {
   return (

@@ -6,9 +6,6 @@ import type { Lobby, Room, Start } from './room';
 import { RoomLine, type Ending, type Picks } from './roomLine';
 import { changeScene, EMPTY_SCENE, type Scene, type SceneChange } from '../scene/scene';
 
-/** Stands in for a server id when one camera is shared. */
-export const ME = 'me';
-const ALONE = [ME];
 const DRAG_EVERY_MS = 50;
 
 const sameLinks = (a: Record<string, LinkState>, b: Record<string, LinkState>) =>
@@ -22,7 +19,7 @@ export interface RoomEvents {
   onConnected: () => void;
 }
 
-/** Everything shared with the others in a room. For a shared camera only the scene is used. */
+/** Everything shared with the others in a room. */
 export function useRoom(room: Room | null, events: RoomEvents) {
   const eventsRef = useRef(events);
   eventsRef.current = events;
@@ -36,9 +33,7 @@ export function useRoom(room: Room | null, events: RoomEvents) {
   const [links, setLinks] = useState<Record<string, LinkState>>({});
   const [ending, setEnding] = useState<Ending | null>(null);
 
-  // Changing a room's details keeps `seat` the same, so the connection stays up.
   const seat = room?.seat;
-  const open = !!room;
   useEffect(() => {
     setLobby(null);
     setScene(EMPTY_SCENE);
@@ -85,7 +80,7 @@ export function useRoom(room: Room | null, events: RoomEvents) {
       group.close();
       inbox.clear(0);
     };
-  }, [open, seat, inbox]);
+  }, [seat, inbox]);
 
   const actions = useMemo(
     () => ({
@@ -115,13 +110,13 @@ export function useRoom(room: Room | null, events: RoomEvents) {
     [],
   );
 
-  const people = useMemo(() => lobby?.people.map((p) => p.id) ?? (seat ? [seat.you] : ALONE), [lobby, seat]);
+  const people = useMemo(() => lobby?.people.map((p) => p.id) ?? (seat ? [seat.you] : []), [lobby, seat]);
   const presence = useRef<(id: string) => Presence>(() => 'gone');
   presence.current = (id) => {
     const person = ending ? undefined : lobby?.people.find((p) => p.id === id);
     return !person ? 'gone' : person.here ? 'here' : 'away';
   };
-  const me = seat?.you ?? ME;
+  const me = seat?.you ?? '';
   /** Everybody else's photo number `index`, once it has arrived. */
   const gather = useCallback(
     (index: number, from: readonly string[], signal: AbortSignal) =>

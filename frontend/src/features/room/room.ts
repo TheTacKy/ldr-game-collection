@@ -1,12 +1,5 @@
 import type { Scene } from '../scene/scene';
 
-/** Who the room is for. 1 is a single shared camera. */
-export type RoomSize = 1 | 2 | '2+';
-export const SIZES: readonly { size: RoomSize; name: string }[] = [
-  { size: 1, name: 'Shared camera' },
-  { size: 2, name: 'Two people' },
-  { size: '2+', name: '2+ people' },
-];
 export const TITLE_MAX = 30;
 
 /** A place in a room on the server. The key proves it's ours. */
@@ -15,12 +8,10 @@ export interface Seat {
   key: string;
   you: string;
 }
-/** `seat` is missing for a shared camera, which never touches the server. */
 export interface Room {
   title: string;
-  size: RoomSize;
   host: boolean;
-  seat?: Seat;
+  seat: Seat;
   resumed?: boolean;
 }
 
@@ -65,7 +56,7 @@ export class RoomProblem extends Error {
 }
 
 interface Request {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'DELETE';
   path?: string;
   key?: string;
   body?: object;
@@ -93,14 +84,13 @@ async function ask<T>(failed: string, { method, path = '', key, body, keepalive 
 interface Entered {
   code: string;
   title: string;
-  size: RoomSize;
   you: string;
   host: boolean;
   key: string;
 }
 
 // Kept for this tab only, so reloading the page gives people their own place back.
-const slot = (code: string) => `photobooth-room-${code}`;
+const slot = (code: string) => `ldr-room-${code}`;
 function saveKey(code: string, key: string | null) {
   try {
     if (key) sessionStorage.setItem(slot(code), key);
@@ -117,13 +107,13 @@ function savedKey(code: string) {
   }
 }
 
-function toRoom({ code, title, size, you, host, key }: Entered, resumed = false): Room {
+function toRoom({ code, title, you, host, key }: Entered, resumed = false): Room {
   saveKey(code, key);
-  return { title, size, host, resumed, seat: { code, key, you } };
+  return { title, host, resumed, seat: { code, key, you } };
 }
 
-export async function createRoom(title: string, size: RoomSize): Promise<Room> {
-  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', body: { title, size } }));
+export async function createRoom(title: string): Promise<Room> {
+  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', body: { title } }));
 }
 
 /** Follows an invite link, or returns to a room this tab was already in. */
@@ -142,19 +132,7 @@ export async function enterRoom(linkCode: string): Promise<Room> {
   return toRoom(await ask<Entered>(failed, { method: 'POST', path: `${path}/people` }));
 }
 
-/** Changes the details of an open room. The link and everybody in it stay as they are. */
-export async function changeRoom(room: Room, seat: Seat, title: string, size: RoomSize): Promise<Room> {
-  const saved = await ask<{ title: string; size: RoomSize }>('The room couldn’t be changed.', {
-    method: 'PATCH',
-    path: `/${seat.code}`,
-    key: seat.key,
-    body: { title, size },
-  });
-  return { ...room, ...saved };
-}
-
 export function leaveRoom({ seat }: Room) {
-  if (!seat) return;
   saveKey(seat.code, null);
   ask('', { method: 'DELETE', path: `/${seat.code}`, key: seat.key, keepalive: true }).catch(() => undefined);
 }
