@@ -16,6 +16,8 @@ export function usePhotos() {
     setPhotos(next);
   }, []);
 
+  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
   // Warn before a reload throws them away.
   useEffect(() => {
     if (!photos.length) return;

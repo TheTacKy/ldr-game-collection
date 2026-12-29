@@ -6,9 +6,8 @@ import { People } from './People';
 import { ScenePreview } from '../scene/ScenePreview';
 import { TopBar } from '../../../../shared/ui/TopBar';
 import { nameOf } from '../../../room/people';
-import type { Room } from '../../../room/room';
 import type { Ending } from '../../../room/roomLine';
-import { arrange } from '../scene/scene';
+import { arrange, type Scene, type SceneChange } from '../scene/scene';
 import type { Camera } from '../../../camera/useCamera';
 import type { CutoutHandle } from '../scene/cutout/useCutout';
 import type { SharedRoom } from '../../../room/useRoom';
@@ -20,19 +19,33 @@ const ENDINGS: Record<Ending, string> = {
 };
 
 interface Props {
-  room: Room;
+  title: string;
+  isHost: boolean;
   shared: SharedRoom;
   camera: Camera;
   cutout: CutoutHandle;
+  scene: Scene;
+  onScene: (change: SceneChange) => void;
   notice: string;
   onReady: (ready: boolean) => void;
-  onHome: () => void;
   onUp?: () => void;
   onLeave: () => void;
 }
 
-export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, onUp, onLeave }: Props) {
-  const { lobby, scene, people, me, links, ending } = shared;
+export function Lobby({
+  title,
+  isHost,
+  shared,
+  camera,
+  cutout,
+  scene,
+  onScene,
+  notice,
+  onReady,
+  onUp,
+  onLeave,
+}: Props) {
+  const { lobby, people, me, links, ending } = shared;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layers = arrange(scene, people),
     on = camera.state === 'ready';
@@ -71,22 +84,18 @@ export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, o
           people={people}
         >
           {on && people.length > 1 && cutout.state === 'ready' && (
-            <Movers
-              layers={layers.filter((l) => l.cut)}
-              nameOf={nameFor}
-              onMove={(place) => shared.changeScene({ place })}
-            />
+            <Movers layers={layers.filter((l) => l.cut)} nameOf={nameFor} onMove={(place) => onScene({ place })} />
           )}
         </ScenePreview>
         <div className="controls">
-          <h1 className="room-title">{room.title}</h1>
+          <h1 className="room-title">{title}</h1>
           <BackgroundPicker
             scene={scene}
             people={people}
             nameOf={nameFor}
             disabled={!on || !!ending}
             canCut={cutout.state !== 'failed'}
-            onChange={shared.changeScene}
+            onChange={onScene}
           />
           <p className="hint" role="status">
             {hint}
@@ -94,7 +103,7 @@ export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, o
           {ending ? (
             <div className="lobby-actions">
               <p role="alert">{ENDINGS[ending]}</p>
-              <button type="button" className="button primary big" onClick={onHome}>
+              <button type="button" className="button primary big" onClick={onLeave}>
                 Go to the home page
               </button>
             </div>
@@ -105,10 +114,10 @@ export function Lobby({ room, shared, camera, cutout, notice, onReady, onHome, o
                   people={everybody}
                   me={me}
                   links={links}
-                  onRemove={room.host ? (id) => shared.send({ type: 'remove', id }) : undefined}
+                  onRemove={isHost ? (id) => shared.send({ type: 'remove', id }) : undefined}
                 />
               )}
-              <InviteButton code={room.seat.code} />
+              <InviteButton code={shared.code} />
               <button
                 type="button"
                 className={`button big${ready ? '' : ' primary'}`}

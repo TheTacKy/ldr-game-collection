@@ -22,6 +22,7 @@ export function useScrollSteps(onStep: (direction: Direction) => void) {
   useEffect(() => {
     let kept: Direction | null = null;
     const ask = (direction: Direction) => {
+      if (document.querySelector('[role="alertdialog"]')) return; // A question comes first.
       if (isSliding()) kept = direction;
       else if (atEdge(direction)) stepRef.current(direction);
     };
