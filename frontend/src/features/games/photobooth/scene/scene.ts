@@ -5,7 +5,7 @@ export interface Place {
   size: number;
 }
 export interface Scene {
-  /** A colour, or `original` for somebody's real room. */
+  /** A colour, `original` for somebody's real room, or `apart` for a picture each, side by side. */
   background: string;
   /** Whose room it is. Nobody chosen means the host's. */
   room: string | null;
@@ -23,6 +23,8 @@ export interface Layer {
 }
 
 export const ORIGINAL = 'original';
+/** For when a cut-out looks bad, or can't be made at all. */
+export const APART = 'apart';
 export const EMPTY_SCENE: Scene = { background: ORIGINAL, room: null, places: {} };
 export const FULL: Place = { x: 0.5, y: 1, size: 1 };
 const SIZES = [1, 0.85, 0.7, 0.6, 0.55, 0.5, 0.45, 0.45];
@@ -50,6 +52,7 @@ export function roomOwner(scene: Scene, people: readonly string[]) {
 /** Everybody in the picture from back to front. `people` is in order of arrival, host first. */
 export function arrange(scene: Scene, people: readonly string[]): Layer[] {
   const placed = (id: string, start: Place): Layer => ({ id, cut: true, place: scene.places[id] ?? start });
+  if (scene.background === APART) return people.map((id) => ({ id, cut: false, place: FULL }));
   if (scene.background !== ORIGINAL) {
     if (people.length === 1) return [{ id: people[0]!, cut: true, place: FULL }];
     return people.map((id, i) => placed(id, inLine(i, people.length)));

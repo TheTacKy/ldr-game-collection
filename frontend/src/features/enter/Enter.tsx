@@ -93,6 +93,7 @@ export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: P
         </div>
         <form className="enter" onSubmit={submit} noValidate>
           <h1>{title ? `Join ${title}` : 'Create your avatar'}</h1>
+          <p className="only-small">Best on a laptop. The games need more room than a phone has.</p>
           <div className="field">
             <label htmlFor="your-name">Your name</label>
             <input

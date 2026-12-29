@@ -1,0 +1,23 @@
+/** For two people who are really in two places, so nothing needs them to touch. */
+export const POSES: readonly string[] = [
+  'Lean your heads towards each other',
+  'Rest your head on the other’s shoulder',
+  'Look at each other and try not to laugh',
+  'Make half a heart each',
+  'Both point at the other',
+  'Pretend to whisper a secret',
+  'Blow a kiss across the picture',
+  'Back to back, arms folded',
+  'Pretend to hold the same umbrella',
+  'One very surprised, one very bored',
+  'High five in the middle',
+  'Both hide behind your hands',
+  'Pretend to take a selfie together',
+  'Copy the other person’s face',
+  'Rabbit ears behind each other',
+  'Hold up something nearby that you love',
+  'Cheers! Raise a mug or a glass',
+  'Eyes closed, biggest smile',
+  'Lean in as if listening to the camera',
+  'Strike your best film poster pose',
+];

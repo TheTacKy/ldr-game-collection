@@ -78,6 +78,12 @@ legend {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Phones can open everything, but it's laid out for laptops. */
+@media (min-width: 761px) {
+  .only-small {
+    display: none;
+  }
+}
 .page {
   position: relative;
   min-height: 100dvh;

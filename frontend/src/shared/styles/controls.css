@@ -152,6 +152,9 @@
 .choice > .hatched {
   background: repeating-linear-gradient(135deg, var(--surface) 0 5px, var(--soft-ink) 5px 7px);
 }
+.choice > .apart {
+  background: linear-gradient(90deg, var(--line) 46%, var(--ink) 46% 54%, var(--line) 54%);
+}
 fieldset:disabled .choice,
 .choice:has(:disabled) {
   opacity: 0.5;

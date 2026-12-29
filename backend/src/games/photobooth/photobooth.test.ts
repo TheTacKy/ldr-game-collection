@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Player, Table } from '../game.js';
 import { Photobooth, START_DELAY_MS } from './photobooth.js';
+import { POSES } from './poses.js';
 
 const NOW = 5000;
 /** Two people at a table that records what each of them is sent. */
@@ -144,4 +145,17 @@ test('photos stop when somebody drops out, instead of going on without them', ()
     game.playerChanged('b', how);
     assert.deepEqual(last('a', 'stop'), { to: 'a', type: 'stop', round: 1001 });
   }
+});
+test('either can ask for a pose, and both see the same one', () => {
+  const { game, last, state } = setUp();
+  assert.equal(state().pose, null);
+  game.receive('b', { type: 'inspire' });
+  assert.equal(last('a', 'booth')!.pose, POSES[0]);
+  assert.equal(last('b', 'booth')!.pose, POSES[0]);
+  assert.deepEqual([POSES.length, new Set(POSES).size], [20, 20]);
+});
+test('they can stand side by side instead of in one scene', () => {
+  const { game, state } = setUp();
+  game.receive('b', { type: 'scene', change: { background: 'apart' } });
+  assert.equal(state().scene.background, 'apart');
 });

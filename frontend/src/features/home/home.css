@@ -20,6 +20,18 @@
   justify-self: center;
   transform: rotate(3deg);
 }
+.home-pitch .text-button {
+  justify-self: start;
+  padding: 0;
+  margin-top: -20px;
+}
+.privacy {
+  width: min(560px, calc(100vw - 32px));
+}
+.privacy ul {
+  display: grid;
+  gap: 14px;
+}
 @media (max-width: 760px) {
   .home-main {
     grid-template-columns: minmax(0, 1fr);

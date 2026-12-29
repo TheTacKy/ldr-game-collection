@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Privacy } from './Privacy';
 import { EXAMPLE_SLOTS } from '../games/photobooth/strip/Friends';
 import { Strip } from '../games/photobooth/strip/Strip';
 import { TopBar } from '../../shared/ui/TopBar';
@@ -13,6 +15,7 @@ interface Props {
 }
 
 export function Home({ onStart, username, onAccount }: Props) {
+  const [reading, setReading] = useState(false);
   return (
     <div className="page home">
       <TopBar>
@@ -28,6 +31,10 @@ export function Home({ onStart, username, onAccount }: Props) {
           <button type="button" className="button primary big" onClick={onStart}>
             Create a room
           </button>
+          <p className="only-small">Best on a laptop. The games need more room than a phone has.</p>
+          <button type="button" className="text-button" onClick={() => setReading(true)}>
+            Privacy
+          </button>
         </div>
         <div className="home-strip" role="img" aria-label="Example photo strip: two friends in four poses">
           <Strip
@@ -38,6 +45,7 @@ export function Home({ onStart, username, onAccount }: Props) {
           />
         </div>
       </main>
+      {reading && <Privacy accounts={!!onAccount} onClose={() => setReading(false)} />}
     </div>
   );
 }

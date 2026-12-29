@@ -21,6 +21,17 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+.inspiration {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.inspiration .button {
+  flex: none;
+}
 .lobby-actions {
   display: grid;
   gap: 12px;

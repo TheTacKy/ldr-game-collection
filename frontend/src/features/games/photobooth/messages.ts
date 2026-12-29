@@ -18,6 +18,8 @@ export interface Booth {
   fresh: boolean;
   /** Photos have begun, so somebody may have some to lose. */
   taken: boolean;
+  /** A pose to try, once somebody has asked for one. */
+  pose: string | null;
 }
 /** Everything needed to take one set of photos in step with everybody else. */
 export interface Start {

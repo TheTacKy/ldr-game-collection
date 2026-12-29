@@ -2,11 +2,15 @@
 
 A website where two people in a long-distance relationship can spend an evening together on video.
 
-Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick an avatar, and arrive in a shared space where you see each other and can walk around. When you both stand on the same game, it starts after three seconds.
+Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick an avatar, and arrive in a shared space where you can walk around. When you both stand on the same game, it starts after three seconds. The camera and microphone stay off until you turn them on. An account is optional, and remembers your name and avatar.
 
-The first game is a photobooth. You appear next to each other in one live picture, in one of your real rooms or on a plain colour. Once you are both ready, one countdown fires both cameras at the same moment. Pick the best photos together, then download the strip and all the photos. Six more games are marked as coming soon.
+| Section     | Games                                 |
+| ----------- | ------------------------------------- |
+| Warm-up     | Question cards, Four in a row         |
+| Competitive | Memory match, How well do you know me |
+| Bonding     | Charades, Draw and guess, Photobooth  |
 
-There is no sound yet, so call each other alongside it.
+In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown fires both cameras at the same moment, and you download the strip.
 
 ## Run it
 
@@ -17,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and allow the camera.
+Open http://localhost:5173.
 
 | Command             | What it does                                    |
 | ------------------- | ----------------------------------------------- |
@@ -33,25 +37,30 @@ Open http://localhost:5173 and allow the camera.
   - `src/features/` one folder for each part, with its components, logic, styles and tests
     - `home/` the first page
     - `enter/` invite links, names and avatars
-    - `room/` the room and its live connection, with the `create/` page
+    - `account/` signing up, in and out
+    - `avatar/` the drawn people who walk, and making one with your own face
+    - `room/` the room and its live connection
     - `space/` walking around, and choosing a game by standing on it
-    - `connection/` live video and photos between people
-    - `camera/` the camera and its permission
+    - `connection/` live video, sound and photos between people
+    - `camera/` the camera, the microphone and their buttons
     - `games/` one folder for each game, and `screens.ts`, which lists them
+      - `frame/` what every game but the photobooth has around it
+      - `turns/` what charades and drawing share
       - `photobooth/` with `lobby/`, `scene/`, `shoot/` and `strip/`
   - `src/shared/` buttons, styles and helpers used by several features
 - `backend/` Node.js room server
   - `src/rooms/` who is in each room, where they stand, and the countdown to a game
-  - `src/games/` each game's rules, and `list.ts`, which lists them
+  - `src/games/` each game's rules, words and questions, and `list.ts`, which lists them
+  - `src/accounts/` usernames, hashed passwords, and the name and avatar to remember
   - `src/http/` the connections
 
-Rooms live in memory, so a restart closes them. If a connection drops, that person's place is held for one minute. Nothing is kept after a room closes.
+Rooms live in memory, so a restart closes them. If a connection drops, that person's place is held for one minute. Nothing about a room is kept after it closes.
 
 ### Adding a game
 
-1. On the server, write a class that implements `Game` from `src/games/game.ts`. It gets a `Table`, which is all it can see of the room.
+1. On the server, write a class that implements `Game` from `src/games/game.ts`. It gets a `Table`, which is all it can see of the room. Leave anything one person mustn't know out of `stateFor`. `src/games/fakeTable.ts` stands in for a room in tests.
 2. Give the game its `open` function in `src/games/list.ts`. Its spot in the space then works.
-3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. If the game makes something worth keeping, call `onUnsaved(true)`, so that it stays open when the other person leaves. The component asks for the game's state with `shared.refresh()` when it opens and after every new connection.
+3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. If the game makes something worth keeping, call `onUnsaved(true)`, so that it stays open when the other person leaves. `useGame` in `games/frame/` gives the component the game's state, and `GameFrame` goes around it.
 
 Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 
@@ -71,11 +80,20 @@ On Google Cloud Run, connect this repository with the build type **Dockerfile**,
 
 Every push to the connected branch then goes live, which closes any open rooms. GitHub Actions runs the same checks on every branch, so check there before merging.
 
-Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some people can't connect without a TURN server.
+Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some people can't connect without a relay (TURN server). Set one up with a provider, then fill in the settings below.
 
-| Setting            | For                                                                                               | Default                     |
-| ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------- |
-| `API_PORT`, `HOST` | Where the room server listens                                                                     | `3001`, `127.0.0.1`         |
-| `TRUST_PROXY=1`    | Set when the room server is behind a load balancer, so limits count visitors and not the balancer | off                         |
-| `VITE_ICE_SERVERS` | STUN and TURN servers as JSON, set when building the frontend                                     | Google's public STUN server |
-| `SITE_DIR`         | The built frontend, for one server to run everything                                              | off                         |
+Accounts are kept in one SQLite file. Cloud Run forgets its files at every restart, so without `ACCOUNTS_DB` on a disk that lasts, the online site offers no accounts and everybody is a guest.
+
+| Setting                          | For                                                                                               | Default                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `API_PORT`, `HOST`               | Where the room server listens                                                                     | `3001`, `127.0.0.1`                            |
+| `TRUST_PROXY=1`                  | Set when the room server is behind a load balancer, so limits count visitors and not the balancer | off                                            |
+| `TURN_URLS`                      | Addresses of the relay, separated by commas                                                       | none                                           |
+| `TURN_SECRET`                    | The relay's shared secret, for passwords that run out after 12 hours                              | none                                           |
+| `TURN_USERNAME`, `TURN_PASSWORD` | For a relay with a fixed login instead                                                            | none                                           |
+| `ACCOUNTS_DB`                    | The file that accounts are kept in                                                                | `data/accounts.db` in development, none online |
+| `SITE_DIR`                       | The built frontend, for one server to run everything                                              | off                                            |
+
+## Pictures and words
+
+The avatars and icons were drawn for this site. Memory match shows emoji from each person's own device, so no emoji pictures are included here. The typeface is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License 1.1). All questions and prompts were written for this site.

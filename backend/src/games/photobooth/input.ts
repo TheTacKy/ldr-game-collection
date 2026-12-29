@@ -12,7 +12,7 @@ export interface Place {
   size: number;
 }
 export interface Scene {
-  /** A colour, or `original` to use somebody's real room. */
+  /** A colour, `original` to use somebody's real room, or `apart` to stand side by side, each in their own. */
   background: string;
   /** Whose room it is when the background is `original`. */
   room: string | null;
@@ -45,7 +45,8 @@ export function readSceneChange(input: unknown, isHere: (id: string) => boolean)
   const { background, room, place } = asObject(input);
   const { id, x, y, size } = asObject(place);
   const change: SceneChange = {};
-  if (typeof background === 'string' && /^(original|#[0-9a-f]{6})$/.test(background)) change.background = background;
+  if (typeof background === 'string' && /^(original|apart|#[0-9a-f]{6})$/.test(background))
+    change.background = background;
   if (typeof room === 'string' && isHere(room)) change.room = room;
   if (typeof id === 'string' && isHere(id) && within(x, -2, 2) && within(y, -2, 2) && within(size, 0.1, 2))
     change.place = { id, x, y, size };

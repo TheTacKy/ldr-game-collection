@@ -1,4 +1,5 @@
 import type { Game, Table } from '../game.js';
+import { POSES } from './poses.js';
 import { readPicks, readSceneChange, readStrip, type Scene, type StripChoice } from './input.js';
 
 /** Time for every screen to slide to the photo page before the first countdown. */
@@ -19,6 +20,8 @@ export class Photobooth implements Game {
   private fresh = true;
   /** Whether either of them may have photos to lose. */
   private taken = false;
+  /** The last idea somebody asked for. */
+  private pose: string | null = null;
 
   constructor(private table: Table) {
     this.round = table.visit * ROUNDS_PER_VISIT;
@@ -29,8 +32,8 @@ export class Photobooth implements Game {
     return this.state();
   }
   private state() {
-    const { strip, scene, round, picked, fresh, taken } = this;
-    return { type: 'booth', strip, scene, round, picked, ready: [...this.ready], fresh, taken };
+    const { strip, scene, round, picked, fresh, taken, pose } = this;
+    return { type: 'booth', strip, scene, round, picked, ready: [...this.ready], fresh, taken, pose };
   }
 
   playerChanged(id: string, how: 'back' | 'away' | 'left') {
@@ -73,6 +76,9 @@ export class Photobooth implements Game {
         if (Object.keys(rest).length) table.send(from, { type: 'scene', change: rest });
         return table.sendOthers(from, { type: 'scene', change });
       }
+      case 'inspire':
+        this.pose = POSES[table.draw('poses', POSES.length)]!;
+        return this.tellEveryone();
       case 'stop':
         if (message.round === this.round) table.sendOthers(from, { type: 'stop', round: this.round });
         return;

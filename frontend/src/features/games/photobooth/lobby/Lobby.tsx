@@ -20,6 +20,9 @@ interface Props {
   scene: Scene;
   onScene: (change: SceneChange) => void;
   notice: string;
+  /** An idea for how to stand, once somebody has asked. */
+  pose: string | null;
+  onInspire: () => void;
   onReady: (ready: boolean) => void;
   onUp?: () => void;
   onLeave: () => void;
@@ -34,6 +37,8 @@ export function Lobby({
   scene,
   onScene,
   notice,
+  pose,
+  onInspire,
   onReady,
   onUp,
   onLeave,
@@ -90,6 +95,12 @@ export function Lobby({
             canCut={cutout.state !== 'failed'}
             onChange={onScene}
           />
+          <div className="inspiration">
+            <button type="button" className="button small" onClick={onInspire}>
+              {pose ? 'Another idea' : 'Inspiration'}
+            </button>
+            <p aria-live="polite">{pose}</p>
+          </div>
           <p className="hint" role="status">
             {hint}
           </p>

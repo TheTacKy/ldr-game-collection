@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, changeScene, EMPTY_SCENE, FULL, keepInside } from './scene';
+import { APART, arrange, changeScene, EMPTY_SCENE, FULL, keepInside } from './scene';
 
 describe('arrange', () => {
   it('shows one person as they are', () =>
@@ -28,6 +28,11 @@ describe('arrange', () => {
       }
     }
   });
+  it('leaves everybody whole and uncut when they are side by side', () =>
+    expect(arrange({ ...EMPTY_SCENE, background: APART }, ['a', 'b'])).toEqual([
+      { id: 'a', cut: false, place: FULL },
+      { id: 'b', cut: false, place: FULL },
+    ]));
   it('copes with nobody', () => expect(arrange(EMPTY_SCENE, [])).toEqual([]));
 });
 it('keepInside never loses anybody', () =>

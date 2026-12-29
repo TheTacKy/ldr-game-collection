@@ -194,6 +194,8 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           scene={scene}
           onScene={changeScene}
           notice={notice}
+          pose={booth?.pose ?? null}
+          onInspire={() => play({ type: 'inspire' })}
           onReady={sayReady}
           onUp={up}
         />

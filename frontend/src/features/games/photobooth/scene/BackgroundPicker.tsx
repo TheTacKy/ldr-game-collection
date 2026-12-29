@@ -1,4 +1,4 @@
-import { ORIGINAL, roomOwner, type Scene, type SceneChange } from './scene';
+import { APART, ORIGINAL, roomOwner, type Scene, type SceneChange } from './scene';
 
 const BACKGROUNDS = [
   { name: 'White', colour: '#f7f7f6' },
@@ -7,6 +7,13 @@ const BACKGROUNDS = [
   { name: 'Slate', colour: '#6d7880' },
   { name: 'Charcoal', colour: '#2a2d30' },
 ];
+
+const nameOfBackground = (background: string) =>
+  background === ORIGINAL
+    ? 'Real room'
+    : background === APART
+      ? 'Side by side'
+      : (BACKGROUNDS.find((b) => b.colour === background)?.name ?? '');
 
 interface Props {
   scene: Scene;
@@ -22,7 +29,10 @@ export function BackgroundPicker({ scene, people, nameOf, disabled, canCut, onCh
   return (
     <div className="backgrounds">
       <fieldset className="options" disabled={disabled}>
-        <legend>Background</legend>
+        <legend>
+          Background
+          <span className="legend-value">{nameOfBackground(scene.background)}</span>
+        </legend>
         <label className="choice" title="Original">
           <input
             type="radio"
@@ -48,6 +58,17 @@ export function BackgroundPicker({ scene, people, nameOf, disabled, canCut, onCh
             </span>
           </label>
         ))}
+        <label className="choice" title="Side by side">
+          <input
+            type="radio"
+            name="background"
+            checked={scene.background === APART}
+            onChange={() => onChange({ background: APART })}
+          />
+          <span className="swatch apart">
+            <span className="sr-only">Side by side, each in your own room</span>
+          </span>
+        </label>
       </fieldset>
       {original && people.length > 1 && (
         <fieldset className="options whose" disabled={disabled}>
