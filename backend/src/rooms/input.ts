@@ -35,3 +35,9 @@ export function readProfile(input: unknown): Profile {
   if (!known) throw new RoomError(400, 'Pick an avatar.');
   return { name, avatar: known };
 }
+
+/** A step, or null when it isn't somewhere on the floor. */
+export function readStep(input: unknown, { width, height }: { width: number; height: number }) {
+  const { x, y, still } = asObject(input);
+  return within(x, 0, width) && within(y, 0, height) ? { place: { x, y }, still: still === true } : null;
+}

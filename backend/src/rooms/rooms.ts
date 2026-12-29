@@ -1,14 +1,21 @@
 import { newCode, readCode } from './codes.js';
 import { closed, RoomError } from './errors.js';
 import { readProfile, readTitle } from './input.js';
-import { Room, type Line } from './room.js';
+import { Room, type Later, type Line } from './room.js';
 
 const MAX_ROOMS = 1000;
+const timer: Later = (ms, run) => {
+  const id = setTimeout(run, ms);
+  return () => clearTimeout(id);
+};
 
 /** Every open room, held in memory. They do not survive a restart. */
 export class Rooms {
   private rooms = new Map<string, Room>();
-  constructor(private now: () => number = Date.now) {}
+  constructor(
+    private now: () => number = Date.now,
+    private later: Later = timer,
+  ) {}
 
   create(input: unknown) {
     const title = readTitle(input),
@@ -17,7 +24,7 @@ export class Rooms {
       throw new RoomError(503, 'Every room is in use right now. Try again in a few minutes.');
     let code = newCode();
     while (this.rooms.has(code)) code = newCode();
-    const room = new Room(code, title, this.now);
+    const room = new Room(code, title, this.now, this.later);
     this.rooms.set(code, room);
     return room.enter(profile);
   }

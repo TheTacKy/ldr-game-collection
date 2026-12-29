@@ -4,13 +4,35 @@ import { newCode, readCode } from './codes.js';
 import { RoomError } from './errors.js';
 import { NEVER_CAME_MS } from './room.js';
 import { Rooms } from './rooms.js';
+import { beside, entrance, FLOOR } from './space.js';
 
 interface Message {
   type: string;
   [key: string]: any;
 }
 let clock = 0;
-const rooms = new Rooms(() => clock);
+let jobs: { at: number; run: () => void }[] = [];
+const rooms = new Rooms(
+  () => clock,
+  (ms, run) => {
+    const job = { at: clock + ms, run };
+    jobs.push(job);
+    return () => void (jobs = jobs.filter((j) => j !== job));
+  },
+);
+/** Lets time go by, running whatever was planned for it. */
+function pass(ms: number) {
+  const end = clock + ms;
+  for (;;) {
+    const next = jobs.filter((j) => j.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    jobs = jobs.filter((j) => j !== next);
+    clock = Math.max(clock, next.at);
+    next.run();
+  }
+  clock = end;
+}
+const spot = (id: string) => FLOOR.spots.find((s) => s.id === id)!;
 const maya = { name: 'Maya', avatar: 'fox' };
 const leo = { name: 'Leo', avatar: 'bear' };
 const open = (title = 'Room') => rooms.create({ title, ...maya });
@@ -27,11 +49,16 @@ function connect(seat: Seat) {
     },
   });
   const last = (type: string) => inbox.findLast((m) => m.type === type);
+  const walk = (x: unknown, y: unknown, still = true) => live.receive({ type: 'walk', x, y, still });
   return {
     ...live,
     inbox,
     last,
     isShut: () => shut,
+    walk,
+    camera: (on: boolean) => live.receive({ type: 'camera', on }),
+    /** Walks to the middle of a game's spot. */
+    stand: (id: string, still = true) => walk(spot(id).x + spot(id).w / 2, spot(id).y + spot(id).h / 2, still),
   };
 }
 /** Two people, connected, and the room they are in. */
@@ -235,4 +262,148 @@ test('games that are unknown or not built yet cannot be started', () => {
   const { host, room } = pair();
   for (const id of ['cards', 'nope']) room.startGame(id);
   assert.equal(host.last('room')!.game, null);
+});
+
+/** A pair with both cameras on, standing on the same game. */
+function together(id: string) {
+  const all = pair();
+  all.host.camera(true);
+  all.guest.camera(true);
+  all.host.stand(id);
+  all.guest.stand(id);
+  return all;
+}
+const nothingStarts = ({ last }: ReturnType<typeof connect>) => {
+  pass(5000);
+  assert.equal(last('room')!.game, null);
+  assert.equal(last('room')!.soon, null);
+};
+
+test('standing on the same game counts down for three seconds, then starts it', () => {
+  const { host, guest } = pair();
+  host.camera(true);
+  guest.camera(true);
+  host.stand('photobooth');
+  assert.equal(guest.last('room')!.people[0].at, 'photobooth');
+  assert.equal(guest.last('room')!.soon, null);
+  guest.stand('photobooth');
+  assert.deepEqual(host.last('room')!.soon, { game: 'photobooth', at: clock + 3000 });
+  pass(2999);
+  guest.stand('photobooth'); // Shuffling about on the spot doesn't begin the count again.
+  assert.equal(host.last('room')!.game, null);
+  pass(1);
+  assert.equal(host.last('room')!.game.id, 'photobooth');
+  assert.equal(host.last('room')!.soon, null);
+});
+test('stepping off cancels the countdown', () => {
+  const { host, guest } = together('photobooth');
+  pass(2000);
+  guest.walk(600, 390, false);
+  assert.equal(host.last('room')!.soon, null);
+  nothingStarts(host);
+});
+test('a dropped connection cancels the countdown', () => {
+  const { host, guest } = together('photobooth');
+  assert.ok(host.last('room')!.soon);
+  guest.disconnect();
+  nothingStarts(host);
+});
+test('walking across a game does not count as standing on it', () => {
+  const { host, guest } = together('photobooth');
+  guest.stand('photobooth', false);
+  assert.equal(host.last('room')!.people[1].at, null);
+  nothingStarts(host);
+});
+test('a game that needs cameras waits for both', () => {
+  const { host, guest } = pair();
+  host.camera(true);
+  host.stand('photobooth');
+  guest.stand('photobooth');
+  assert.deepEqual(
+    guest.last('room')!.people.map((p: any) => p.camera),
+    [true, false],
+  );
+  nothingStarts(host);
+  guest.camera(true);
+  assert.ok(host.last('room')!.soon);
+  pass(1000);
+  host.camera(false);
+  nothingStarts(host);
+});
+test('a camera has to be reported again after reconnecting', () => {
+  const { host, guest, other } = pair();
+  guest.camera(true);
+  guest.disconnect();
+  connect(other);
+  assert.equal(host.last('room')!.people[1].camera, false);
+});
+test('a game that is not built yet never starts', () => {
+  const { host } = together('cards');
+  assert.equal(host.last('room')!.people[1].at, 'cards');
+  nothingStarts(host);
+});
+test('after a game both stand beside its spot, and nothing starts again by itself', () => {
+  const { host, guest } = together('photobooth');
+  pass(3000);
+  guest.receive({ type: 'back', visit: guest.last('room')!.game.visit });
+  const { people } = host.last('room')!;
+  assert.deepEqual(
+    people.map((p: any) => [p.place, p.at]),
+    [
+      [beside(spot('photobooth'), 0), null],
+      [beside(spot('photobooth'), 1), null],
+    ],
+  );
+  nothingStarts(host);
+});
+test('when one person goes during a game, the other is back in the space', () => {
+  const { host, other } = together('photobooth');
+  pass(3000);
+  rooms.leave(other.code, other.key);
+  const [left] = host.last('room')!.people;
+  assert.deepEqual([left.place, left.at], [beside(spot('photobooth'), 0), null]);
+});
+test('positions reach the other person and nonsense is ignored', () => {
+  const { host, guest, seat } = together('cards');
+  assert.deepEqual(seat.floor, FLOOR);
+  assert.deepEqual(
+    pair()
+      .host.last('room')!
+      .people.map((p: any) => p.place),
+    [entrance(0), entrance(1)],
+  );
+  host.walk(100, 100, false);
+  assert.deepEqual(guest.last('walk'), { type: 'walk', id: seat.you, x: 100, y: 100 });
+  assert.equal(host.last('walk')!.id === seat.you, false);
+  const before = guest.inbox.length;
+  for (const [x, y] of [
+    [NaN, 0],
+    [-1, 0],
+    [1201, 0],
+    [0, 441],
+    ['5', 5],
+    [undefined, 5],
+  ])
+    host.walk(x, y);
+  assert.equal(guest.inbox.length, before);
+  host.stand('photobooth');
+  guest.stand('photobooth');
+  pass(3000);
+  const playing = guest.inbox.length;
+  host.walk(100, 100);
+  assert.equal(guest.inbox.length, playing);
+});
+test('steps do not send the whole room each time', () => {
+  const { host, guest } = pair();
+  const count = () => guest.inbox.filter((m) => m.type === 'room').length;
+  const before = count();
+  for (let x = 560; x < 700; x += 20) host.walk(x, 390, false);
+  assert.equal(count(), before);
+});
+test('a closed room never starts a game', () => {
+  const { guest, seat } = together('photobooth');
+  rooms.leave(seat.code, seat.key);
+  const before = guest.inbox.length;
+  pass(5000);
+  assert.equal(guest.inbox.length, before);
 });

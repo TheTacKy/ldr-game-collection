@@ -2,12 +2,18 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import type { Game, Table } from '../games/game.js';
 import { GAMES } from '../games/list.js';
 import { RoomError } from './errors.js';
-import { asObject, type Profile } from './input.js';
+import { asObject, readStep, type Profile } from './input.js';
+import { beside, entrance, FLOOR, spotAt, type Point } from './space.js';
 
 /** How long either person's place is held once their connection drops. Any longer, and they'd just make a new room. */
 export const AWAY_MS = 60_000;
 /** Somebody who never opened the page properly doesn't keep a place for long. */
 export const NEVER_CAME_MS = 15_000;
+/** From both standing on a game until it starts, so either can still step off. */
+export const COUNTDOWN_MS = 3000;
+
+/** Plans something, and returns how to call it off. */
+export type Later = (ms: number, run: () => void) => () => void;
 /** Two people, for now. They stay a list, so that more can join one day. */
 export const SEATS = 2;
 
@@ -24,6 +30,10 @@ interface Person extends Profile {
   /** Goes up on every connection, so the others know to set up video again. */
   session: number;
   awaySince: number;
+  camera: boolean;
+  place: Point;
+  /** The game they are standing still on. */
+  at: string | null;
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest();
@@ -35,11 +45,14 @@ export class Room {
   private game: { id: string; visit: number; play: Game } | null = null;
   /** Goes up each time a game starts, so messages meant for an earlier one can be told apart. */
   private visit = 0;
+  /** The game both are standing on, and when it starts. */
+  private soon: { game: string; at: number; cancel: () => void } | null = null;
 
   constructor(
     readonly code: string,
     private title: string,
     private now: () => number,
+    private later: Later,
   ) {}
 
   /** Adds a person. Only they ever see the returned key. */
@@ -55,6 +68,9 @@ export class Room {
       line: null,
       session: 0,
       awaySince: this.now(),
+      camera: false,
+      place: entrance(this.people.length),
+      at: null,
     };
     this.people.push(person);
     this.tellEveryone();
@@ -79,6 +95,7 @@ export class Room {
       host: person.host,
       name: person.name,
       avatar: person.avatar,
+      floor: FLOOR,
     };
   }
 
@@ -86,14 +103,16 @@ export class Room {
     // The same seat opened in a second tab: the newest one wins, and the other must not fight back.
     person.line?.send({ type: 'replaced' });
     person.line?.close();
-    Object.assign(person, { line, session: person.session + 1 });
+    Object.assign(person, { line, session: person.session + 1, camera: false });
+    this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'back');
   }
 
   disconnect(person: Person, line: Line) {
     if (person.line !== line) return;
-    Object.assign(person, { line: null, awaySince: this.now() });
+    Object.assign(person, { line: null, awaySince: this.now(), camera: false });
+    this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'away');
   }
@@ -101,7 +120,8 @@ export class Room {
   remove(person: Person) {
     this.people = this.people.filter((p) => p !== person);
     person.line?.close();
-    if (this.people.length < 2) this.game = null; // Nothing here is for one.
+    if (this.people.length < 2) this.stepOut(); // Nothing here is for one.
+    this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'left');
   }
@@ -113,6 +133,7 @@ export class Room {
     }
     this.people = [];
     this.game = null;
+    this.consider();
   }
 
   /** When this person's place is given up, or null while they are connected. */
@@ -140,6 +161,22 @@ export class Room {
           sent: message.sent,
           now: this.now(),
         });
+      case 'walk': {
+        const step = !this.game && readStep(message, FLOOR);
+        if (!step) return;
+        const { place, still } = step,
+          at = still ? (spotAt(place)?.id ?? null) : null,
+          moved = at !== person.at;
+        Object.assign(person, { place, at });
+        for (const p of this.people) if (p !== person) p.line?.send({ type: 'walk', id: person.id, ...place });
+        // Steps come many times a second, so the whole room is only sent when something else changes.
+        if (this.consider() || moved) this.tellEveryone();
+        return;
+      }
+      case 'camera':
+        person.camera = message.on === true;
+        this.consider();
+        return this.tellEveryone();
       case 'play':
         if (message.visit === this.game?.visit) this.game?.play.receive(person.id, asObject(message.message));
         return;
@@ -168,13 +205,40 @@ export class Room {
     const open = GAMES.find((game) => game.id === id)?.open;
     if (!open || this.game || this.people.length < 2) return;
     const visit = ++this.visit;
+    this.soon?.cancel();
+    this.soon = null;
     this.game = { id, visit, play: open(this.table(visit)) };
     this.tellEveryone();
   }
 
   private endGame() {
-    this.game = null;
+    this.stepOut();
     this.tellEveryone();
+  }
+  /** Ends the game, with everybody standing beside its spot. */
+  private stepOut() {
+    const spot = FLOOR.spots.find((s) => s.id === this.game?.id);
+    this.game = null;
+    if (spot) this.people.forEach((p, i) => Object.assign(p, { place: beside(spot, i), at: null }));
+  }
+
+  /** The game that both people are waiting for on its spot, if it can be played right now. */
+  private wanted(): string | null {
+    const [first] = this.people;
+    if (this.game || this.people.length < 2 || !first?.at) return null;
+    const spot = FLOOR.spots.find((s) => s.id === first.at);
+    const fits = this.people.every((p) => p.line && p.at === first.at && (p.camera || !spot?.needsCameras));
+    return spot?.built && fits ? spot.id : null;
+  }
+  /** Starts or stops the countdown to match where everybody is. Returns whether that changed anything. */
+  private consider(): boolean {
+    const game = this.wanted();
+    if (game === (this.soon?.game ?? null)) return false;
+    this.soon?.cancel();
+    this.soon = game
+      ? { game, at: this.now() + COUNTDOWN_MS, cancel: this.later(COUNTDOWN_MS, () => this.startGame(game)) }
+      : null;
+    return true;
   }
 
   /** What one game gets to see and use of this room. */
@@ -197,13 +261,14 @@ export class Room {
 
   private tellEveryone() {
     const people = this.people.map((person) => {
-      const { id, name, avatar, host, line, session } = person;
-      return { id, name, avatar, host, here: !!line, session, awayUntil: this.awayUntil(person) };
+      const { id, name, avatar, host, line, session, camera, place, at } = person;
+      return { id, name, avatar, host, here: !!line, session, awayUntil: this.awayUntil(person), camera, place, at };
     });
     const message = {
       type: 'room',
       title: this.title,
       people,
+      soon: this.soon && { game: this.soon.game, at: this.soon.at },
       game: this.game && { id: this.game.id, visit: this.game.visit },
     };
     for (const p of this.people) p.line?.send(message);
