@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { TopBar } from '../../../shared/ui/TopBar';
 import { slide, type Direction } from '../../../shared/lib/slide';
 import { useLatest } from '../../../shared/lib/useLatest';
@@ -24,13 +25,15 @@ const DEFAULT_STRIP: StripChoice = { layout: '1x4', title: true, date: true };
 const sameStrip = (a: StripChoice, b: StripChoice) => a.layout === b.layout && a.title === b.title && a.date === b.date;
 
 /** Choose a strip, pose together, then pick the best photos. */
-export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps) {
+export function Photobooth({ shared, camera, title, isHost, onLeave: leave }: GameProps) {
   /** Null until the server has said how things stand. */
   const [screen, setScreen] = useState<Screen | null>(null);
   const [strip, setStrip] = useState(DEFAULT_STRIP);
   const [start, setStart] = useState<Start | null>(null);
   const [photos, showPhotos] = usePhotos();
   const [notice, setNotice] = useState('');
+  const [asking, setAsking] = useState(false);
+  const stay = useCallback(() => setAsking(false), []);
   const allTaken = useRef(false);
   /** True as soon as photos begin, because a stop can arrive before the slide to that page has. */
   const shooting = useRef(false);
@@ -156,6 +159,8 @@ export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps
     picked: shownPicks.length === layout.slots,
   });
 
+  // Either of them may have photos by now, even if this device lost its own in a reload.
+  const onLeave = () => (booth?.taken ? setAsking(true) : leave());
   const friendWaiting = !!news?.people.some((p) => p.id !== shared.me && booth?.ready.includes(p.id));
   const strips = { photos, picks: shownPicks, layout, caption, friendWaiting, onRetake: retake, onLeave };
   const live = { shared, camera, cutout, onLeave };
@@ -193,6 +198,15 @@ export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps
         />
       )}
       {screen === 'result' && <Result {...strips} onBack={() => go('up', 'pick')} />}
+      {asking && (
+        <LeaveToast
+          title="Go back to the space?"
+          text="You’ll both go back, and photos you haven’t downloaded will be lost."
+          action="Go back"
+          onStay={stay}
+          onLeave={leave}
+        />
+      )}
     </>
   );
 }

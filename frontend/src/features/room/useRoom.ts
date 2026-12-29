@@ -22,6 +22,8 @@ export function useRoom(room: Room | null) {
   const [places, setPlaces] = useState<Record<string, Point>>({});
   /** Goes up on every new connection, after which older messages won't be answered. */
   const [connection, setConnection] = useState(0);
+  /** Whether our own connection has dropped, and is being made again. */
+  const [lost, setLost] = useState(false);
   const [links, setLinks] = useState<Record<string, LinkState>>({});
   const [ending, setEnding] = useState<Ending | null>(null);
 
@@ -31,6 +33,7 @@ export function useRoom(room: Room | null) {
     setPlaces({});
     visit.current = null;
     setLinks({});
+    setLost(false);
     setEnding(null);
     if (!seat) return;
     const live = new RoomLine(seat, (message) => {
@@ -43,7 +46,10 @@ export function useRoom(room: Room | null) {
           return setEnding(message.type);
         case 'connected':
           live.send({ type: 'camera', on: !!camera.current });
+          setLost(false);
           return setConnection((n) => n + 1);
+        case 'lost':
+          return setLost(true);
         case 'room':
           visit.current = message.game?.visit ?? null;
           group.sync(message.people);
@@ -132,6 +138,7 @@ export function useRoom(room: Room | null) {
     news,
     places,
     connection,
+    lost,
     links,
     ending,
     people,

@@ -1,6 +1,16 @@
 import { useEffect, useRef } from 'react';
 
-export function LeaveToast({ inRoom, onStay, onLeave }: { inRoom: boolean; onStay: () => void; onLeave: () => void }) {
+interface Props {
+  title: string;
+  text: string;
+  /** What going does, on its button. */
+  action?: string;
+  onStay: () => void;
+  onLeave: () => void;
+}
+
+/** Asks before something ends for good. */
+export function LeaveToast({ title, text, action = 'Leave', onStay, onLeave }: Props) {
   const stayRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -18,20 +28,16 @@ export function LeaveToast({ inRoom, onStay, onLeave }: { inRoom: boolean; onSta
     <div className="toast" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text">
       <div>
         <p id="leave-title" className="toast-title">
-          Leave the photobooth?
+          {title}
         </p>
-        <p id="leave-text">
-          {inRoom
-            ? 'Your room will close and its photos will be lost.'
-            : 'This session will end and its photos will be lost.'}
-        </p>
+        <p id="leave-text">{text}</p>
       </div>
       <div className="toast-actions">
         <button type="button" className="button" ref={stayRef} onClick={onStay}>
           Stay
         </button>
         <button type="button" className="button primary" onClick={onLeave}>
-          Leave
+          {action}
         </button>
       </div>
     </div>

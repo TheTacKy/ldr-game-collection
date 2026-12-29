@@ -4,6 +4,8 @@ import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
 import { SCREENS } from '../features/games/screens';
 import { Home } from '../features/home/Home';
+import { LostBanner } from '../features/room/LostBanner';
+import { RoomOver } from '../features/room/RoomOver';
 import { Create } from '../features/room/create/Create';
 import { createRoom, joinRoom, leaveRoom, RoomProblem, type Profile, type Room } from '../features/room/room';
 import { useRejoin } from '../features/room/useRejoin';
@@ -90,8 +92,7 @@ export function App() {
   };
   const newRoom = () => {
     history.pushState(null, '', NEW_ROOM);
-    setInvite(null);
-    go('down', 'create');
+    reset();
   };
   const inside = !!room && !ending;
   const askToLeave = () => (inside ? setAsking(true) : goHome());
@@ -122,8 +123,9 @@ export function App() {
       )}
       {screen === 'arrive' && invite && <Arrive code={invite} onReturn={showRoom} onOpen={openDoor} onNew={newRoom} />}
       {screen === 'enter' && <Enter title={title} camera={camera} onEnter={enter} onLeave={goHome} />}
-      {screen === 'room' &&
-        room &&
+      {screen === 'room' && room && ending && <RoomOver ending={ending} onNew={newRoom} />}
+      {inside &&
+        screen === 'room' &&
         (Game ? (
           <Game
             key={game.visit}
@@ -136,7 +138,15 @@ export function App() {
         ) : (
           <Space key={room.seat.you} room={room} shared={shared} camera={camera} onLeave={askToLeave} />
         ))}
-      {asking && <LeaveToast inRoom={!!room?.host} onStay={stay} onLeave={goHome} />}
+      {inside && <LostBanner shared={shared} />}
+      {inside && asking && (
+        <LeaveToast
+          title="Leave the room?"
+          text={room.host ? 'The room will close for both of you.' : 'You can come back with the same link.'}
+          onStay={stay}
+          onLeave={goHome}
+        />
+      )}
     </>
   );
 }

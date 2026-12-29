@@ -17,6 +17,8 @@ export class Photobooth implements Game {
   private round: number;
   /** Until the host has chosen a strip. */
   private fresh = true;
+  /** Whether either of them may have photos to lose. */
+  private taken = false;
 
   constructor(private table: Table) {
     this.round = table.visit * ROUNDS_PER_VISIT;
@@ -27,8 +29,8 @@ export class Photobooth implements Game {
     return this.state();
   }
   private state() {
-    const { strip, scene, round, picked, fresh } = this;
-    return { type: 'booth', strip, scene, round, picked, ready: [...this.ready], fresh };
+    const { strip, scene, round, picked, fresh, taken } = this;
+    return { type: 'booth', strip, scene, round, picked, ready: [...this.ready], fresh, taken };
   }
 
   playerChanged(id: string, how: 'back' | 'away' | 'left') {
@@ -88,6 +90,7 @@ export class Photobooth implements Game {
     this.round++;
     this.picked = null;
     this.fresh = false;
+    this.taken = true;
     this.ready.clear();
     this.tellEveryone();
     this.table.sendAll({

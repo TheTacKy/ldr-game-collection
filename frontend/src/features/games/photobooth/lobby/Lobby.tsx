@@ -5,17 +5,10 @@ import { People } from './People';
 import { ScenePreview } from '../scene/ScenePreview';
 import { TopBar } from '../../../../shared/ui/TopBar';
 import { nameOf } from '../../../room/people';
-import type { Ending } from '../../../room/roomLine';
 import { arrange, type Scene, type SceneChange } from '../scene/scene';
 import type { Camera } from '../../../camera/useCamera';
 import type { CutoutHandle } from '../scene/cutout/useCutout';
 import type { SharedRoom } from '../../../room/useRoom';
-
-const ENDINGS: Record<Ending, string> = {
-  closed: 'This room is closed.',
-  removed: 'The host removed you from this room.',
-  replaced: 'This room is open in another tab.',
-};
 
 interface Props {
   title: string;
@@ -45,7 +38,7 @@ export function Lobby({
   onUp,
   onLeave,
 }: Props) {
-  const { news, people, me, links, ending } = shared;
+  const { news, people, me, links } = shared;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layers = arrange(scene, people),
     on = camera.state === 'ready';
@@ -93,33 +86,24 @@ export function Lobby({
             scene={scene}
             people={people}
             nameOf={nameFor}
-            disabled={!on || !!ending}
+            disabled={!on}
             canCut={cutout.state !== 'failed'}
             onChange={onScene}
           />
           <p className="hint" role="status">
             {hint}
           </p>
-          {ending ? (
-            <div className="lobby-actions">
-              <p role="alert">{ENDINGS[ending]}</p>
-              <button type="button" className="button primary big" onClick={onLeave}>
-                Go to the home page
-              </button>
-            </div>
-          ) : (
-            <div className="lobby-actions">
-              <People people={everybody} ready={whoIsReady} me={me} links={links} />
-              <button
-                type="button"
-                className={`button big${ready ? '' : ' primary'}`}
-                disabled={!able}
-                onClick={() => onReady(!ready)}
-              >
-                {ready ? 'Undo ready' : 'Ready'}
-              </button>
-            </div>
-          )}
+          <div className="lobby-actions">
+            <People people={everybody} ready={whoIsReady} me={me} links={links} />
+            <button
+              type="button"
+              className={`button big${ready ? '' : ' primary'}`}
+              disabled={!able}
+              onClick={() => onReady(!ready)}
+            >
+              {ready ? 'Undo ready' : 'Ready'}
+            </button>
+          </div>
         </div>
       </main>
     </div>

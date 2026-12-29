@@ -53,7 +53,16 @@ it('connects again when the server goes silent', () => {
   // The server ends the old connection, which must not end the room here.
   old!.say({ type: 'replaced' });
   latest().open();
-  expect(heard.map((m) => m.type)).toEqual(['connected', 'connected']);
+  expect(heard.map((m) => m.type)).toEqual(['connected', 'lost', 'connected']);
+});
+it('says once that the connection is lost, however long it stays away', () => {
+  latest().onclose!();
+  vi.advanceTimersByTime(1000);
+  latest().onclose!(); // The next try failed too.
+  expect(heard.map((m) => m.type)).toEqual(['connected', 'lost']);
+  vi.advanceTimersByTime(1000);
+  latest().open();
+  expect(heard.at(-1)).toEqual({ type: 'connected' });
 });
 it('stays connected while the server answers', () => {
   for (let i = 0; i < 100; i++) {

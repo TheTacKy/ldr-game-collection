@@ -1,8 +1,12 @@
 # LDR Game Collection
 
-A website where two people in a long-distance relationship can spend an evening together on video. The first game is a photobooth.
+A website where two people in a long-distance relationship can spend an evening together on video.
 
-Make a room and send its link, such as `/room/7k2m9xq4hd`. The other person opens it on their own device and appears next to you in one live picture, in somebody's real room or on a plain colour. Once you are both ready, one countdown fires both cameras at the same moment. Pick the best photos together, then download the strip and all the photos. Layouts run from a single shot to 3 × 3.
+Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick an avatar, and arrive in a shared space where you see each other and can walk around. When you both stand on the same game, it starts after three seconds.
+
+The first game is a photobooth. You appear next to each other in one live picture, in one of your real rooms or on a plain colour. Once you are both ready, one countdown fires both cameras at the same moment. Pick the best photos together, then download the strip and all the photos. Six more games are marked as coming soon.
+
+There is no sound yet, so call each other alongside it.
 
 ## Run it
 
@@ -25,23 +29,35 @@ Open http://localhost:5173 and allow the camera.
 ## Layout
 
 - `frontend/` React and TypeScript, built with Vite
-  - `src/app/` starts the app and links its pages together
+  - `src/app/` the way into a room and out of it
   - `src/features/` one folder for each part, with its components, logic, styles and tests
-    - `room/` rooms and who is in them, with the `create/` and `lobby/` pages
+    - `home/` the first page
+    - `enter/` invite links, names and avatars
+    - `room/` the room and its live connection, with the `create/` page
+    - `space/` walking around, and choosing a game by standing on it
     - `connection/` live video and photos between people
     - `camera/` the camera and its permission
-    - `scene/` everybody in one picture, with the `cutout/` that removes backgrounds
-    - `shoot/` the countdown and taking photos
-    - `strip/` the photo strip, with the `choose/`, `pick/` and `result/` pages
-    - `home/` the first page
+    - `games/` one folder for each game, and `screens.ts`, which lists them
+      - `photobooth/` with `lobby/`, `scene/`, `shoot/` and `strip/`
   - `src/shared/` buttons, styles and helpers used by several features
-- `backend/` Node.js room server: `src/rooms/` has the rules, `src/http/` the connections. It holds the rooms, says who is ready, and starts the countdown on every device at once. Rooms live in memory, so a restart closes them
+- `backend/` Node.js room server
+  - `src/rooms/` who is in each room, where they stand, and the countdown to a game
+  - `src/games/` each game's rules, and `list.ts`, which lists them
+  - `src/http/` the connections
+
+Rooms live in memory, so a restart closes them. If a connection drops, that person's place is held for one minute. Nothing is kept after a room closes.
+
+### Adding a game
+
+1. On the server, write a class that implements `Game` from `src/games/game.ts`. It gets a `Table`, which is all it can see of the room.
+2. Give the game its `open` function in `src/games/list.ts`. Its spot in the space then works.
+3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. It asks for the game's state with `shared.refresh()` when it opens and after every new connection.
 
 Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 
 ## Room codes
 
-Each code is ten letters and digits, made with HMAC-SHA-256 from a random id and a secret that only the running server knows. That gives 2⁵⁰ possibilities. Anyone with the link can join while there is space, and the host can remove people.
+Each code is ten letters and digits, made with HMAC-SHA-256 from a random id and a secret that only the running server knows. That gives 2⁵⁰ possibilities. Anyone with the link can join while there is space, and the person who made the room can remove the other.
 
 ## Putting it online
 
@@ -51,11 +67,11 @@ On Google Cloud Run, connect this repository with the build type **Dockerfile**,
 
 - Public access, request-based billing, port 8080
 - Instances from 0 to **1**. Rooms live in memory, so a second copy wouldn't know about them
-- Request timeout 3600 seconds and concurrency 1000, because everybody in a room keeps a connection open
+- Request timeout 3600 seconds and concurrency 1000, because each person in a room keeps a connection open
 
 Every push to the connected branch then goes live, which closes any open rooms. GitHub Actions runs the same checks on every branch, so check there before merging.
 
-Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some friends can't connect without a TURN server.
+Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some people can't connect without a TURN server.
 
 | Setting            | For                                                                                               | Default                     |
 | ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------- |

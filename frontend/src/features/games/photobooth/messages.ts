@@ -16,6 +16,8 @@ export interface Booth {
   ready: string[];
   /** The creator hasn't chosen a strip yet. */
   fresh: boolean;
+  /** Photos have begun, so somebody may have some to lose. */
+  taken: boolean;
 }
 /** Everything needed to take one set of photos in step with everybody else. */
 export interface Start {

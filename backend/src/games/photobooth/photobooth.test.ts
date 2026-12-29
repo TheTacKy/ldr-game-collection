@@ -112,6 +112,13 @@ test('a new visit never reuses a round number, so late photos cannot land in it'
   assert.equal(setUp({ visit: 1 }).state().round, 1000);
   assert.equal(setUp({ visit: 2 }).state().round, 2000);
 });
+test('it remembers whether photos have begun, so that nobody loses them by surprise', () => {
+  const { ready, state } = setUp();
+  assert.equal(state().taken, false);
+  ready('a');
+  ready('b');
+  assert.equal(state().taken, true);
+});
 test('someone who drops out or comes back is no longer ready', () => {
   for (const how of ['away', 'back'] as const) {
     const { game, sent, ready } = setUp();

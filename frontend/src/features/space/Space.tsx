@@ -70,7 +70,9 @@ export function Space({ room, shared, camera, onLeave }: Props) {
   const theirMessage = !other
     ? 'Waiting…'
     : !other.here
-      ? 'Reconnecting…'
+      ? other.session
+        ? 'Reconnecting…'
+        : 'Connecting…'
       : link === 'failed'
         ? 'Can’t connect'
         : !other.camera

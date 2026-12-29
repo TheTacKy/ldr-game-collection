@@ -11,6 +11,8 @@ export type RoomMessage =
   | { type: 'signal'; from: string; data: unknown }
   /** Not from the server: the connection is new, so replies to older messages won't come. */
   | { type: 'connected' }
+  /** Not from the server either: the connection dropped, and it is trying again. */
+  | { type: 'lost' }
   | { type: Ending };
 export interface GameMessage {
   type: string;
@@ -29,6 +31,7 @@ const MAX_SILENT_BEATS = 2;
 export class RoomLine {
   private socket!: WebSocket;
   private open = true;
+  private connected = false;
   private timers = new Set<number>();
   /** Server time minus ours, from the quickest answer so far. */
   private clock = { offset: 0, delay: Infinity };
@@ -71,6 +74,7 @@ export class RoomLine {
     socket.onopen = () => {
       this.send({ type: 'hello', key: this.seat.key });
       this.clock.delay = Infinity;
+      this.connected = true;
       this.onMessage({ type: 'connected' });
       for (let i = 0; i < CLOCK_CHECKS; i++) this.later(i * CLOCK_EVERY_MS, () => this.askTime());
     };
@@ -82,11 +86,14 @@ export class RoomLine {
       // Nothing more from this one counts, such as being told that the next one replaced it.
       socket.onopen = socket.onclose = socket.onmessage = null;
       socket.close();
+      this.lose();
       this.connect();
     }, BEAT_MS);
     socket.onclose = () => {
       clearInterval(beat);
-      if (this.open) this.later(RETRY_MS, () => this.connect());
+      if (!this.open) return;
+      this.lose();
+      this.later(RETRY_MS, () => this.connect());
     };
     socket.onmessage = ({ data }) => {
       if (!this.open) return;
@@ -98,6 +105,10 @@ export class RoomLine {
     };
   }
 
+  private lose() {
+    if (this.connected) this.onMessage({ type: 'lost' });
+    this.connected = false;
+  }
   private askTime() {
     this.send({ type: 'time', sent: Date.now() });
   }
