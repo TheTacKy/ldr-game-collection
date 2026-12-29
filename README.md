@@ -51,7 +51,7 @@ Rooms live in memory, so a restart closes them. If a connection drops, that pers
 
 1. On the server, write a class that implements `Game` from `src/games/game.ts`. It gets a `Table`, which is all it can see of the room.
 2. Give the game its `open` function in `src/games/list.ts`. Its spot in the space then works.
-3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. It asks for the game's state with `shared.refresh()` when it opens and after every new connection.
+3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. If the game makes something worth keeping, call `onUnsaved(true)`, so that it stays open when the other person leaves. The component asks for the game's state with `shared.refresh()` when it opens and after every new connection.
 
 Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 

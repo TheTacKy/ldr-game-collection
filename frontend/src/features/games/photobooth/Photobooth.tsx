@@ -25,12 +25,17 @@ const DEFAULT_STRIP: StripChoice = { layout: '1x4', title: true, date: true };
 const sameStrip = (a: StripChoice, b: StripChoice) => a.layout === b.layout && a.title === b.title && a.date === b.date;
 
 /** Choose a strip, pose together, then pick the best photos. */
-export function Photobooth({ shared, camera, title, isHost, onLeave: leave }: GameProps) {
+export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onLeave: leave }: GameProps) {
   /** Null until the server has said how things stand. */
   const [screen, setScreen] = useState<Screen | null>(null);
   const [strip, setStrip] = useState(DEFAULT_STRIP);
   const [start, setStart] = useState<Start | null>(null);
   const [photos, showPhotos] = usePhotos();
+  const hasPhotos = photos.length > 0;
+  useEffect(() => {
+    onUnsaved(hasPhotos);
+    return () => onUnsaved(false);
+  }, [hasPhotos, onUnsaved]);
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState(false);
   const stay = useCallback(() => setAsking(false), []);
@@ -89,7 +94,7 @@ export function Photobooth({ shared, camera, title, isHost, onLeave: leave }: Ga
     onConnected: forgetWaiting,
     onPicks: takePicks,
   });
-  const { play, news, ending } = shared;
+  const { play, news } = shared;
   const choose = (next: number[], layout = strip.layout) => {
     showMine(next, play({ type: 'picks', round: start?.round, picks: next, layout }));
     setStrip({ ...strip, layout });
@@ -148,7 +153,7 @@ export function Photobooth({ shared, camera, title, isHost, onLeave: leave }: Ga
 
   const { up, down } = useSteps({
     screen,
-    canGoBack: !ending && isHost,
+    canGoBack: !over && isHost,
     go: (direction, to) => {
       // Nobody is photographed while they're away from the lobby.
       if (screen === 'lobby') sayReady(false);
@@ -160,9 +165,16 @@ export function Photobooth({ shared, camera, title, isHost, onLeave: leave }: Ga
   });
 
   // Either of them may have photos by now, even if this device lost its own in a reload.
-  const onLeave = () => (booth?.taken ? setAsking(true) : leave());
+  const onLeave = () => (over || booth?.taken ? setAsking(true) : leave());
   const friendWaiting = !!news?.people.some((p) => p.id !== shared.me && booth?.ready.includes(p.id));
-  const strips = { photos, picks: shownPicks, layout, caption, friendWaiting, onRetake: retake, onLeave };
+  const note = over
+    ? 'The game has ended. Download your photos before you go back.'
+    : friendWaiting
+      ? 'A friend is ready to retake.'
+      : '';
+  // Retaking needs both of them.
+  const onRetake = over ? undefined : retake;
+  const strips = { photos, picks: shownPicks, layout, caption, note, onRetake, onLeave };
   const live = { shared, camera, cutout, onLeave };
   return (
     <>
@@ -201,7 +213,11 @@ export function Photobooth({ shared, camera, title, isHost, onLeave: leave }: Ga
       {asking && (
         <LeaveToast
           title="Go back to the space?"
-          text="You’ll both go back, and photos you haven’t downloaded will be lost."
+          text={
+            over
+              ? 'Photos you haven’t downloaded will be lost.'
+              : 'You’ll both go back, and photos you haven’t downloaded will be lost.'
+          }
           action="Go back"
           onStay={stay}
           onLeave={leave}

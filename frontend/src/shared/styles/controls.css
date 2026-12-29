@@ -185,6 +185,7 @@ fieldset:disabled .choice,
   font-weight: 700;
 }
 .toast-actions {
+  flex: none;
   display: flex;
   gap: 10px;
 }

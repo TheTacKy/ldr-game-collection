@@ -10,6 +10,10 @@ export interface GameProps {
   /** The room's title. */
   title: string;
   isHost: boolean;
+  /** The game has ended without this person, and is only open so that they can save what they made. */
+  over: boolean;
+  /** Says whether there is something to lose, so that the game stays open if it ends. */
+  onUnsaved: (unsaved: boolean) => void;
   /** Goes back to the space, for both. */
   onLeave: () => void;
 }

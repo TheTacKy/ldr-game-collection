@@ -3,6 +3,7 @@ import { useCamera } from '../features/camera/useCamera';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
 import { SCREENS } from '../features/games/screens';
+import { nextShown, type Shown } from '../features/games/shown';
 import { Home } from '../features/home/Home';
 import { LostBanner } from '../features/room/LostBanner';
 import { RoomOver } from '../features/room/RoomOver';
@@ -35,6 +36,11 @@ export function App() {
   const now = useLatest({ screen, room, invite, ending });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
   useRejoin(room, ending, setRoom);
+  const [unsaved, setUnsaved] = useState(false);
+  const [lastShown, setShown] = useState<Shown | null>(null);
+  // Worked out before anything is drawn, because a game that is off the page for a moment has lost its photos.
+  const shown = room && nextShown(lastShown, { news, ending, unsaved });
+  if (shown !== lastShown) setShown(shown);
 
   // Wanted from the page that shows it, then on until they leave the room.
   const camera = useCamera(!!room || screen === 'enter');
@@ -94,7 +100,8 @@ export function App() {
     history.pushState(null, '', NEW_ROOM);
     reset();
   };
-  const inside = !!room && !ending;
+  /** In a room, or still holding photos from one. */
+  const inside = !!room && (!ending || !!shown);
   const askToLeave = () => (inside ? setAsking(true) : goHome());
   const stay = useCallback(() => setAsking(false), []);
 
@@ -104,8 +111,7 @@ export function App() {
     scrollTo(0, 0);
   }, [screen]);
 
-  const game = news?.game;
-  const Game = game && SCREENS[game.id];
+  const Game = shown && SCREENS[shown.id];
   return (
     <>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
@@ -123,26 +129,34 @@ export function App() {
       )}
       {screen === 'arrive' && invite && <Arrive code={invite} onReturn={showRoom} onOpen={openDoor} onNew={newRoom} />}
       {screen === 'enter' && <Enter title={title} camera={camera} onEnter={enter} onLeave={goHome} />}
-      {screen === 'room' && room && ending && <RoomOver ending={ending} onNew={newRoom} />}
+      {screen === 'room' && room && ending && !shown && <RoomOver ending={ending} onNew={newRoom} />}
       {inside &&
         screen === 'room' &&
         (Game ? (
           <Game
-            key={game.visit}
+            key={shown.visit}
             shared={shared}
             camera={camera}
             title={room.title}
             isHost={room.host}
-            onLeave={shared.leaveGame}
+            over={shown.over}
+            onUnsaved={setUnsaved}
+            onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
           />
         ) : (
           <Space key={room.seat.you} room={room} shared={shared} camera={camera} onLeave={askToLeave} />
         ))}
-      {inside && <LostBanner shared={shared} />}
+      {inside && !ending && <LostBanner shared={shared} />}
       {inside && asking && (
         <LeaveToast
           title="Leave the room?"
-          text={room.host ? 'The room will close for both of you.' : 'You can come back with the same link.'}
+          text={
+            shown?.over
+              ? 'Photos you haven’t downloaded will be lost.'
+              : room.host
+                ? 'The room will close for both of you.'
+                : 'You can come back with the same link.'
+          }
           onStay={stay}
           onLeave={goHome}
         />

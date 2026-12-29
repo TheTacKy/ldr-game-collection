@@ -13,26 +13,17 @@ interface Props {
   picks: number[];
   layout: Layout;
   caption: string[];
-  friendWaiting: boolean;
+  /** Something to know about the room, or nothing. */
+  note: string;
   onLayout: (layout: Layout) => void;
   onPick: (picks: number[]) => void;
   onDone: () => void;
-  onRetake: () => void;
+  /** Missing once there is nobody to retake with. */
+  onRetake?: () => void;
   onLeave: () => void;
 }
 
-export function Pick({
-  photos,
-  picks,
-  layout,
-  caption,
-  friendWaiting,
-  onLayout,
-  onPick,
-  onDone,
-  onRetake,
-  onLeave,
-}: Props) {
+export function Pick({ photos, picks, layout, caption, note, onLayout, onPick, onDone, onRetake, onLeave }: Props) {
   const left = layout.slots - picks.length;
   return (
     <div className="page pick">
@@ -71,11 +62,11 @@ export function Pick({
             <button type="button" className="button primary big" disabled={left > 0} onClick={onDone}>
               {left > 0 ? `Pick ${left} more` : 'Make my strip'}
             </button>
-            <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />
+            {onRetake && <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />}
           </div>
-          {friendWaiting && (
+          {note && (
             <p className="hint" role="status">
-              A friend is ready to retake.
+              {note}
             </p>
           )}
         </section>

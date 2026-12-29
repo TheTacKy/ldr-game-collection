@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Asks once, in place, before throwing photos away. */
+/** Asks once, in place, before something that can't be undone. */
 export function ConfirmButton({
   label,
   confirm,

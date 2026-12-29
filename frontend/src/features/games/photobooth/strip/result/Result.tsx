@@ -12,9 +12,11 @@ interface Props {
   picks: number[];
   layout: Layout;
   caption: string[];
-  friendWaiting: boolean;
+  /** Something to know about the room, or nothing. */
+  note: string;
   onBack: () => void;
-  onRetake: () => void;
+  /** Missing once there is nobody to retake with. */
+  onRetake?: () => void;
   onLeave: () => void;
 }
 
@@ -33,7 +35,7 @@ function useLastComplete<T extends Pick<Props, 'picks' | 'layout' | 'caption'>>(
   return { ...news, ...last.current };
 }
 
-export function Result({ friendWaiting, ...news }: Props) {
+export function Result({ note, ...news }: Props) {
   const { photos, picks, layout, caption, onBack, onRetake, onLeave } = useLastComplete(news);
   const [frame, setFrame] = useState(FRAMES[0]!);
   const [strip, setStrip] = useState<{ url: string; of: unknown[] } | null>(null);
@@ -114,11 +116,11 @@ export function Result({ friendWaiting, ...news }: Props) {
             <button type="button" className="button" onClick={onBack}>
               Change photos
             </button>
-            <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />
+            {onRetake && <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />}
           </div>
-          {friendWaiting && (
+          {note && (
             <p className="hint" role="status">
-              A friend is ready to retake.
+              {note}
             </p>
           )}
           {error && (

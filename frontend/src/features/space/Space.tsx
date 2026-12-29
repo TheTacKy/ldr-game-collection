@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
+import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import { TopBar } from '../../shared/ui/TopBar';
 import type { Camera } from '../camera/useCamera';
 import { Avatar } from '../enter/Avatar';
@@ -110,9 +111,11 @@ export function Space({ room, shared, camera, onLeave }: Props) {
             <p className="hint">Click a game or use the arrow keys to walk. Stand on a game together to start it.</p>
             {news && !other && <InviteButton code={room.seat.code} />}
             {room.host && other && (
-              <button type="button" className="button small" onClick={() => send({ type: 'remove', id: other.id })}>
-                Remove {other.name}
-              </button>
+              <ConfirmButton
+                label={`Remove ${other.name}`}
+                confirm="Remove from the room?"
+                onConfirm={() => send({ type: 'remove', id: other.id })}
+              />
             )}
           </div>
         </div>

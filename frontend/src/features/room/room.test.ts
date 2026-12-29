@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { joinRoom, leaveRoom, returnToRoom } from './room';
+import { joinRoom, leaveRoom, returnToRoom, type Room } from './room';
 
 const CODE = '7k2m9xq4hd';
 const seat = { code: CODE, title: 'Friday', you: 'id', host: false, name: 'Leo', avatar: 'bear', floor: {} };
@@ -41,16 +41,16 @@ it('reopening the link in a new tab takes the same place back', async () => {
 it('a second tab does not take over a place that is in use', async () => {
   newTab();
   here = true;
-  expect(await returnToRoom(CODE)).toBeNull();
-  here = false;
-  expect(await returnToRoom(CODE)).not.toBeNull();
+  expect(await returnToRoom(CODE)).toBe('in use');
+  // Unless they say so. The server may not have noticed yet that the old connection is gone.
+  expect(await returnToRoom(CODE, true)).toMatchObject({ seat: { key: 'secret' } });
 });
 it('a reload keeps its place even before the old connection has closed', async () => {
   here = true;
-  expect((await returnToRoom(CODE))?.seat.key).toBe('secret');
+  expect(await returnToRoom(CODE)).toMatchObject({ seat: { key: 'secret' } });
 });
 it('leaving forgets both copies of the key', async () => {
-  leaveRoom((await returnToRoom(CODE))!);
+  leaveRoom((await returnToRoom(CODE)) as Room);
   keys = [];
   expect(await returnToRoom(CODE)).toBeNull();
   newTab();

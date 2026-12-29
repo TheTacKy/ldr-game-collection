@@ -36,6 +36,8 @@ export class Photobooth implements Game {
   playerChanged(id: string, how: 'back' | 'away' | 'left') {
     this.ready.delete(id);
     if (how === 'left') delete this.scene.places[id];
+    // Nobody poses alone. Once all the photos are taken, the website keeps them.
+    else if (this.taken) this.table.sendAll({ type: 'stop', round: this.round });
     this.tellEveryone();
   }
 

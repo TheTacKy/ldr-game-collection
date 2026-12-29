@@ -131,7 +131,7 @@
     left 100ms linear,
     top 100ms linear;
 }
-.walker[data-away] {
+.walker[data-away] > :not(.walker-name) {
   opacity: 0.45;
 }
 .walker-name {

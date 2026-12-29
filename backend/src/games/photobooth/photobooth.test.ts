@@ -131,3 +131,14 @@ test('someone who drops out or comes back is no longer ready', () => {
     );
   }
 });
+test('photos stop when somebody drops out, instead of going on without them', () => {
+  for (const how of ['away', 'back'] as const) {
+    const { game, last, ready } = setUp();
+    game.playerChanged('b', how);
+    assert.equal(last('a', 'stop'), undefined);
+    ready('a');
+    ready('b');
+    game.playerChanged('b', how);
+    assert.deepEqual(last('a', 'stop'), { to: 'a', type: 'stop', round: 1001 });
+  }
+});

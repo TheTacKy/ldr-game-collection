@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { TopBar } from '../../shared/ui/TopBar';
 import { knock, returnToRoom, type Room } from '../room/room';
 
-type Found = { at: 'looking' | 'full' | 'closed' } | { at: 'problem'; message: string };
+type Found =
+  | { at: 'looking' | 'full' | 'closed' }
+  | { at: 'problem'; message: string }
+  /** This person's own place is taken by another tab, or by a connection the server hasn't given up on yet. */
+  | { at: 'in use'; open: string | null };
 
 interface Props {
   /** The code from an invite link. */
@@ -17,16 +21,17 @@ interface Props {
 /** Follows an invite link, and says so when it leads nowhere. */
 export function Arrive({ code, onReturn, onOpen, onNew }: Props) {
   const [found, setFound] = useState<Found>({ at: 'looking' });
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState({ takeOver: false });
   useEffect(() => {
     let live = true;
     setFound({ at: 'looking' });
     async function look() {
-      const mine = await returnToRoom(code);
+      const mine = await returnToRoom(code, attempt.takeOver);
       if (!live) return;
-      if (mine) return onReturn(mine);
+      if (mine && mine !== 'in use') return onReturn(mine);
       const door = await knock(code);
       if (!live) return;
+      if (door && mine) return setFound({ at: 'in use', open: door.full ? null : door.title });
       if (door && !door.full) return onOpen(door.title);
       setFound({ at: door ? 'full' : 'closed' });
     }
@@ -42,6 +47,19 @@ export function Arrive({ code, onReturn, onOpen, onNew }: Props) {
       <main className="notice">
         {found.at === 'looking' ? (
           <p role="status">Finding the room…</p>
+        ) : found.at === 'in use' ? (
+          <div role="alert">
+            <h1>You’re already in this room</h1>
+            <p>It’s open in another tab, or your last connection hasn’t closed yet.</p>
+            <button type="button" className="button primary big" onClick={() => setAttempt({ takeOver: true })}>
+              Use it here
+            </button>
+            {found.open !== null && (
+              <button type="button" className="button big" onClick={() => onOpen(found.open!)}>
+                Enter as somebody else
+              </button>
+            )}
+          </div>
         ) : (
           <div role="alert">
             <h1>
@@ -52,7 +70,7 @@ export function Arrive({ code, onReturn, onOpen, onNew }: Props) {
                   : 'This room has closed'}
             </h1>
             {found.at === 'problem' ? (
-              <button type="button" className="button primary big" onClick={() => setAttempt((n) => n + 1)}>
+              <button type="button" className="button primary big" onClick={() => setAttempt({ takeOver: false })}>
                 Try again
               </button>
             ) : (

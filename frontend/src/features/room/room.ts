@@ -149,16 +149,19 @@ export async function createRoom(title: string, profile: Profile): Promise<Room>
 const pathOf = (code: string) => `/${encodeURIComponent(code)}`;
 const isGone = (error: unknown) => error instanceof RoomProblem && error.status === 404;
 
-/** Goes back to this person's own place, or gives null when there isn't one to go back to. */
-export async function returnToRoom(code: string): Promise<Room | null> {
+/**
+ * Goes back to this person's own place, or gives null when there isn't one to go back to. A place that
+ * another tab is using is left alone, unless they ask to `takeOver`.
+ */
+export async function returnToRoom(code: string, takeOver = false): Promise<Room | 'in use' | null> {
   const mine = tabKey(code),
     key = mine ?? lastKey(code);
   if (!key) return null;
   try {
     const request = { method: 'GET', path: pathOf(code), key } as const;
     const seat = await ask<Entered & { here: boolean }>('You couldn’t get back in.', request);
-    // In use by another tab. This tab's own place counts even so: after a reload, the old connection may linger.
-    if (!mine && seat.here) return null;
+    // This tab's own place always counts: after a reload, the old connection may linger.
+    if (!mine && seat.here && !takeOver) return 'in use';
     return toRoom({ ...seat, key });
   } catch (error) {
     if (!isGone(error)) throw error;
