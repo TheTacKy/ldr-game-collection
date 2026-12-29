@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type CameraState = 'off' | 'starting' | 'ready' | 'blocked' | 'missing' | 'busy' | 'insecure';
 const REMEMBER = 'ldr-camera';
@@ -143,6 +143,7 @@ export function useCamera(allowed: boolean) {
     setOn(true);
     setAttempt((n) => n + 1);
   }, []);
-  return { videoRef, state, track, start, stop: useCallback(() => setOn(false), []) };
+  const stopIt = useCallback(() => setOn(false), []);
+  return useMemo(() => ({ videoRef, state, track, start, stop: stopIt }), [state, track, start, stopIt]);
 }
 export type Camera = ReturnType<typeof useCamera>;

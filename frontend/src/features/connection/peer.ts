@@ -1,9 +1,6 @@
+import { RemoteSound } from './remoteSound';
 import { PhotoChannel, type SentPhoto } from './photoChannel';
 
-/** Finds a route between two homes. Networks that block direct video also need a TURN server here. */
-const ICE_SERVERS: RTCIceServer[] = JSON.parse(
-  import.meta.env.VITE_ICE_SERVERS || '[{"urls":"stun:stun.l.google.com:19302"}]',
-);
 /** Enough for the preview. Photos are sent separately, at full quality. */
 const MAX_BITRATE = 1_500_000;
 const SHRINK = 1.5;
@@ -21,6 +18,8 @@ interface Options {
   /** Exactly one of the two people makes the offer. */
   offers: boolean;
   camera: MediaStreamTrack | null;
+  mic: MediaStreamTrack | null;
+  ice: RTCIceServer[];
   signal: (data: Signal) => void;
   onChange: () => void;
   /** Photos can be sent from now on. */
@@ -28,22 +27,27 @@ interface Options {
   onPhoto: (photo: SentPhoto) => void;
 }
 
-/** The direct link to one other person: their live video, and photos both ways. */
+/** The direct link to one other person: their live video and sound, and photos both ways. */
 export class Peer {
   readonly key: string;
   readonly video = document.createElement('video');
-  private pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  private pc: RTCPeerConnection;
+  private sound = new RemoteSound();
   private sender: RTCRtpSender | null = null;
+  private voice: RTCRtpSender | null = null;
   private channel: PhotoChannel | null = null;
   private camera: MediaStreamTrack | null;
+  private mic: MediaStreamTrack | null;
   private early: RTCIceCandidateInit[] = [];
   private failed = false;
   private work: Promise<unknown> = Promise.resolve();
 
   constructor(private options: Options) {
-    const { pc, video } = this;
+    const { video } = this;
+    const pc = (this.pc = new RTCPeerConnection({ iceServers: options.ice }));
     this.key = options.key;
     this.camera = options.camera;
+    this.mic = options.mic;
     Object.assign(video, {
       muted: true,
       playsInline: true,
@@ -55,6 +59,7 @@ export class Peer {
     document.body.append(video); // Safari doesn't play a video that isn't on the page.
 
     pc.ontrack = ({ track }) => {
+      if (track.kind === 'audio') return this.sound.play(track);
       video.srcObject = new MediaStream([track]);
       void video.play().catch(() => undefined);
     };
@@ -66,7 +71,9 @@ export class Peer {
     if (options.offers) {
       this.useChannel(pc.createDataChannel('photos'));
       this.sender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+      this.voice = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
       this.setCamera(this.camera);
+      this.setMic(this.mic);
       this.offer();
     }
   }
@@ -84,6 +91,10 @@ export class Peer {
     this.camera = track;
     this.sender?.replaceTrack(track).catch(() => undefined);
   }
+  setMic(track: MediaStreamTrack | null) {
+    this.mic = track;
+    this.voice?.replaceTrack(track).catch(() => undefined);
+  }
   sendPhoto(photo: SentPhoto) {
     if (this.channel?.isOpen) this.channel.send(photo);
   }
@@ -96,6 +107,7 @@ export class Peer {
     this.pc.onconnectionstatechange = null;
     this.pc.close();
     this.video.remove();
+    this.sound.stop();
   }
 
   private run(step: () => Promise<void>) {
@@ -128,12 +140,13 @@ export class Peer {
     if (!description) return;
     await pc.setRemoteDescription(description);
     if (description.type === 'offer') {
-      const seat = pc.getTransceivers()[0];
-      if (seat) {
+      for (const seat of pc.getTransceivers()) {
         seat.direction = 'sendrecv';
-        this.sender = seat.sender;
-        this.setCamera(this.camera);
+        if (seat.receiver.track.kind === 'audio') this.voice = seat.sender;
+        else this.sender = seat.sender;
       }
+      this.setCamera(this.camera);
+      this.setMic(this.mic);
       await pc.setLocalDescription();
       this.signal({ description: pc.localDescription!.toJSON() });
     }

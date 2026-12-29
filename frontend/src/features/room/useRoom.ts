@@ -14,6 +14,8 @@ export function useRoom(room: Room | null, face: Blob | null) {
   const line = useRef<RoomLine | null>(null);
   const peers = useRef<Peers | null>(null);
   const camera = useRef<MediaStreamTrack | null>(null);
+  /** Our microphone, or null while it's off or muted. */
+  const mic = useRef<MediaStreamTrack | null>(null);
   const [listeners] = useState(() => new Set<Listener>());
   const [inbox] = useState(() => new PhotoInbox());
   /** The game being played, known as soon as the server says so. */
@@ -30,6 +32,8 @@ export function useRoom(room: Room | null, face: Blob | null) {
   const [ending, setEnding] = useState<Ending | null>(null);
 
   const seat = room?.seat;
+  const ice = useRef<RTCIceServer[]>([]);
+  ice.current = room?.ice ?? [];
   useEffect(() => {
     setNews(null);
     setPlaces({});
@@ -49,6 +53,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
           return setEnding(message.type);
         case 'connected':
           live.send({ type: 'camera', on: !!camera.current });
+          live.send({ type: 'mic', on: !!mic.current });
           setLost(false);
           return setConnection((n) => n + 1);
         case 'lost':
@@ -66,7 +71,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
           return listeners.forEach((listener) => listener(message.message));
       }
     });
-    const group = new Peers(seat.you, {
+    const group = new Peers(seat.you, ice.current, {
       signal: (to, data) => live.send({ type: 'signal', to, data }),
       onChange: () => setLinks((old) => (sameLinks(old, group.states()) ? old : group.states())),
       onPhoto: (from, photo) => {
@@ -75,6 +80,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
       },
     });
     group.setCamera(camera.current);
+    group.setMic(mic.current);
     line.current = live;
     peers.current = group;
     return () => {
@@ -110,6 +116,12 @@ export function useRoom(room: Room | null, face: Blob | null) {
         camera.current = track;
         if (changed) line.current?.send({ type: 'camera', on: !!track });
         peers.current?.setCamera(track);
+      },
+      setMic: (track: MediaStreamTrack | null) => {
+        const changed = !track !== !mic.current;
+        mic.current = track;
+        if (changed) line.current?.send({ type: 'mic', on: !!track });
+        peers.current?.setMic(track);
       },
       /** From now on only photos from this round count, and ours go to these people. */
       startPhotos: (round: number, people: readonly string[]) => {

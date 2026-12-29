@@ -405,3 +405,16 @@ test('a closed room never starts a game', () => {
   pass(5000);
   assert.equal(guest.inbox.length, before);
 });
+test('everybody can see who has their microphone on, and a new connection starts without', () => {
+  const seat = open(),
+    host = connect(seat),
+    guest = connect(rooms.join(seat.code, leo));
+  const mics = () => guest.last('room')!.people.map((p: any) => p.mic);
+  host.receive({ type: 'mic', on: true });
+  assert.deepEqual(mics(), [true, false]);
+  host.receive({ type: 'mic', on: 'yes' });
+  assert.deepEqual(mics(), [false, false]);
+  host.receive({ type: 'mic', on: true });
+  connect(seat);
+  assert.deepEqual(mics(), [false, false]);
+});

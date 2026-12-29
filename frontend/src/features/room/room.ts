@@ -18,6 +18,8 @@ export interface Room {
   seat: Seat;
   profile: Profile;
   floor: Floor;
+  /** How to reach the other person's browser. */
+  ice: RTCIceServer[];
 }
 
 export interface Point {
@@ -48,8 +50,9 @@ export interface Person extends Profile {
   session: number;
   /** When their place is given up, in server time. Null while they are connected. */
   awayUntil: number | null;
-  /** Whether their camera is on. */
+  /** Whether their camera and microphone are on. */
   camera: boolean;
+  mic: boolean;
   place: Point;
   /** The game they are standing still on. */
   at: string | null;
@@ -70,6 +73,7 @@ interface Entered extends Profile {
   you: string;
   host: boolean;
   floor: Floor;
+  ice: RTCIceServer[];
   key: string;
 }
 
@@ -100,9 +104,9 @@ function forgetKey(code: string, key: string) {
   attempt(() => lastKey(code) === key && localStorage.removeItem(LAST_SEAT));
 }
 
-function toRoom({ code, title, you, host, name, avatar, floor, key }: Entered): Room {
+function toRoom({ code, title, you, host, name, avatar, floor, ice, key }: Entered): Room {
   saveKey(code, key);
-  return { title, host, floor, seat: { code, key, you }, profile: { name, avatar } };
+  return { title, host, floor, ice, seat: { code, key, you }, profile: { name, avatar } };
 }
 
 export async function createRoom(profile: Profile): Promise<Room> {

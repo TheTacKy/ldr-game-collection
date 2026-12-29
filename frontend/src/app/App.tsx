@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AccountDialog, type AccountStep } from '../features/account/AccountDialog';
 import { useAccount } from '../features/account/useAccount';
 import { useMyFace } from '../features/avatar/useMyFace';
+import { Media } from '../features/camera/MediaControls';
 import { useCamera } from '../features/camera/useCamera';
+import { useMicrophone } from '../features/camera/useMicrophone';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
 import { SCREENS } from '../features/games/screens';
@@ -38,7 +40,7 @@ export function App() {
   const [face, setFace] = useMyFace();
   const [asking, setAsking] = useState(false);
   const shared = useRoom(room, room?.profile.avatar === 'face' ? face : null);
-  const { news, ending, setCamera } = shared;
+  const { news, ending, setCamera, setMic } = shared;
   const now = useLatest({ screen, room, invite, ending });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
   useRejoin(room, ending, setRoom);
@@ -51,6 +53,9 @@ export function App() {
   const camera = useCamera(!!room || screen === 'enter');
   const track = camera.state === 'ready' ? camera.track : null;
   useEffect(() => setCamera(track), [track, setCamera]);
+  const mic = useMicrophone(!!room);
+  useEffect(() => setMic(mic.track), [mic.track, setMic]);
+  const media = useMemo(() => ({ camera, mic }), [camera, mic]);
 
   const showRoom = useCallback((made: Room) => {
     history.replaceState(null, '', addressOf(made));
@@ -156,22 +161,24 @@ export function App() {
         />
       )}
       {screen === 'room' && room && ending && !shown && <RoomOver ending={ending} onNew={newRoom} />}
-      {inside &&
-        screen === 'room' &&
-        (Game ? (
-          <Game
-            key={shown.visit}
-            shared={shared}
-            camera={camera}
-            title={room.title}
-            isHost={room.host}
-            over={shown.over}
-            onUnsaved={setUnsaved}
-            onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
-          />
-        ) : (
-          <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
-        ))}
+      <Media value={media}>
+        {inside &&
+          screen === 'room' &&
+          (Game ? (
+            <Game
+              key={shown.visit}
+              shared={shared}
+              camera={camera}
+              title={room.title}
+              isHost={room.host}
+              over={shown.over}
+              onUnsaved={setUnsaved}
+              onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
+            />
+          ) : (
+            <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
+          ))}
+      </Media>
       {inside && !ending && <LostBanner shared={shared} />}
       {inside && asking && (
         <LeaveToast

@@ -1,15 +1,14 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import { TopBar } from '../../shared/ui/TopBar';
-import { cameraMessage } from '../camera/CameraMessage';
 import type { Camera } from '../camera/useCamera';
 import { useFaceUrl } from '../avatar/useFaceUrl';
 import { Walker } from '../avatar/Walker';
 import { InviteButton } from '../room/InviteButton';
 import { nameOf } from '../room/people';
+import { PersonTile } from '../room/PersonTile';
 import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
-import { PersonVideo } from './PersonVideo';
 import { noteOn, statusLine } from './status';
 import { useWalk } from './useWalk';
 import { standOn } from './walk';
@@ -39,11 +38,10 @@ interface Props {
 export function Space({ room, shared, camera, face, onLeave }: Props) {
   const { floor } = room,
     { spots } = floor;
-  const { news, places, links, me, send, toLocal, videoOf } = shared;
+  const { news, places, me, send, toLocal } = shared;
   const { place, walkTo } = useWalk(shared, floor);
   const people = news?.people ?? [];
-  const mine = people.find((p) => p.id === me),
-    other = people.find((p) => p.id !== me);
+  const other = people.find((p) => p.id !== me);
   const myFace = useFaceUrl(face),
     theirFace = useFaceUrl(other && shared.faces[other.id]);
   const soon = news?.soon ?? null;
@@ -71,21 +69,6 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
     });
   };
 
-  const link = other && links[other.id];
-  const theirVideo = other?.here && other.camera && link !== 'failed' ? videoOf(other.id) : null;
-  const theirTrack = (theirVideo?.srcObject as MediaStream | null | undefined)?.getVideoTracks()[0] ?? null;
-  const theirMessage = !other
-    ? 'Waiting…'
-    : !other.here
-      ? other.session
-        ? 'Reconnecting…'
-        : 'Connecting…'
-      : link === 'failed'
-        ? 'Can’t connect'
-        : !other.camera
-          ? 'Camera off'
-          : 'Connecting…';
-  const cameraOn = camera.state === 'ready';
   const sections = [...new Set(spots.map((s) => s.section))].map((name) => {
     const inside = spots.filter((s) => s.section === name);
     return { name, x: Math.min(...inside.map((s) => s.x)), y: Math.min(...inside.map((s) => s.y)) };
@@ -97,19 +80,8 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
       <main className="space-main">
         <h1 className="sr-only">{room.title}</h1>
         <div className="space-top">
-          <PersonVideo
-            name={mine && nameOf(mine, me)}
-            track={cameraOn ? camera.track : null}
-            mirrored
-            message={cameraMessage(camera.state)}
-          >
-            {!cameraOn && camera.state !== 'starting' && (
-              <button type="button" className="button small" onClick={camera.start}>
-                {camera.state === 'off' ? 'Turn on camera' : 'Try again'}
-              </button>
-            )}
-          </PersonVideo>
-          <PersonVideo name={other?.name} track={theirTrack} message={theirMessage} />
+          <PersonTile shared={shared} camera={camera} who="me" />
+          <PersonTile shared={shared} camera={camera} who="other" />
           <div className="space-side">
             <p className="space-status" role="status">
               {starting ? `${starting.name} starts in ${seconds}` : statusLine(people, me, spots)}

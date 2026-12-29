@@ -13,12 +13,14 @@ interface Events {
 export class Peers {
   private peers = new Map<string, Peer>();
   private camera: MediaStreamTrack | null = null;
+  private mic: MediaStreamTrack | null = null;
   /** This round's own photos and who is in them, to send again when a link had to be made anew. */
   private outbox: { to: readonly string[]; photos: SentPhoto[] } = { to: [], photos: [] };
   /** Our avatar's head, for everybody we meet. */
   private face: Blob | null = null;
   constructor(
     private me: string,
+    private ice: RTCIceServer[],
     private events: Events,
   ) {}
 
@@ -37,6 +39,8 @@ export class Peers {
         key,
         offers,
         camera: this.camera,
+        mic: this.mic,
+        ice: this.ice,
         signal: (data) => this.events.signal(id, data),
         onChange: this.events.onChange,
         onOpen: () => {
@@ -58,6 +62,10 @@ export class Peers {
   setCamera(track: MediaStreamTrack | null) {
     this.camera = track;
     this.peers.forEach((peer) => peer.setCamera(track));
+  }
+  setMic(track: MediaStreamTrack | null) {
+    this.mic = track;
+    this.peers.forEach((peer) => peer.setMic(track));
   }
   setFace(face: Blob | null) {
     this.face = face;

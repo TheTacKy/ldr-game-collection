@@ -31,6 +31,7 @@ interface Person extends Profile {
   session: number;
   awaySince: number;
   camera: boolean;
+  mic: boolean;
   place: Point;
   /** The game they are standing still on. */
   at: string | null;
@@ -69,6 +70,7 @@ export class Room {
       session: 0,
       awaySince: this.now(),
       camera: false,
+      mic: false,
       place: entrance(this.people.length),
       at: null,
     };
@@ -103,7 +105,7 @@ export class Room {
     // The same seat opened in a second tab: the newest one wins, and the other must not fight back.
     person.line?.send({ type: 'replaced' });
     person.line?.close();
-    Object.assign(person, { line, session: person.session + 1, camera: false });
+    Object.assign(person, { line, session: person.session + 1, camera: false, mic: false });
     this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'back');
@@ -111,7 +113,7 @@ export class Room {
 
   disconnect(person: Person, line: Line) {
     if (person.line !== line) return;
-    Object.assign(person, { line: null, awaySince: this.now(), camera: false });
+    Object.assign(person, { line: null, awaySince: this.now(), camera: false, mic: false });
     this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'away');
@@ -176,6 +178,9 @@ export class Room {
       case 'camera':
         person.camera = message.on === true;
         this.consider();
+        return this.tellEveryone();
+      case 'mic':
+        person.mic = message.on === true;
         return this.tellEveryone();
       case 'play':
         if (message.visit === this.game?.visit) this.game?.play.receive(person.id, asObject(message.message));
@@ -261,8 +266,20 @@ export class Room {
 
   private tellEveryone() {
     const people = this.people.map((person) => {
-      const { id, name, avatar, host, line, session, camera, place, at } = person;
-      return { id, name, avatar, host, here: !!line, session, awayUntil: this.awayUntil(person), camera, place, at };
+      const { id, name, avatar, host, line, session, camera, mic, place, at } = person;
+      return {
+        id,
+        name,
+        avatar,
+        host,
+        here: !!line,
+        session,
+        awayUntil: this.awayUntil(person),
+        camera,
+        mic,
+        place,
+        at,
+      };
     });
     const message = {
       type: 'room',

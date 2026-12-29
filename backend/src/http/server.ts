@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Accounts } from '../accounts/accounts.js';
 import { closed, RoomError } from '../rooms/errors.js';
 import { accountRoutes } from './account.js';
+import { iceServers } from './ice.js';
 import { Limiter, visitorAt } from './limiter.js';
 import { Rooms } from '../rooms/rooms.js';
 import { createSite } from './site.js';
@@ -49,6 +50,9 @@ export type Handler = (
 ) => Promise<[status: number, body?: unknown]>;
 const keyOf = (req: IncomingMessage) => req.headers.authorization?.replace(/^Bearer /, '') ?? '';
 
+/** A place in a room, with how to reach the other person. */
+const seated = <T extends object>(seat: T) => ({ ...seat, ice: iceServers(process.env, Date.now()) });
+
 function routes(
   rooms: Rooms,
   admit: (req: IncomingMessage) => void,
@@ -61,7 +65,7 @@ function routes(
         POST: async (req) => {
           const details = await readJson(req);
           admit(req);
-          return [201, rooms.create(details)];
+          return [201, seated(rooms.create(details))];
         },
       },
     ],
@@ -70,7 +74,7 @@ function routes(
       {
         POST: async (req, code) => {
           admit(req);
-          return [201, rooms.join(code, await readJson(req))];
+          return [201, seated(rooms.join(code, await readJson(req)))];
         },
       },
     ],
@@ -86,7 +90,7 @@ function routes(
     [
       /^\/api\/rooms\/([^/]+)$/,
       {
-        GET: async (req, code) => [200, rooms.resume(code, keyOf(req))],
+        GET: async (req, code) => [200, seated(rooms.resume(code, keyOf(req)))],
         DELETE: async (req, code) => {
           rooms.leave(code, keyOf(req));
           return [204];

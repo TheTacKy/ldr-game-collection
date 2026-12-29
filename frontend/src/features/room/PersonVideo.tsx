@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { LiveVideo } from '../camera/LiveVideo';
 
 interface Props {
@@ -6,13 +5,14 @@ interface Props {
   name?: string;
   track: MediaStreamTrack | null;
   mirrored?: boolean;
+  /** Their microphone is off. */
+  muted?: boolean;
   /** Shown while there's no picture. */
   message: string;
-  children?: ReactNode;
 }
 
 /** One person's live picture, with their name on it. */
-export function PersonVideo({ name, track, mirrored, message, children }: Props) {
+export function PersonVideo({ name, track, mirrored, muted, message }: Props) {
   return (
     <div className="person-video">
       {track ? (
@@ -20,8 +20,12 @@ export function PersonVideo({ name, track, mirrored, message, children }: Props)
       ) : (
         <p className="person-message">{message}</p>
       )}
-      {name && <p className="person-name">{name}</p>}
-      {children}
+      {name && (
+        <p className="person-name">
+          {name}
+          {muted && ' · Mic off'}
+        </p>
+      )}
     </div>
   );
 }
