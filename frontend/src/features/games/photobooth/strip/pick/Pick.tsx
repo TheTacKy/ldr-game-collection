@@ -36,7 +36,7 @@ export function Pick({
   const left = layout.slots - picks.length;
   return (
     <div className="page pick">
-      <TopBar onLeave={onLeave} />
+      <TopBar title="Photobooth" onBack={onLeave} />
       <main className="pick-main">
         <section className="pick-choose" aria-labelledby="pick-title">
           <h1 id="pick-title">Pick {inWords(layout.slots)}</h1>

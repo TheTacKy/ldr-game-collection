@@ -1,24 +1,21 @@
-import type { Lobby, Seat, Start } from './room';
-import type { SceneChange } from '../games/photobooth/scene/scene';
+import type { News, Point, Seat } from './room';
 
 export type Ending = 'closed' | 'removed' | 'replaced';
-export interface Picks {
-  from: string;
-  round: number;
-  picks: number[];
-  layout: string;
-}
 /** What the room server sends. */
 export type RoomMessage =
-  | ({ type: 'lobby' } & Lobby)
-  | ({ type: 'start' } & Start)
-  | ({ type: 'picks' } & Picks)
-  | { type: 'scene'; change: SceneChange }
+  | ({ type: 'room' } & News)
+  /** Somebody else took a step. */
+  | ({ type: 'walk'; id: string } & Point)
+  /** For the game being played, which knows what it means. */
+  | { type: 'play'; visit: number; message: GameMessage }
   | { type: 'signal'; from: string; data: unknown }
-  | { type: 'stop'; round: number }
   /** Not from the server: the connection is new, so replies to older messages won't come. */
   | { type: 'connected' }
   | { type: Ending };
+export interface GameMessage {
+  type: string;
+  [key: string]: unknown;
+}
 type TimeReply = { type: 'time'; sent: number; now: number };
 
 const RETRY_MS = 1000;
@@ -44,7 +41,7 @@ export class RoomLine {
   }
 
   /** Returns whether it could be sent. */
-  send(message: { type: string; [key: string]: unknown }) {
+  send(message: GameMessage) {
     if (this.socket.readyState !== WebSocket.OPEN) return false;
     this.socket.send(JSON.stringify(message));
     return true;

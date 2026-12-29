@@ -6,7 +6,7 @@ import { StepButton } from '../../../../../shared/ui/StepButton';
 import { Strip, stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { layoutOf, LAYOUTS } from '../layouts';
-import type { StripChoice } from '../../../../room/room';
+import type { StripChoice } from '../../messages';
 import { FRAMES, stripCaption } from '../stripPicture';
 
 interface Props {
@@ -23,7 +23,7 @@ export function ChooseLayout({ title, strip, onStrip, onUp, onDown, onLeave }: P
     caption = stripCaption(title, strip);
   return (
     <div className="page">
-      <TopBar onLeave={onLeave} onUp={onUp} />
+      <TopBar title="Photobooth" onBack={onLeave} onUp={onUp} />
       <main className="layout-main">
         <div className="layout-choose">
           <h1>Choose a layout</h1>

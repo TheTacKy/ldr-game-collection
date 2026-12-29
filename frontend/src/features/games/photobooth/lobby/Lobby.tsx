@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { BackgroundPicker } from '../scene/BackgroundPicker';
-import { InviteButton } from '../../../room/InviteButton';
 import { Movers } from '../scene/Movers';
 import { People } from './People';
 import { ScenePreview } from '../scene/ScenePreview';
@@ -20,7 +19,8 @@ const ENDINGS: Record<Ending, string> = {
 
 interface Props {
   title: string;
-  isHost: boolean;
+  /** Who is ready. */
+  ready: string[];
   shared: SharedRoom;
   camera: Camera;
   cutout: CutoutHandle;
@@ -34,7 +34,7 @@ interface Props {
 
 export function Lobby({
   title,
-  isHost,
+  ready: whoIsReady,
   shared,
   camera,
   cutout,
@@ -45,19 +45,19 @@ export function Lobby({
   onUp,
   onLeave,
 }: Props) {
-  const { lobby, people, me, links, ending } = shared;
+  const { news, people, me, links, ending } = shared;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layers = arrange(scene, people),
     on = camera.state === 'ready';
   const preparing = cutout.state === 'loading' && layers.some((l) => l.cut);
-  const everybody = lobby?.people ?? [];
+  const everybody = news?.people ?? [];
   const nameFor = (id: string) => {
     const person = everybody.find((p) => p.id === id);
     return person ? nameOf(person, me) : '';
   };
 
-  const ready = everybody.find((p) => p.id === me)?.ready ?? false;
-  const linked = !!lobby && everybody.every((p) => p.id === me || (p.here && links[p.id] === 'connected'));
+  const ready = whoIsReady.includes(me);
+  const linked = !!news && everybody.every((p) => p.id === me || (p.here && links[p.id] === 'connected'));
   const able = on && !preparing && linked;
   // Somebody whose camera or connection drops out must not be counted as ready.
   useEffect(() => {
@@ -73,7 +73,7 @@ export function Lobby({
         : notice;
   return (
     <div className="page booth">
-      <TopBar onLeave={onLeave} onUp={onUp} />
+      <TopBar title="Photobooth" onBack={onLeave} onUp={onUp} />
       <main className="booth-main">
         <ScenePreview
           canvasRef={canvasRef}
@@ -109,15 +109,7 @@ export function Lobby({
             </div>
           ) : (
             <div className="lobby-actions">
-              {lobby && (
-                <People
-                  people={everybody}
-                  me={me}
-                  links={links}
-                  onRemove={isHost ? (id) => shared.send({ type: 'remove', id }) : undefined}
-                />
-              )}
-              <InviteButton code={shared.code} />
+              <People people={everybody} ready={whoIsReady} me={me} links={links} />
               <button
                 type="button"
                 className={`button big${ready ? '' : ' primary'}`}

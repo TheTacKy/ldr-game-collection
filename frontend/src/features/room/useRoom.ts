@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LinkState } from '../connection/peer';
 import { Peers } from '../connection/peers';
 import { PhotoInbox, type Presence } from '../connection/photoInbox';
-import type { Lobby, Room } from './room';
-import { RoomLine, type Ending, type RoomMessage } from './roomLine';
+import type { News, Point, Room } from './room';
+import { RoomLine, type Ending, type GameMessage } from './roomLine';
 
-type Listener = (message: RoomMessage) => void;
+type Listener = (message: GameMessage) => void;
 const sameLinks = (a: Record<string, LinkState>, b: Record<string, LinkState>) =>
   Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((id) => a[id] === b[id]);
 
@@ -16,17 +16,24 @@ export function useRoom(room: Room | null) {
   const camera = useRef<MediaStreamTrack | null>(null);
   const [listeners] = useState(() => new Set<Listener>());
   const [inbox] = useState(() => new PhotoInbox());
-  const [lobby, setLobby] = useState<Lobby | null>(null);
+  /** The game being played, known as soon as the server says so. */
+  const visit = useRef<number | null>(null);
+  const [news, setNews] = useState<News | null>(null);
+  const [places, setPlaces] = useState<Record<string, Point>>({});
+  /** Goes up on every new connection, after which older messages won't be answered. */
+  const [connection, setConnection] = useState(0);
   const [links, setLinks] = useState<Record<string, LinkState>>({});
   const [ending, setEnding] = useState<Ending | null>(null);
 
   const seat = room?.seat;
   useEffect(() => {
-    setLobby(null);
+    setNews(null);
+    setPlaces({});
+    visit.current = null;
     setLinks({});
     setEnding(null);
     if (!seat) return;
-    const connection = new RoomLine(seat, (message) => {
+    const live = new RoomLine(seat, (message) => {
       switch (message.type) {
         case 'signal':
           return group.receive(message.from, message.data);
@@ -34,24 +41,34 @@ export function useRoom(room: Room | null) {
         case 'removed':
         case 'replaced':
           return setEnding(message.type);
-        case 'lobby':
+        case 'connected':
+          live.send({ type: 'camera', on: !!camera.current });
+          return setConnection((n) => n + 1);
+        case 'room':
+          visit.current = message.game?.visit ?? null;
           group.sync(message.people);
-          setLobby(message);
+          setPlaces(Object.fromEntries(message.people.map((p) => [p.id, p.place])));
+          return setNews(message);
+        case 'walk':
+          return setPlaces((now) => ({ ...now, [message.id]: { x: message.x, y: message.y } }));
+        case 'play':
+          // Late, from a game that has ended.
+          if (message.visit !== visit.current) return;
+          return listeners.forEach((listener) => listener(message.message));
       }
-      listeners.forEach((listener) => listener(message));
     });
     const group = new Peers(seat.you, {
-      signal: (to, data) => connection.send({ type: 'signal', to, data }),
+      signal: (to, data) => live.send({ type: 'signal', to, data }),
       onChange: () => setLinks((old) => (sameLinks(old, group.states()) ? old : group.states())),
       onPhoto: (from, photo) => inbox.add(from, photo),
     });
     group.setCamera(camera.current);
-    line.current = connection;
+    line.current = live;
     peers.current = group;
     return () => {
       line.current = null;
       peers.current = null;
-      connection.close();
+      live.close();
       group.close();
       inbox.clear(0);
     };
@@ -59,8 +76,14 @@ export function useRoom(room: Room | null) {
 
   const actions = useMemo(
     () => ({
-      send: (message: { type: string; [key: string]: unknown }) => line.current?.send(message) ?? false,
-      /** Hears everything the server says, until the returned function is called. */
+      send: (message: GameMessage) => line.current?.send(message) ?? false,
+      /** Sends something to the game being played. Returns whether it could be sent. */
+      play: (message: GameMessage) => line.current?.send({ type: 'play', visit: visit.current, message }) ?? false,
+      /** Asks for the game as it stands, for when it opens or the connection is new. */
+      refresh: () => void line.current?.send({ type: 'state', visit: visit.current }),
+      /** Ends the game for both, and goes back to the space. */
+      leaveGame: () => void line.current?.send({ type: 'back', visit: visit.current }),
+      /** Hears everything meant for the game being played, until the returned function is called. */
       listen: (listener: Listener) => {
         listeners.add(listener);
         return () => void listeners.delete(listener);
@@ -68,7 +91,9 @@ export function useRoom(room: Room | null) {
       /** Turns a moment on the server's clock into the same moment on ours. */
       toLocal: (serverTime: number) => line.current?.toLocal(serverTime) ?? serverTime,
       setCamera: (track: MediaStreamTrack | null) => {
+        const changed = !track !== !camera.current;
         camera.current = track;
+        if (changed) line.current?.send({ type: 'camera', on: !!track });
         peers.current?.setCamera(track);
       },
       /** From now on only photos from this round count, and ours go to these people. */
@@ -82,10 +107,10 @@ export function useRoom(room: Room | null) {
     [inbox, listeners],
   );
 
-  const people = useMemo(() => lobby?.people.map((p) => p.id) ?? (seat ? [seat.you] : []), [lobby, seat]);
+  const people = useMemo(() => news?.people.map((p) => p.id) ?? (seat ? [seat.you] : []), [news, seat]);
   const presence = useRef<(id: string) => Presence>(() => 'gone');
   presence.current = (id) => {
-    const person = ending ? undefined : lobby?.people.find((p) => p.id === id);
+    const person = ending ? undefined : news?.people.find((p) => p.id === id);
     return !person ? 'gone' : person.here ? 'here' : 'away';
   };
   const me = seat?.you ?? '';
@@ -104,13 +129,13 @@ export function useRoom(room: Room | null) {
   return {
     ...actions,
     gather,
-    lobby,
+    news,
+    places,
+    connection,
     links,
     ending,
     people,
     me,
-    code: seat?.code ?? '',
-    resumed: !!room?.resumed,
   };
 }
 export type SharedRoom = ReturnType<typeof useRoom>;

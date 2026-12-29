@@ -1,5 +1,3 @@
-import type { Scene } from '../games/photobooth/scene/scene';
-
 export const TITLE_MAX = 30;
 
 /** What somebody chose to be called and look like. */
@@ -19,39 +17,51 @@ export interface Room {
   host: boolean;
   seat: Seat;
   profile: Profile;
-  resumed?: boolean;
+  floor: Floor;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+/** Where a game is played from. `x` and `y` are its top left corner. */
+export interface Spot extends Point {
+  id: string;
+  name: string;
+  section: string;
+  w: number;
+  h: number;
+  needsCameras: boolean;
+  built: boolean;
+}
+/** The space to walk around in. The server says how big it is and what's on it. */
+export interface Floor {
+  width: number;
+  height: number;
+  spots: Spot[];
 }
 
 export interface Person extends Profile {
   id: string;
   host: boolean;
-  ready: boolean;
   here: boolean;
   session: number;
   /** When their place is given up, in server time. Null while they are connected. */
   awayUntil: number | null;
+  /** Whether their camera is on. */
+  camera: boolean;
+  place: Point;
+  /** The game they are standing still on. */
+  at: string | null;
 }
-/** What goes on the strip: its layout, and the small print under the photos. */
-export interface StripChoice {
-  layout: string;
-  title: boolean;
-  date: boolean;
-}
-export interface Lobby {
+/** The room as it stands. */
+export interface News {
   title: string;
-  strip: StripChoice;
-  scene: Scene;
-  round: number;
-  picked: { picks: number[]; layout: string } | null;
   people: Person[];
-}
-/** Everything needed to take one set of photos in step with everybody else. */
-export interface Start {
-  round: number;
-  at: number;
-  scene: Scene;
-  strip: StripChoice;
-  people: string[];
+  /** The game about to start, and when, in server time. */
+  soon: { game: string; at: number } | null;
+  /** The game being played. `visit` tells it apart from earlier ones. */
+  game: { id: string; visit: number } | null;
 }
 
 type Field = 'title' | 'name' | null;
@@ -96,6 +106,7 @@ interface Entered extends Profile {
   title: string;
   you: string;
   host: boolean;
+  floor: Floor;
   key: string;
 }
 
@@ -126,9 +137,9 @@ function forgetKey(code: string, key: string) {
   attempt(() => lastKey(code) === key && localStorage.removeItem(LAST_SEAT));
 }
 
-function toRoom({ code, title, you, host, name, avatar, key }: Entered, resumed = false): Room {
+function toRoom({ code, title, you, host, name, avatar, floor, key }: Entered): Room {
   saveKey(code, key);
-  return { title, host, resumed, seat: { code, key, you }, profile: { name, avatar } };
+  return { title, host, floor, seat: { code, key, you }, profile: { name, avatar } };
 }
 
 export async function createRoom(title: string, profile: Profile): Promise<Room> {
@@ -148,7 +159,7 @@ export async function returnToRoom(code: string): Promise<Room | null> {
     const seat = await ask<Entered & { here: boolean }>('You couldn’t get back in.', request);
     // In use by another tab. This tab's own place counts even so: after a reload, the old connection may linger.
     if (!mine && seat.here) return null;
-    return toRoom({ ...seat, key }, true);
+    return toRoom({ ...seat, key });
   } catch (error) {
     if (!isGone(error)) throw error;
     forgetKey(code, key);

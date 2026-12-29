@@ -1,0 +1,168 @@
+.space-main {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 0 var(--pad) 24px;
+}
+.space-top,
+.floor {
+  /* As wide as fits, without the floor being pushed off the bottom of a laptop's screen. */
+  width: min(100%, calc((100dvh - 290px) * 1200 / 440));
+  min-width: min(100%, 720px);
+}
+.space-top {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 16px;
+}
+.person-video {
+  position: relative;
+  height: 160px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: var(--wash);
+  border-radius: 8px;
+}
+.person-message {
+  font-weight: 650;
+}
+.person-name {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 1px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.space-side {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  padding-left: 8px;
+}
+.space-status {
+  min-height: 1.3em;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.invite {
+  width: min(100%, 360px);
+  min-height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+}
+.floor {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: var(--floor-width) / var(--floor-height);
+  background: var(--wash);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.section-name {
+  position: absolute;
+  translate: 0 calc(-100% - 0.5cqw);
+  font-size: clamp(0.75rem, 1.3cqw, 1rem);
+  pointer-events: none;
+}
+.spot {
+  position: absolute;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  padding: 0.7cqw 1cqw;
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--soft-ink);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.spot:hover {
+  border-color: var(--ink);
+}
+.spot:not([data-built]) {
+  background: none;
+  border-style: dashed;
+  color: var(--soft-ink);
+}
+.spot[data-starting] {
+  border: 4px solid var(--ink);
+}
+.spot-name {
+  font-size: clamp(0.8125rem, 1.4cqw, 1.125rem);
+  font-weight: 650;
+}
+.spot-note {
+  font-size: clamp(0.75rem, 1.15cqw, 0.9375rem);
+}
+.walker {
+  position: absolute;
+  z-index: 1;
+  width: 4.4cqw;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+/* The other person's steps arrive in small jumps, so each one glides into the next. */
+.walker.is-other {
+  transition:
+    left 100ms linear,
+    top 100ms linear;
+}
+.walker[data-away] {
+  opacity: 0.45;
+}
+.walker-name {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-size: clamp(0.75rem, 1.1cqw, 0.875rem);
+  font-weight: 650;
+  line-height: 1.4;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .space-top {
+    grid-template-columns: 1fr 1fr;
+  }
+  .person-video {
+    width: 100%;
+    height: auto;
+  }
+  .space-side {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walker.is-other {
+    transition: none;
+  }
+}

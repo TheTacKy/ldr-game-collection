@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useCamera } from '../features/camera/useCamera';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
-import { Photobooth } from '../features/games/photobooth/Photobooth';
+import { SCREENS } from '../features/games/screens';
 import { Home } from '../features/home/Home';
 import { Create } from '../features/room/create/Create';
 import { createRoom, joinRoom, leaveRoom, RoomProblem, type Profile, type Room } from '../features/room/room';
 import { useRejoin } from '../features/room/useRejoin';
 import { useRoom } from '../features/room/useRoom';
+import { Space } from '../features/space/Space';
 import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
 import { useLatest } from '../shared/lib/useLatest';
@@ -28,14 +29,15 @@ export function App() {
   const [titleProblem, setTitleProblem] = useState('');
   const [asking, setAsking] = useState(false);
   const shared = useRoom(room);
-  const { ending, setCamera } = shared;
+  const { news, ending, setCamera } = shared;
   const now = useLatest({ screen, room, invite, ending });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
   useRejoin(room, ending, setRoom);
 
   // Wanted from the page that shows it, then on until they leave the room.
   const camera = useCamera(!!room || screen === 'enter');
-  useEffect(() => setCamera(camera.track), [camera.track, setCamera]);
+  const track = camera.state === 'ready' ? camera.track : null;
+  useEffect(() => setCamera(track), [track, setCamera]);
 
   const showRoom = useCallback((made: Room) => {
     history.replaceState(null, '', addressOf(made));
@@ -101,6 +103,8 @@ export function App() {
     scrollTo(0, 0);
   }, [screen]);
 
+  const game = news?.game;
+  const Game = game && SCREENS[game.id];
   return (
     <>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
@@ -118,9 +122,20 @@ export function App() {
       )}
       {screen === 'arrive' && invite && <Arrive code={invite} onReturn={showRoom} onOpen={openDoor} onNew={newRoom} />}
       {screen === 'enter' && <Enter title={title} camera={camera} onEnter={enter} onLeave={goHome} />}
-      {screen === 'room' && room && (
-        <Photobooth shared={shared} camera={camera} title={room.title} isHost={room.host} onLeave={askToLeave} />
-      )}
+      {screen === 'room' &&
+        room &&
+        (Game ? (
+          <Game
+            key={game.visit}
+            shared={shared}
+            camera={camera}
+            title={room.title}
+            isHost={room.host}
+            onLeave={shared.leaveGame}
+          />
+        ) : (
+          <Space key={room.seat.you} room={room} shared={shared} camera={camera} onLeave={askToLeave} />
+        ))}
       {asking && <LeaveToast inRoom={!!room?.host} onStay={stay} onLeave={goHome} />}
     </>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { wait, waitUntil } from '../../../../shared/lib/draw';
-import type { Start } from '../../../room/room';
+import type { Start } from '../messages';
 
 const COUNT_FROM = 3;
 const SECOND = 1000;

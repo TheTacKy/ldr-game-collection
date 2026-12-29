@@ -27,16 +27,7 @@
 }
 .people {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr));
-  gap: 4px 24px;
-}
-/* A few people get a full line each, and so does anybody with a Remove button. */
-.people:not(:has(li:nth-child(4))),
-.people:has(.text-button) {
-  grid-template-columns: 1fr;
-}
-.people:has(.text-button) {
-  row-gap: 8px;
+  gap: 4px;
 }
 .people li {
   display: flex;
@@ -53,15 +44,6 @@
 .people li span:nth-child(2) {
   color: var(--soft-ink);
 }
-.invite {
-  min-height: 48px;
-  padding: 0 14px;
-  font: inherit;
-  color: inherit;
-  background: var(--surface);
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-}
 .controls .big {
   width: 100%;
 }
@@ -71,23 +53,6 @@
 .people [data-ready] span:nth-child(2) {
   color: var(--ink);
   font-weight: 650;
-}
-.text-button {
-  min-height: 44px;
-  margin: -12px -8px -12px 0;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--soft-ink);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.text-button:hover {
-  background: var(--wash);
-  color: var(--ink);
 }
 @media (max-width: 760px) {
   .booth-main {

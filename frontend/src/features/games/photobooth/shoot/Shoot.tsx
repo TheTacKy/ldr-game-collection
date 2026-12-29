@@ -5,7 +5,7 @@ import { TopBar } from '../../../../shared/ui/TopBar';
 import { makeCanvas } from '../../../../shared/lib/draw';
 import { layoutOf } from '../strip/layouts';
 import { combine, takePhoto } from './photo';
-import type { Start } from '../../../room/room';
+import type { Start } from '../messages';
 import type { Camera } from '../../../camera/useCamera';
 import type { CutoutHandle } from '../scene/cutout/useCutout';
 import type { SharedRoom } from '../../../room/useRoom';
@@ -80,7 +80,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
 
   return (
     <div className="page booth is-shooting">
-      <TopBar onLeave={onLeave} />
+      <TopBar title="Photobooth" onBack={onLeave} />
       <main className="booth-main">
         <ScenePreview
           canvasRef={canvasRef}

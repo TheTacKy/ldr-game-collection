@@ -6,6 +6,7 @@
 @import '../features/room/create/create.css';
 @import '../features/games/photobooth/strip/choose/layout.css';
 @import '../features/enter/enter.css';
+@import '../features/space/space.css';
 @import '../features/games/photobooth/scene/scene.css';
 @import '../features/games/photobooth/lobby/lobby.css';
 @import '../features/games/photobooth/shoot/shoot.css';

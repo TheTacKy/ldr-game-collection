@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { joinRoom, leaveRoom, returnToRoom } from './room';
 
 const CODE = '7k2m9xq4hd';
-const seat = { code: CODE, title: 'Friday', you: 'id', host: false, name: 'Leo', avatar: 'bear' };
+const seat = { code: CODE, title: 'Friday', you: 'id', host: false, name: 'Leo', avatar: 'bear', floor: {} };
 /** A new one of these is a new tab. */
 class Store {
   private items = new Map<string, string>();
@@ -33,7 +33,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('reopening the link in a new tab takes the same place back', async () => {
   newTab();
   const room = await returnToRoom(CODE.toUpperCase());
-  expect(room).toMatchObject({ resumed: true, seat: { key: 'secret', you: 'id' }, profile: { name: 'Leo' } });
+  expect(room).toMatchObject({ seat: { key: 'secret', you: 'id' }, profile: { name: 'Leo' } });
   // From now on it is this tab's own place, so a reload keeps it.
   here = true;
   expect(await returnToRoom(CODE)).not.toBeNull();

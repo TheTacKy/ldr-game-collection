@@ -86,7 +86,7 @@ export function Result({ friendWaiting, ...news }: Props) {
 
   return (
     <div className="page result">
-      <TopBar onLeave={onLeave} onUp={onBack} />
+      <TopBar title="Photobooth" onBack={onLeave} onUp={onBack} />
       <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
         <div className="result-strip">{strip && <img src={strip.url} alt="Your photo strip" />}</div>
         <div className="result-side">

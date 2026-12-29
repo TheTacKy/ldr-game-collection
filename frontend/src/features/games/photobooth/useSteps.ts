@@ -4,7 +4,7 @@ import { useScrollSteps } from '../../../shared/lib/useScrollSteps';
 export type Screen = 'layout' | 'lobby' | 'shoot' | 'pick' | 'result';
 
 interface Options {
-  screen: Screen;
+  screen: Screen | null;
   /** Guests, and people whose room has ended, can't go back to the layout. */
   canGoBack: boolean;
   go: (direction: Direction, to: Screen) => void;
@@ -26,8 +26,10 @@ export function useSteps({ screen, canGoBack, go, picked }: Options) {
       if (picked) go('down', 'result');
     },
   };
-  const up = canGoBack || screen === 'result' ? ups[screen] : undefined;
-  const down = () => downs[screen]?.();
+  const up = screen && (canGoBack || screen === 'result') ? ups[screen] : undefined;
+  const down = () => {
+    if (screen) downs[screen]?.();
+  };
   useScrollSteps((direction) => {
     (direction === 'up' ? up : down)?.();
   });

@@ -1,6 +1,6 @@
 import { makeCanvas, toBlob } from '../../../../shared/lib/draw';
 import type { Layout } from './layouts';
-import type { StripChoice } from '../../../room/room';
+import type { StripChoice } from '../messages';
 
 export interface Frame {
   id: string;

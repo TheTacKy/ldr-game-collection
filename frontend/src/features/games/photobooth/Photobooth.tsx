@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { TopBar } from '../../../shared/ui/TopBar';
 import { slide, type Direction } from '../../../shared/lib/slide';
 import { useLatest } from '../../../shared/lib/useLatest';
-import type { Start, StripChoice } from '../../room/room';
-import type { Picks } from '../../room/roomLine';
 import type { GameProps } from '../screens';
 import { Lobby } from './lobby/Lobby';
+import type { Picks, Start, StripChoice } from './messages';
 import { useCutout } from './scene/cutout/useCutout';
 import { Shoot } from './shoot/Shoot';
 import { ChooseLayout } from './strip/choose/ChooseLayout';
@@ -25,13 +25,12 @@ const sameStrip = (a: StripChoice, b: StripChoice) => a.layout === b.layout && a
 
 /** Choose a strip, pose together, then pick the best photos. */
 export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps) {
-  const [screen, setScreen] = useState<Screen>(isHost && !shared.resumed ? 'layout' : 'lobby');
+  /** Null until the server has said how things stand. */
+  const [screen, setScreen] = useState<Screen | null>(null);
   const [strip, setStrip] = useState(DEFAULT_STRIP);
   const [start, setStart] = useState<Start | null>(null);
   const [photos, showPhotos] = usePhotos();
   const [notice, setNotice] = useState('');
-  /** After a reload the host takes the strip from the server, instead of the other way round. */
-  const adoptStrip = useRef(shared.resumed);
   const allTaken = useRef(false);
   /** True as soon as photos begin, because a stop can arrive before the slide to that page has. */
   const shooting = useRef(false);
@@ -65,18 +64,21 @@ export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps
 
   const takePicks = ({ from, round, picks: theirs, layout }: Partial<Picks> & Omit<Picks, 'from'>) => {
     const { screen: at, start: current } = now.current;
-    if (round !== current?.round || !WITH_PHOTOS.includes(at)) return;
+    if (round !== current?.round || !at || !WITH_PHOTOS.includes(at)) return;
     if (receive(theirs, !!from && from === shared.me)) setStrip((s) => ({ ...s, layout }));
   };
 
-  const { scene, changeScene } = useBooth(shared, {
-    onLobby: ({ strip: theirs, round, picked }) => {
-      if (adoptStrip.current || (!isHost && now.current.screen === 'lobby')) setStrip(theirs);
-      adoptStrip.current = false;
+  const { booth, scene, changeScene } = useBooth(shared, {
+    onBooth: ({ strip: theirs, round, picked, fresh }) => {
+      const { screen: at } = now.current;
+      // Opened or reloaded: everybody takes the strip from the server. After that, the host decides.
+      if (!at) setScreen(isHost && fresh ? 'layout' : 'lobby');
+      if (!at || (!isHost && at === 'lobby')) setStrip(theirs);
       if (picked) takePicks({ round, ...picked });
     },
     onStart: (next) => {
-      if (BEFORE_PHOTOS.includes(now.current.screen)) begin(next);
+      const { screen: at } = now.current;
+      if (!at || BEFORE_PHOTOS.includes(at)) begin(next);
     },
     onStop: () => {
       if (!allTaken.current) backToLobby('Someone stopped the photos.');
@@ -84,29 +86,29 @@ export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps
     onConnected: forgetWaiting,
     onPicks: takePicks,
   });
-  const { send, lobby, ending } = shared;
+  const { play, news, ending } = shared;
   const choose = (next: number[], layout = strip.layout) => {
-    showMine(next, send({ type: 'picks', round: start?.round, picks: next, layout }));
+    showMine(next, play({ type: 'picks', round: start?.round, picks: next, layout }));
     setStrip({ ...strip, layout });
   };
   useEffect(() => {
-    if (isHost && lobby && !sameStrip(lobby.strip, strip)) send({ type: 'strip', strip });
-  }, [isHost, lobby, strip, send]);
+    if (isHost && screen && booth && !sameStrip(booth.strip, strip)) play({ type: 'strip', strip });
+  }, [isHost, screen, booth, strip, play]);
 
   const cutout = useCutout(camera.state === 'ready');
 
   const sayReady = useCallback(
     (ready: boolean) => {
-      send({ type: 'ready', ready, round: lobby?.round });
+      play({ type: 'ready', ready, round: booth?.round });
     },
-    [send, lobby],
+    [play, booth?.round],
   );
   const stopShoot = useCallback(
     (why = '') => {
-      send({ type: 'stop', round: now.current.start?.round });
+      play({ type: 'stop', round: now.current.start?.round });
       backToLobby(why);
     },
-    [now, send, backToLobby],
+    [now, play, backToLobby],
   );
   const finishShoot = useCallback(
     (blobs: Blob[]) => {
@@ -147,16 +149,23 @@ export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps
     go: (direction, to) => {
       // Nobody is photographed while they're away from the lobby.
       if (screen === 'lobby') sayReady(false);
+      // Said even when nothing was changed, so that a reload doesn't come back to this page.
+      if (screen === 'layout') play({ type: 'strip', strip });
       go(direction, to);
     },
     picked: shownPicks.length === layout.slots,
   });
 
-  const friendWaiting = !!lobby?.people.some((p) => p.ready && p.id !== shared.me);
+  const friendWaiting = !!news?.people.some((p) => p.id !== shared.me && booth?.ready.includes(p.id));
   const strips = { photos, picks: shownPicks, layout, caption, friendWaiting, onRetake: retake, onLeave };
   const live = { shared, camera, cutout, onLeave };
   return (
     <>
+      {!screen && (
+        <div className="page">
+          <TopBar title="Photobooth" onBack={onLeave} />
+        </div>
+      )}
       {screen === 'layout' && (
         <ChooseLayout title={title} strip={strip} onStrip={setStrip} onUp={up} onDown={down} onLeave={onLeave} />
       )}
@@ -164,7 +173,7 @@ export function Photobooth({ shared, camera, title, isHost, onLeave }: GameProps
         <Lobby
           {...live}
           title={title}
-          isHost={isHost}
+          ready={booth?.ready ?? []}
           scene={scene}
           onScene={changeScene}
           notice={notice}
