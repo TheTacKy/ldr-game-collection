@@ -1,8 +1,10 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import { TopBar } from '../../shared/ui/TopBar';
+import { cameraMessage } from '../camera/CameraMessage';
 import type { Camera } from '../camera/useCamera';
-import { Avatar } from '../enter/Avatar';
+import { useFaceUrl } from '../avatar/useFaceUrl';
+import { Walker } from '../avatar/Walker';
 import { InviteButton } from '../room/InviteButton';
 import { nameOf } from '../room/people';
 import type { Point, Room, Spot } from '../room/room';
@@ -28,11 +30,13 @@ interface Props {
   room: Room;
   shared: SharedRoom;
   camera: Camera;
+  /** Our own face, if our avatar wears it. */
+  face: Blob | null;
   onLeave: () => void;
 }
 
 /** Where an evening happens between games: see each other, walk about, and stand on a game together to start it. */
-export function Space({ room, shared, camera, onLeave }: Props) {
+export function Space({ room, shared, camera, face, onLeave }: Props) {
   const { floor } = room,
     { spots } = floor;
   const { news, places, links, me, send, toLocal, videoOf } = shared;
@@ -40,6 +44,8 @@ export function Space({ room, shared, camera, onLeave }: Props) {
   const people = news?.people ?? [];
   const mine = people.find((p) => p.id === me),
     other = people.find((p) => p.id !== me);
+  const myFace = useFaceUrl(face),
+    theirFace = useFaceUrl(other && shared.faces[other.id]);
   const soon = news?.soon ?? null;
   const seconds = useSecondsTo(soon && toLocal(soon.at));
   const starting = spots.find((s) => s.id === soon?.game);
@@ -95,11 +101,11 @@ export function Space({ room, shared, camera, onLeave }: Props) {
             name={mine && nameOf(mine, me)}
             track={cameraOn ? camera.track : null}
             mirrored
-            message={camera.state === 'starting' ? 'Starting your camera…' : 'Camera off'}
+            message={cameraMessage(camera.state)}
           >
             {!cameraOn && camera.state !== 'starting' && (
               <button type="button" className="button small" onClick={camera.start}>
-                Turn on
+                {camera.state === 'off' ? 'Turn on camera' : 'Try again'}
               </button>
             )}
           </PersonVideo>
@@ -153,15 +159,16 @@ export function Space({ room, shared, camera, onLeave }: Props) {
             const where = person.id === me ? place : places[person.id];
             return (
               where && (
-                <div
+                <Walker
                   key={person.id}
-                  className={`walker${person.id === me ? '' : ' is-other'}`}
-                  data-away={!person.here || undefined}
+                  name={nameOf(person, me)}
+                  avatar={person.avatar}
+                  face={person.id === me ? myFace : theirFace}
+                  place={where}
                   style={at(where)}
-                >
-                  <span className="walker-name">{nameOf(person, me)}</span>
-                  <Avatar id={person.avatar} />
-                </div>
+                  other={person.id !== me}
+                  away={!person.here}
+                />
               )
             );
           })}

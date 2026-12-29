@@ -26,7 +26,7 @@ test('the edge of a spot counts as on it', () => {
   assert.equal(spotAt({ x: x + w + 1, y }), null);
 });
 test('nobody arrives, or comes back from a game, standing on a spot', () => {
-  assert.deepEqual([entrance(0), entrance(1)], [{ x: 560, y: 390 }, { x: 640, y: 390 }]); // prettier-ignore
+  assert.deepEqual([entrance(0), entrance(1)], [{ x: 560, y: 410 }, { x: 640, y: 410 }]); // prettier-ignore
   const places = FLOOR.spots.flatMap((spot) => [beside(spot, 0), beside(spot, 1)]);
   for (const place of [entrance(0), entrance(1), ...places]) {
     assert.equal(spotAt(place), null);

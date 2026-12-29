@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type CameraState = 'off' | 'starting' | 'ready' | 'blocked' | 'missing' | 'busy' | 'insecure';
 const REMEMBER = 'ldr-camera';
+/** Kept in the tab, so that a reload doesn't turn the camera off. */
+const ON = 'ldr-camera-on';
 
 /** Asks the browser, without showing a prompt, how the camera permission stands. */
 async function permission(): Promise<PermissionState | null> {
@@ -29,6 +31,14 @@ const remember = (yes: boolean) => {
   }
 };
 
+const wasOn = () => {
+  try {
+    return sessionStorage.getItem(ON) === 'yes';
+  } catch {
+    return false;
+  }
+};
+
 const stop = (stream: MediaStream | null) => stream?.getTracks().forEach((t) => t.stop());
 
 async function reason(error: unknown): Promise<CameraState> {
@@ -43,13 +53,22 @@ async function reason(error: unknown): Promise<CameraState> {
 }
 
 /**
- * The camera, once it's wanted. It starts by itself for someone who has allowed
- * it before; otherwise it stays off until `start` is called from a click. The
- * video element must stay on the page, so the camera only has to start once.
+ * The camera. Nothing asks for it until `start` is called from a click, and from
+ * then on it's on wherever it's `allowed`, until `stop`. The video element must
+ * stay on the page, so the camera only has to start once.
  */
-export function useCamera(wanted: boolean) {
+export function useCamera(allowed: boolean) {
+  const [on, setOn] = useState(wasOn);
+  const wanted = allowed && on;
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(ON, on ? 'yes' : 'no');
+    } catch {
+      /* A reload will turn it off, then. */
+    }
+  }, [on]);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [state, setState] = useState<CameraState>('starting');
+  const [state, setState] = useState<CameraState>('off');
   const [attempt, setAttempt] = useState(0);
   const [track, setTrack] = useState<MediaStreamTrack | null>(null);
 
@@ -93,13 +112,13 @@ export function useCamera(wanted: boolean) {
       live = false;
       stop(stream);
       setTrack(null);
-      setState('starting');
+      setState('off');
     };
   }, [wanted, attempt]);
 
   // Allowing it from the browser's own menu starts the camera straight away.
   useEffect(() => {
-    if (state !== 'off' && state !== 'blocked') return;
+    if (!wanted || (state !== 'off' && state !== 'blocked')) return;
     let status: PermissionStatus | null = null,
       live = true;
     const onChange = () => {
@@ -118,8 +137,12 @@ export function useCamera(wanted: boolean) {
       live = false;
       status?.removeEventListener('change', onChange);
     };
-  }, [state]);
+  }, [state, wanted]);
 
-  return { videoRef, state, track, start: useCallback(() => setAttempt((n) => n + 1), []) };
+  const start = useCallback(() => {
+    setOn(true);
+    setAttempt((n) => n + 1);
+  }, []);
+  return { videoRef, state, track, start, stop: useCallback(() => setOn(false), []) };
 }
 export type Camera = ReturnType<typeof useCamera>;

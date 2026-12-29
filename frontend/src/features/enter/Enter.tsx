@@ -1,44 +1,65 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { Problem } from '../../shared/lib/api';
 import { TopBar } from '../../shared/ui/TopBar';
-import { CameraMessage } from '../camera/CameraMessage';
-import { LiveVideo } from '../camera/LiveVideo';
+import { FaceMaker } from '../avatar/FaceMaker';
+import { Avatar, LOOKS } from '../avatar/people';
+import { useFaceUrl } from '../avatar/useFaceUrl';
 import type { Camera } from '../camera/useCamera';
-import { RoomProblem, type Profile } from '../room/room';
-import { Avatar, AVATARS } from './Avatar';
+import type { Profile } from '../room/room';
+
+const CHOICES = [...LOOKS.map(({ id, name }) => ({ id, name })), { id: 'face', name: 'Your face' }];
 
 interface Props {
-  title: string;
+  /** The room to join, or nothing when making a new one. */
+  title?: string;
+  /** How they entered last time, for somebody signed in. */
+  last: { name: string | null; avatar: string | null } | null;
   camera: Camera;
-  /** Rejects with a RoomProblem. */
+  face: Blob | null;
+  onFace: (face: Blob | null) => void;
+  /** Rejects with a Problem. */
   onEnter: (profile: Profile) => Promise<void>;
   onLeave: () => void;
 }
 
-/** The last stop before the room: who you are, and a look in the mirror. */
-export function Enter({ title, camera, onEnter, onLeave }: Props) {
-  const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState('');
+/** The last stop before the room: who you are, and how you look. */
+export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: Props) {
+  const [typed, setName] = useState<string | null>(null);
+  const [picked, setAvatar] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<RoomProblem | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  // An account may only be known a moment after this opens, and never replaces what they chose themselves.
+  const name = typed ?? last?.name ?? '',
+    avatar = picked ?? last?.avatar ?? '';
   const nameWrong = problem?.field === 'name';
+  const faceUrl = useFaceUrl(face);
+  const making = avatar === 'face' && !face;
 
-  function show(found: RoomProblem) {
+  function choose(id: string) {
+    setAvatar(id);
+    setProblem(null);
+    // The camera is only for making a face. Everybody else is asked in the room, if they want it.
+    if (id === 'face') camera.start();
+    else camera.stop();
+  }
+  function show(found: Problem) {
     setProblem(found);
     if (found.field === 'name') nameRef.current?.focus();
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!name.trim()) return show(new RoomProblem('Add your name.', 'name'));
-    if (!avatar) return show(new RoomProblem('Pick an avatar.'));
+    if (!name.trim()) return show(new Problem('Add your name.', 'name'));
+    if (!avatar) return show(new Problem('Pick an avatar.'));
+    if (making) return show(new Problem('Take a picture of your face, or pick another avatar.'));
     setProblem(null);
     setBusy(true);
     try {
       await onEnter({ name, avatar });
     } catch (error) {
       setBusy(false);
-      show(error instanceof RoomProblem ? error : new RoomProblem('You couldn’t enter the room. Try again.'));
+      show(error instanceof Problem ? error : new Problem('You couldn’t enter the room. Try again.'));
     }
   }
 
@@ -51,15 +72,27 @@ export function Enter({ title, camera, onEnter, onLeave }: Props) {
     <div className="page">
       <TopBar onLeave={onLeave} />
       <main className="enter-main">
-        <div className="mirror">
-          {camera.state === 'ready' && camera.track ? (
-            <LiveVideo track={camera.track} mirrored label="Your camera" />
+        <div className="enter-stage">
+          {making ? (
+            <FaceMaker camera={camera} onFace={onFace} />
           ) : (
-            <CameraMessage camera={camera} />
+            <>
+              <div className="enter-person">
+                <Avatar id={avatar} face={faceUrl} walking={!!avatar} />
+              </div>
+              {avatar === 'face' && (
+                <>
+                  <button type="button" className="button" onClick={() => onFace(null)}>
+                    Take it again
+                  </button>
+                  <p className="hint">Your camera stays on in the room. You can turn it off there.</p>
+                </>
+              )}
+            </>
           )}
         </div>
         <form className="enter" onSubmit={submit} noValidate>
-          <h1>{title}</h1>
+          <h1>{title ? `Join ${title}` : 'Create your avatar'}</h1>
           <div className="field">
             <label htmlFor="your-name">Your name</label>
             <input
@@ -75,19 +108,11 @@ export function Enter({ title, camera, onEnter, onLeave }: Props) {
           </div>
           <fieldset className="options avatars" aria-describedby={problem && !nameWrong ? 'enter-problem' : undefined}>
             <legend>Pick an avatar</legend>
-            {AVATARS.map(({ id, name: label }) => (
+            {CHOICES.map(({ id, name: label }) => (
               <label className="choice" key={id}>
-                <input
-                  type="radio"
-                  name="avatar"
-                  checked={avatar === id}
-                  onChange={() => {
-                    setAvatar(id);
-                    setProblem(null);
-                  }}
-                />
+                <input type="radio" name="avatar" checked={avatar === id} onChange={() => choose(id)} />
                 <span>
-                  <Avatar id={id} />
+                  <Avatar id={id} face={faceUrl} />
                   {label}
                 </span>
               </label>
@@ -95,7 +120,7 @@ export function Enter({ title, camera, onEnter, onLeave }: Props) {
           </fieldset>
           {!nameWrong && message}
           <button type="submit" className="button primary big" disabled={busy}>
-            {busy ? 'Entering…' : 'Enter'}
+            {busy ? 'Entering…' : title ? 'Enter' : 'Create room'}
           </button>
         </form>
       </main>

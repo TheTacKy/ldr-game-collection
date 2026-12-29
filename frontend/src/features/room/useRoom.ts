@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LinkState } from '../connection/peer';
 import { Peers } from '../connection/peers';
-import { PhotoInbox, type Presence } from '../connection/photoInbox';
+import { FACE_ROUND, PhotoInbox, type Presence } from '../connection/photoInbox';
 import type { News, Point, Room } from './room';
 import { RoomLine, type Ending, type GameMessage } from './roomLine';
 
@@ -10,7 +10,7 @@ const sameLinks = (a: Record<string, LinkState>, b: Record<string, LinkState>) =
   Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((id) => a[id] === b[id]);
 
 /** Everything shared with the others in a room. It knows no game's rules. */
-export function useRoom(room: Room | null) {
+export function useRoom(room: Room | null, face: Blob | null) {
   const line = useRef<RoomLine | null>(null);
   const peers = useRef<Peers | null>(null);
   const camera = useRef<MediaStreamTrack | null>(null);
@@ -24,6 +24,8 @@ export function useRoom(room: Room | null) {
   const [connection, setConnection] = useState(0);
   /** Whether our own connection has dropped, and is being made again. */
   const [lost, setLost] = useState(false);
+  /** Pictures of other people's own faces, for their avatars. They only live in this tab. */
+  const [faces, setFaces] = useState<Record<string, Blob>>({});
   const [links, setLinks] = useState<Record<string, LinkState>>({});
   const [ending, setEnding] = useState<Ending | null>(null);
 
@@ -31,6 +33,7 @@ export function useRoom(room: Room | null) {
   useEffect(() => {
     setNews(null);
     setPlaces({});
+    setFaces({});
     visit.current = null;
     setLinks({});
     setLost(false);
@@ -66,7 +69,10 @@ export function useRoom(room: Room | null) {
     const group = new Peers(seat.you, {
       signal: (to, data) => live.send({ type: 'signal', to, data }),
       onChange: () => setLinks((old) => (sameLinks(old, group.states()) ? old : group.states())),
-      onPhoto: (from, photo) => inbox.add(from, photo),
+      onPhoto: (from, photo) => {
+        if (photo.round === FACE_ROUND) setFaces((now) => ({ ...now, [from]: photo.blob }));
+        else inbox.add(from, photo);
+      },
     });
     group.setCamera(camera.current);
     line.current = live;
@@ -79,6 +85,9 @@ export function useRoom(room: Room | null) {
       inbox.clear(0);
     };
   }, [seat, inbox, listeners]);
+
+  // After the effect above, so that a new room's links get it too.
+  useEffect(() => peers.current?.setFace(face), [face, seat]);
 
   const actions = useMemo(
     () => ({
@@ -139,6 +148,7 @@ export function useRoom(room: Room | null) {
     places,
     connection,
     lost,
+    faces,
     links,
     ending,
     people,

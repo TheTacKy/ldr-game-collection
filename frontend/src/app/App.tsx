@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { AccountDialog, type AccountStep } from '../features/account/AccountDialog';
+import { useAccount } from '../features/account/useAccount';
+import { useMyFace } from '../features/avatar/useMyFace';
 import { useCamera } from '../features/camera/useCamera';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
@@ -7,31 +10,34 @@ import { nextShown, type Shown } from '../features/games/shown';
 import { Home } from '../features/home/Home';
 import { LostBanner } from '../features/room/LostBanner';
 import { RoomOver } from '../features/room/RoomOver';
-import { Create } from '../features/room/create/Create';
-import { createRoom, joinRoom, leaveRoom, RoomProblem, type Profile, type Room } from '../features/room/room';
+import { createRoom, joinRoom, leaveRoom, type Profile, type Room } from '../features/room/room';
 import { useRejoin } from '../features/room/useRejoin';
 import { useRoom } from '../features/room/useRoom';
 import { Space } from '../features/space/Space';
+import { Problem } from '../shared/lib/api';
 import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
 import { useLatest } from '../shared/lib/useLatest';
 import { LeaveToast } from '../shared/ui/LeaveToast';
 import { useBackButton } from './useBackButton';
 
-type Screen = 'home' | 'create' | 'arrive' | 'enter' | 'room';
+type Screen = 'home' | 'arrive' | 'enter' | 'room';
 const addressOf = ({ seat }: Room) => roomPath(seat.code);
 /** What the address leads to, for somebody who isn't in a room. */
-const screenHere = (): Screen => (codeIn() ? 'arrive' : isRoom() ? 'create' : 'home');
+const screenHere = (): Screen => (codeIn() ? 'arrive' : isRoom() ? 'enter' : 'home');
 
 /** The way into a room and out of it. What happens inside belongs to each game. */
 export function App() {
   const [screen, setScreen] = useState(screenHere);
   const [invite, setInvite] = useState(() => codeIn());
   const [room, setRoom] = useState<Room | null>(null);
+  /** Of the room they were invited to. */
   const [title, setTitle] = useState('');
-  const [titleProblem, setTitleProblem] = useState('');
+  const account = useAccount();
+  const [dialog, setDialog] = useState<AccountStep | null>(null);
+  const [face, setFace] = useMyFace();
   const [asking, setAsking] = useState(false);
-  const shared = useRoom(room);
+  const shared = useRoom(room, room?.profile.avatar === 'face' ? face : null);
   const { news, ending, setCamera } = shared;
   const now = useLatest({ screen, room, invite, ending });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
@@ -42,7 +48,6 @@ export function App() {
   const shown = room && nextShown(lastShown, { news, ending, unsaved });
   if (shown !== lastShown) setShown(shown);
 
-  // Wanted from the page that shows it, then on until they leave the room.
   const camera = useCamera(!!room || screen === 'enter');
   const track = camera.state === 'ready' ? camera.track : null;
   useEffect(() => setCamera(track), [track, setCamera]);
@@ -62,18 +67,17 @@ export function App() {
   }, []);
   const enter = async (profile: Profile) => {
     try {
-      const made = await (invite ? joinRoom(invite, profile) : createRoom(title, profile));
+      const made = await (invite ? joinRoom(invite, profile) : createRoom(profile));
       // They left while it was being made, so give the place up again.
       if (now.current.screen !== 'enter' || now.current.invite !== invite) return leaveRoom(made);
+      if (account.account) account.remember(made.profile);
       showRoom(made);
     } catch (error) {
       if (now.current.screen !== 'enter') return;
-      const { status = 0, field = null, message = '' } = error instanceof RoomProblem ? error : {};
+      const status = error instanceof Problem ? error.status : 0;
       // Somebody else got there first, or the room closed meanwhile. The link's page says which.
       if (invite && (status === 409 || status === 404)) return go('up', 'arrive');
-      if (field !== 'title') throw error;
-      setTitleProblem(message);
-      go('up', 'create');
+      throw error;
     }
   };
 
@@ -88,7 +92,6 @@ export function App() {
       setRoom(null);
       setInvite(codeIn());
       setTitle('');
-      setTitleProblem('');
       setScreen(next);
     });
   }, [now]);
@@ -100,6 +103,9 @@ export function App() {
     history.pushState(null, '', NEW_ROOM);
     reset();
   };
+  /** Somebody new is asked once whether they want an account. */
+  const start = () => (account.available && !account.account ? setDialog('choose') : newRoom());
+  const closeDialog = useCallback(() => setDialog(null), []);
   /** In a room, or still holding photos from one. */
   const inside = !!room && (!ending || !!shown);
   const askToLeave = () => (inside ? setAsking(true) : goHome());
@@ -115,20 +121,40 @@ export function App() {
   return (
     <>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
-      {screen === 'home' && <Home onStart={newRoom} />}
-      {screen === 'create' && (
-        <Create
-          draft={title}
-          problem={titleProblem}
-          onContinue={(next) => {
-            setTitleProblem('');
-            openDoor(next);
+      {screen === 'home' && (
+        <Home
+          onStart={start}
+          username={account.account?.username}
+          onAccount={account.available ? () => setDialog(account.account ? 'mine' : 'up') : undefined}
+        />
+      )}
+      {dialog && (
+        <AccountDialog
+          handle={account}
+          start={dialog}
+          onGuest={() => {
+            closeDialog();
+            newRoom();
           }}
-          onLeave={goHome}
+          onSignedIn={() => {
+            closeDialog();
+            if (dialog === 'choose') newRoom();
+          }}
+          onClose={closeDialog}
         />
       )}
       {screen === 'arrive' && invite && <Arrive code={invite} onReturn={showRoom} onOpen={openDoor} onNew={newRoom} />}
-      {screen === 'enter' && <Enter title={title} camera={camera} onEnter={enter} onLeave={goHome} />}
+      {screen === 'enter' && (
+        <Enter
+          title={invite ? title : undefined}
+          last={account.account}
+          camera={camera}
+          face={face}
+          onFace={setFace}
+          onEnter={enter}
+          onLeave={goHome}
+        />
+      )}
       {screen === 'room' && room && ending && !shown && <RoomOver ending={ending} onNew={newRoom} />}
       {inside &&
         screen === 'room' &&
@@ -144,7 +170,7 @@ export function App() {
             onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
           />
         ) : (
-          <Space key={room.seat.you} room={room} shared={shared} camera={camera} onLeave={askToLeave} />
+          <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
         ))}
       {inside && !ending && <LostBanner shared={shared} />}
       {inside && asking && (

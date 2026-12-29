@@ -1,8 +1,8 @@
 import { RoomError } from './errors.js';
 
-export const TITLE_MAX = 30;
 export const NAME_MAX = 20;
-export const AVATARS = ['bear', 'cat', 'fox', 'rabbit'] as const;
+/** `face` is a cut-out of their own face, which goes straight to the other person and never comes here. */
+export const AVATARS = ['short', 'bun', 'curls', 'long', 'cap', 'beanie', 'face'] as const;
 export interface Profile {
   name: string;
   avatar: string;
@@ -16,14 +16,6 @@ export const within = (value: unknown, min: number, max: number): value is numbe
 
 /** One line, without stray spaces. */
 const tidy = (value: unknown) => (typeof value === 'string' ? value.replace(/[\s\p{Cc}]+/gu, ' ').trim() : '');
-
-/** The room's title, as the host typed it. */
-export function readTitle(input: unknown): string {
-  const title = tidy(asObject(input).title);
-  if (!title) throw new RoomError(400, 'Add a title.', 'title');
-  if ([...title].length > TITLE_MAX) throw new RoomError(400, `Keep the title to ${TITLE_MAX} characters.`, 'title');
-  return title;
-}
 
 /** What somebody chose to be called and look like. */
 export function readProfile(input: unknown): Profile {

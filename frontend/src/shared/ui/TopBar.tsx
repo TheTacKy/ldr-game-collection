@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StepButton } from './StepButton';
 
 export const APP_NAME = 'LDR Game Collection';
@@ -9,13 +10,15 @@ interface Props {
   onLeave?: () => void;
   /** In a game: ends it and goes back to the space, for both. */
   onBack?: () => void;
+  children?: ReactNode;
 }
 
-export function TopBar({ title = APP_NAME, onUp, onLeave, onBack }: Props) {
+export function TopBar({ title = APP_NAME, onUp, onLeave, onBack, children }: Props) {
   return (
     <header className="topbar">
       <span className="wordmark">{title}</span>
       {onUp && <StepButton direction="up" onStep={onUp} />}
+      {children}
       {onLeave && (
         <button type="button" className="button small" onClick={onLeave}>
           Leave

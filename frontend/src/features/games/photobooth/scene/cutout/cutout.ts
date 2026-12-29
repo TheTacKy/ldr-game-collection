@@ -1,16 +1,5 @@
-import type { Layer } from '../scene';
+import type { CutoutReply, PictureLayer, Work } from './cutoutMessages';
 
-export interface PictureLayer extends Layer {
-  picture: ImageBitmap;
-}
-type Work = { type: 'load' } | { type: 'live' | 'photo'; layers: PictureLayer[]; background: string; size: number };
-export type CutoutRequest = Work & { id: number };
-export interface CutoutReply {
-  id: number;
-  frame?: ImageBitmap;
-  blob?: Blob;
-  error?: string;
-}
 type Waiting = { resolve: (reply: CutoutReply) => void; reject: (error: Error) => void };
 
 /** Page-side handle for the worker that cuts people out and builds the scene. */
@@ -62,6 +51,10 @@ export class Cutout {
         layers.map((l) => l.picture),
       )
     ).blob!;
+  }
+  /** Just the head, with everything around it see-through. */
+  async face(picture: ImageBitmap) {
+    return (await this.ask({ type: 'face', picture }, [picture])).blob!;
   }
   close() {
     this.closed = true;

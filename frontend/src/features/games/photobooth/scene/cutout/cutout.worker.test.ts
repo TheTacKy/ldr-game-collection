@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { CutoutReply, CutoutRequest } from './cutout';
+import type { CutoutReply, CutoutRequest } from './cutoutMessages';
 
 const { made, closeModel } = vi.hoisted(() => ({ made: [] as EventTarget[], closeModel: vi.fn() }));
 vi.mock('@mediapipe/tasks-vision/vision_wasm_module_internal.js?url', () => ({

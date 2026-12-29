@@ -9,7 +9,7 @@
 .space-top,
 .floor {
   /* As wide as fits, without the floor being pushed off the bottom of a laptop's screen. */
-  width: min(100%, calc((100dvh - 290px) * 1200 / 440));
+  width: min(100%, calc((100dvh - 284px) * 1200 / 440));
   min-width: min(100%, 720px);
 }
 .space-top {
@@ -121,8 +121,9 @@
 .walker {
   position: absolute;
   z-index: 1;
-  width: 4.4cqw;
-  translate: -50% -50%;
+  width: 4.6cqw;
+  /* They stand on their place with their feet. */
+  translate: -50% -94%;
   pointer-events: none;
 }
 /* The other person's steps arrive in small jumps, so each one glides into the next. */

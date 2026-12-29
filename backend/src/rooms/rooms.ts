@@ -1,6 +1,6 @@
 import { newCode, readCode } from './codes.js';
 import { closed, RoomError } from './errors.js';
-import { readProfile, readTitle } from './input.js';
+import { readProfile } from './input.js';
 import { Room, type Later, type Line } from './room.js';
 
 const MAX_ROOMS = 1000;
@@ -18,13 +18,12 @@ export class Rooms {
   ) {}
 
   create(input: unknown) {
-    const title = readTitle(input),
-      profile = readProfile(input);
+    const profile = readProfile(input);
     if (this.rooms.size >= MAX_ROOMS)
       throw new RoomError(503, 'Every room is in use right now. Try again in a few minutes.');
     let code = newCode();
     while (this.rooms.has(code)) code = newCode();
-    const room = new Room(code, title, this.now, this.later);
+    const room = new Room(code, `${profile.name}’s room`, this.now, this.later);
     this.rooms.set(code, room);
     return room.enter(profile);
   }

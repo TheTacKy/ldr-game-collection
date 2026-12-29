@@ -8,6 +8,9 @@ const AWAY_MS = 15_000;
 /** More than any layout takes. */
 const MAX_PHOTOS = 20;
 
+/** The round number for somebody's own face, which isn't part of any photos. */
+export const FACE_ROUND = -1;
+
 /** `away` means their connection dropped, and they may be back in a moment. */
 export type Presence = 'here' | 'away' | 'gone';
 

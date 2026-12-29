@@ -1,20 +1,50 @@
 .enter-main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(300px, 400px);
+  grid-template-columns: minmax(0, 440px) minmax(340px, 480px);
   justify-content: center;
   align-items: center;
   gap: clamp(24px, 5vw, 72px);
   padding: 8px var(--pad) 32px;
 }
-.mirror {
+.enter-stage {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 28px;
+  background: var(--wash);
+  border-radius: 10px;
+}
+.enter-person {
+  width: min(210px, 40vw, 34dvh);
+}
+.enter-stage .hint {
+  text-align: center;
+}
+.face-maker {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 100%;
+}
+.face-frame {
   position: relative;
-  aspect-ratio: 4 / 3;
+  width: min(100%, 46dvh);
+  aspect-ratio: 1;
   overflow: hidden;
   display: grid;
   place-content: center;
-  background: var(--wash);
+  background: var(--line);
   border-radius: 10px;
+}
+.face-guide {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.012;
+  stroke-dasharray: 0.035 0.022;
+  filter: drop-shadow(0 0 0.006px #000);
 }
 .live-video {
   position: absolute;
@@ -35,14 +65,14 @@
   overflow-wrap: anywhere;
 }
 .avatars .choice > span {
-  width: 84px;
-  height: 100px;
+  width: 98px;
+  height: 118px;
   align-content: center;
   gap: 6px;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 .avatars .avatar {
-  width: 52px;
+  width: 46px;
 }
 .problem {
   color: var(--problem);

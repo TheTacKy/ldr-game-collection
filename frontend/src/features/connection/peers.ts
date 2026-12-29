@@ -1,5 +1,6 @@
 import { Peer, type LinkState, type Signal } from './peer';
 import type { SentPhoto } from './photoChannel';
+import { FACE_ROUND } from './photoInbox';
 import type { Person } from '../room/room';
 
 interface Events {
@@ -14,6 +15,8 @@ export class Peers {
   private camera: MediaStreamTrack | null = null;
   /** This round's own photos and who is in them, to send again when a link had to be made anew. */
   private outbox: { to: readonly string[]; photos: SentPhoto[] } = { to: [], photos: [] };
+  /** Our avatar's head, for everybody we meet. */
+  private face: Blob | null = null;
   constructor(
     private me: string,
     private events: Events,
@@ -37,6 +40,7 @@ export class Peers {
         signal: (data) => this.events.signal(id, data),
         onChange: this.events.onChange,
         onOpen: () => {
+          this.showFace(peer);
           if (this.outbox.to.includes(id)) this.outbox.photos.forEach((photo) => peer.sendPhoto(photo));
         },
         onPhoto: (photo) => this.events.onPhoto(id, photo),
@@ -54,6 +58,10 @@ export class Peers {
   setCamera(track: MediaStreamTrack | null) {
     this.camera = track;
     this.peers.forEach((peer) => peer.setCamera(track));
+  }
+  setFace(face: Blob | null) {
+    this.face = face;
+    this.peers.forEach((peer) => this.showFace(peer));
   }
   startRound(people: readonly string[]) {
     this.outbox = { to: people, photos: [] };
@@ -73,6 +81,9 @@ export class Peers {
     for (const id of [...this.peers.keys()]) this.drop(id);
   }
 
+  private showFace(peer: Peer) {
+    if (this.face) peer.sendPhoto({ round: FACE_ROUND, index: 0, blob: this.face });
+  }
   private drop(id: string) {
     this.peers.get(id)?.close();
     this.peers.delete(id);

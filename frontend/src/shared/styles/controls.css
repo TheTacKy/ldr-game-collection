@@ -161,6 +161,38 @@ fieldset:disabled .choice,
   min-height: 1.5em;
   color: var(--soft-ink);
 }
+.step svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.field {
+  display: grid;
+  gap: 8px;
+}
+.field label {
+  font-weight: 650;
+}
+.field input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 1.125rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--soft-ink);
+  border-radius: 6px;
+}
+.field input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--ink);
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--problem);
+}
 .toast {
   position: fixed;
   z-index: 10;

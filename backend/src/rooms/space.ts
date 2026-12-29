@@ -22,13 +22,13 @@ export interface Floor {
 }
 
 const PLACES: Record<string, Pick<Spot, 'x' | 'y' | 'w' | 'h'>> = {
-  cards: { x: 10, y: 40, w: 230, h: 96 },
-  four: { x: 10, y: 200, w: 230, h: 96 },
-  memory: { x: 360, y: 40, w: 230, h: 96 },
-  quiz: { x: 360, y: 200, w: 230, h: 96 },
-  charades: { x: 710, y: 40, w: 230, h: 96 },
-  drawing: { x: 960, y: 40, w: 230, h: 96 },
-  photobooth: { x: 710, y: 200, w: 480, h: 96 },
+  cards: { x: 10, y: 34, w: 230, h: 136 },
+  four: { x: 10, y: 214, w: 230, h: 136 },
+  memory: { x: 360, y: 34, w: 230, h: 136 },
+  quiz: { x: 360, y: 214, w: 230, h: 136 },
+  charades: { x: 710, y: 34, w: 230, h: 136 },
+  drawing: { x: 960, y: 34, w: 230, h: 136 },
+  photobooth: { x: 710, y: 214, w: 480, h: 136 },
 };
 
 export const FLOOR: Floor = {
@@ -48,9 +48,9 @@ export function spotAt({ x, y }: Point): Spot | null {
   return FLOOR.spots.find((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) ?? null;
 }
 /** Where somebody stands when they arrive. `index` is their place in order of arrival. */
-export const entrance = (index: number): Point => ({ x: 560 + index * 80, y: 390 });
+export const entrance = (index: number): Point => ({ x: 560 + index * 80, y: 410 });
 /** Where somebody stands after a game: just off its spot, so it doesn't start again. */
 export const beside = ({ x, y, w, h }: Spot, index: number): Point => ({
   x: x + w / 2 - 40 + index * 80,
-  y: y + h + 24,
+  y: y + h + 30,
 });

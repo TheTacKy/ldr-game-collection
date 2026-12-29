@@ -33,9 +33,9 @@ function pass(ms: number) {
   clock = end;
 }
 const spot = (id: string) => FLOOR.spots.find((s) => s.id === id)!;
-const maya = { name: 'Maya', avatar: 'fox' };
-const leo = { name: 'Leo', avatar: 'bear' };
-const open = (title = 'Room') => rooms.create({ title, ...maya });
+const maya = { name: 'Maya', avatar: 'bun' };
+const leo = { name: 'Leo', avatar: 'cap' };
+const open = () => rooms.create(maya);
 type Seat = ReturnType<typeof open>;
 
 /** Connects a person and records everything they are sent. */
@@ -79,45 +79,43 @@ test('codes mix letters and digits, never repeat, and forgive look-alikes', () =
   assert.equal(readCode('ABCDEFGHIO'), 'abcdefgh10');
   for (const bad of ['', 'short', '../../../x', 'abcdefgh1u']) assert.equal(readCode(bad), null);
 });
-test('bad details name the field to fix', () => {
-  assert.equal(open('  Beach \n day ').title, 'Beach day');
-  assert.throws(() => open('   '), refused(400, 'title'));
-  assert.throws(() => open('x'.repeat(31)), refused(400, 'title'));
-  assert.throws(() => rooms.create(null), refused(400, 'title'));
+test('a room is ready at once, named after whoever made it', () => {
+  assert.equal(open().title, 'Maya’s room');
+  assert.throws(() => rooms.create(null), refused(400, 'name'));
 });
 test('everybody has a name and an avatar', () => {
-  const seat = rooms.create({ title: 'Friday', ...maya }),
+  const seat = rooms.create(maya),
     host = connect(seat);
   rooms.join(seat.code, leo);
   assert.deepEqual(
     host.last('room')!.people.map((p: any) => [p.name, p.avatar]),
     [
-      ['Maya', 'fox'],
-      ['Leo', 'bear'],
+      ['Maya', 'bun'],
+      ['Leo', 'cap'],
     ],
   );
 });
 test('names are tidied, and unusable ones are refused', () => {
-  const named = (name: unknown, avatar: unknown = 'cat') => rooms.create({ title: 'T', name, avatar }).name;
+  const named = (name: unknown, avatar: unknown = 'curls') => rooms.create({ name, avatar }).name;
   assert.equal(named('  Mary \n Ann '), 'Mary Ann');
   assert.equal(named('💛'.repeat(20)), '💛'.repeat(20));
   assert.equal(named('<b>'), '<b>');
   for (const bad of ['', '   ', 'x'.repeat(21), null]) assert.throws(() => named(bad), refused(400, 'name'));
   assert.throws(() => named('Maya', 'dragon'), refused(400));
-  const seat = rooms.create({ title: 'Twins', ...maya });
+  const seat = rooms.create(maya);
   assert.equal(rooms.join(seat.code, maya).name, 'Maya');
 });
 test('knocking tells the title and whether there is space', () => {
-  const seat = rooms.create({ title: 'Friday', ...maya });
-  assert.deepEqual(rooms.knock(seat.code), { title: 'Friday', full: false });
+  const seat = rooms.create(maya);
+  assert.deepEqual(rooms.knock(seat.code), { title: 'Maya’s room', full: false });
   rooms.join(seat.code, leo);
-  assert.deepEqual(rooms.knock(seat.code), { title: 'Friday', full: true });
+  assert.deepEqual(rooms.knock(seat.code), { title: 'Maya’s room', full: true });
   assert.throws(() => rooms.knock(newCode()), refused(404));
 });
 test('friends join by code until the room is full', () => {
-  const pair = open('Pair'),
+  const pair = open(),
     friend = rooms.join(pair.code.toUpperCase(), leo);
-  assert.deepEqual([friend.title, friend.host, friend.code], ['Pair', false, pair.code]);
+  assert.deepEqual([friend.title, friend.host, friend.code], ['Maya’s room', false, pair.code]);
   assert.notEqual(friend.key, pair.key);
   assert.throws(() => rooms.join(pair.code, leo), refused(409));
   assert.throws(() => rooms.join(newCode(), leo), refused(404));

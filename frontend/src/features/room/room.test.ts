@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { joinRoom, leaveRoom, returnToRoom, type Room } from './room';
 
 const CODE = '7k2m9xq4hd';
-const seat = { code: CODE, title: 'Friday', you: 'id', host: false, name: 'Leo', avatar: 'bear', floor: {} };
+const seat = { code: CODE, title: 'Friday', you: 'id', host: false, name: 'Leo', avatar: 'cap', floor: {} };
 /** A new one of these is a new tab. */
 class Store {
   private items = new Map<string, string>();
@@ -26,7 +26,7 @@ beforeEach(async () => {
     if (key !== 'secret') return { ok: false, status: 404, json: async () => ({ error: 'This room is closed.' }) };
     return { ok: true, status: 200, json: async () => ({ ...seat, here }) };
   });
-  await joinRoom(CODE, { name: 'Leo', avatar: 'bear' });
+  await joinRoom(CODE, { name: 'Leo', avatar: 'cap' });
 });
 afterEach(() => vi.unstubAllGlobals());
 

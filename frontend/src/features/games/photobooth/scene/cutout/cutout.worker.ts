@@ -2,8 +2,9 @@ import { ImageSegmenter } from '@mediapipe/tasks-vision';
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
 import { firm, guidedUpscale } from './matte';
-import type { CutoutReply, CutoutRequest, PictureLayer } from './cutout';
+import { NOBODY, type CutoutReply, type CutoutRequest, type PictureLayer } from './cutoutMessages';
 import { ORIGINAL } from '../scene';
+import { FACE, FACE_HEIGHT, FACE_LINE, FACE_WIDTH } from '../../../../avatar/faceShape';
 
 // Cuts people out and builds the scene, away from the page's own thread.
 const MODEL_INPUT = 256;
@@ -130,6 +131,36 @@ function compose(layers: PictureLayer[], background: string, size: number, photo
   for (const id of previous.keys()) if (!photo && !layers.some((l) => l.id === id)) previous.delete(id);
 }
 
+/** How much of the outline a head has to fill. Less means there's nobody there, or they're far away. */
+const LEAST_FACE = 0.3;
+/** The head alone, with a drawn outline so that it suits the body. */
+async function headOnly(picture: ImageBitmap) {
+  cutOut({ id: 'face', picture, cut: true, place: { x: 0, y: 0, size: 1 } }, true);
+  const own = picture.width,
+    head = surface(FACE_WIDTH, FACE_HEIGHT, true),
+    { canvas, ctx } = surface(FACE_WIDTH, FACE_HEIGHT);
+  const inner = { w: FACE_WIDTH - FACE_LINE * 2, h: FACE_HEIGHT - FACE_LINE * 2 };
+  head.ctx.ellipse(FACE_WIDTH / 2, FACE_HEIGHT / 2, inner.w / 2, inner.h / 2, 0, 0, Math.PI * 2);
+  head.ctx.clip();
+  const from = { x: (FACE.x - FACE.rx) * own, y: (FACE.y - FACE.ry) * own, w: FACE.rx * 2 * own, h: FACE.ry * 2 * own };
+  head.ctx.drawImage(person.canvas, from.x, from.y, from.w, from.h, FACE_LINE, FACE_LINE, inner.w, inner.h);
+  picture.close();
+  const { data } = head.ctx.getImageData(0, 0, FACE_WIDTH, FACE_HEIGHT);
+  let filled = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i]! > 127) filled++;
+  if (filled < (data.length / 4) * LEAST_FACE) throw new Error(NOBODY);
+  for (let turn = 0; turn < 24; turn++) {
+    const angle = (turn / 24) * Math.PI * 2;
+    ctx.drawImage(head.canvas, Math.cos(angle) * FACE_LINE, Math.sin(angle) * FACE_LINE);
+  }
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#1c1e20';
+  ctx.fillRect(0, 0, FACE_WIDTH, FACE_HEIGHT);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(head.canvas, 0, 0);
+  return canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+}
+
 async function load() {
   const canvas = new OffscreenCanvas(1, 1);
   const create = async (delegate: 'GPU' | 'CPU') => {
@@ -183,6 +214,7 @@ scope.onmessage = async ({ data }) => {
       return scope.postMessage({ id: data.id });
     }
     await ready;
+    if (data.type === 'face') return scope.postMessage({ id: data.id, blob: await headOnly(data.picture) });
     compose(data.layers, data.background, data.size, data.type === 'photo');
     if (data.type === 'photo')
       return scope.postMessage({

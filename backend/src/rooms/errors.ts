@@ -3,7 +3,7 @@ export class RoomError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly field: 'title' | 'name' | null = null,
+    readonly field: 'name' | 'username' | 'password' | null = null,
   ) {
     super(message);
   }

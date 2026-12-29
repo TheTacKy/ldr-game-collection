@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import type { Cutout, PictureLayer } from '../scene/cutout/cutout';
+import type { Cutout } from '../scene/cutout/cutout';
+import type { PictureLayer } from '../scene/cutout/cutoutMessages';
 import { EMPTY_SCENE } from '../scene/scene';
 import { combine } from './photo';
 

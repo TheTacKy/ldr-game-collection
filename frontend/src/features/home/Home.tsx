@@ -4,10 +4,24 @@ import { TopBar } from '../../shared/ui/TopBar';
 import { CLASSIC } from '../games/photobooth/strip/layouts';
 import { FRAMES, stripCaption } from '../games/photobooth/strip/stripPicture';
 
-export function Home({ onStart }: { onStart: () => void }) {
+interface Props {
+  onStart: () => void;
+  /** Who is signed in. */
+  username?: string;
+  /** Missing where there are no accounts. */
+  onAccount?: () => void;
+}
+
+export function Home({ onStart, username, onAccount }: Props) {
   return (
     <div className="page home">
-      <TopBar />
+      <TopBar>
+        {onAccount && (
+          <button type="button" className="button small" onClick={onAccount}>
+            {username ?? 'Sign up'}
+          </button>
+        )}
+      </TopBar>
       <main className="home-main">
         <div className="home-pitch">
           <h1>An evening together, even when you’re apart.</h1>

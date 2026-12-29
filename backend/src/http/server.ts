@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Accounts } from '../accounts/accounts.js';
 import { closed, RoomError } from '../rooms/errors.js';
+import { accountRoutes } from './account.js';
 import { Limiter, visitorAt } from './limiter.js';
 import { Rooms } from '../rooms/rooms.js';
 import { createSite } from './site.js';
@@ -12,6 +14,8 @@ const FINISH_MS = 5000;
 /** New rooms, knocks and joins, per visitor. Friends often share one address. */
 const MAX_ENTRIES = 30;
 const ENTRIES_PER_MS = 60_000;
+/** Signing up or in, per visitor. */
+const MAX_SIGN_INS = 10;
 
 function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
@@ -38,7 +42,11 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-type Handler = (req: IncomingMessage, code: string) => Promise<[status: number, body?: unknown]>;
+export type Handler = (
+  req: IncomingMessage,
+  code: string,
+  res: ServerResponse,
+) => Promise<[status: number, body?: unknown]>;
 const keyOf = (req: IncomingMessage) => req.headers.authorization?.replace(/^Bearer /, '') ?? '';
 
 function routes(
@@ -90,25 +98,32 @@ function routes(
 
 interface Options {
   rooms?: Rooms;
+  /** Without it, nobody can sign up, and the site doesn't offer it. */
+  accounts?: Accounts | null;
   /** Behind a load balancer, the visitor's address is in a header instead. Never set this without one. */
   behindProxy?: boolean;
   /** The built frontend. Without it, only the API is served. */
   siteDir?: string;
 }
 
-export function createApp({ rooms = new Rooms(), behindProxy = false, siteDir }: Options = {}) {
+export function createApp({ rooms = new Rooms(), accounts = null, behindProxy = false, siteDir }: Options = {}) {
   const site = siteDir ? createSite(siteDir) : null;
   const entries = new Limiter(MAX_ENTRIES, ENTRIES_PER_MS);
-  const table = routes(rooms, (req) => {
+  const signIns = new Limiter(MAX_SIGN_INS, ENTRIES_PER_MS);
+  const admitBy = (limiter: Limiter) => (req: IncomingMessage) => {
     const forwarded =
       behindProxy &&
       String(req.headers['x-forwarded-for'] ?? '')
         .split(',')
         .at(-1)!
         .trim();
-    if (!entries.allows(visitorAt(forwarded || (req.socket.remoteAddress ?? ''))))
+    if (!limiter.allows(visitorAt(forwarded || (req.socket.remoteAddress ?? ''))))
       throw new RoomError(429, 'Too many tries. Wait a minute, then try again.');
-  });
+  };
+  const table = [
+    ...routes(rooms, admitBy(entries)),
+    ...accountRoutes(accounts, { readJson, admit: admitBy(signIns), secure: behindProxy }),
+  ];
 
   async function answer(req: IncomingMessage, res: ServerResponse) {
     const path = (req.url ?? '/').split('?')[0]!;
@@ -120,7 +135,7 @@ export function createApp({ rooms = new Rooms(), behindProxy = false, siteDir }:
         res.setHeader('allow', Object.keys(methods).join(', '));
         return sendJson(res, 405, { error: 'Method not allowed' });
       }
-      const [status, body] = await handler(req, match[1] ?? '');
+      const [status, body] = await handler(req, match[1] ?? '', res);
       return body === undefined ? void res.writeHead(status).end() : sendJson(res, status, body);
     }
     if (path.startsWith('/api/rooms/')) throw closed();

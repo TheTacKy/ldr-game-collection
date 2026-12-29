@@ -23,8 +23,8 @@ export function stepBy(from: Point, keys: ReadonlySet<string>, ms: number, { wid
   return { x: clamp(from.x + dx * reach, width), y: clamp(from.y + dy * reach, height) };
 }
 
-/** Where to stand on a game: beside the other person, and low enough to leave its name readable. */
+/** Where to stand on a game: beside the other person, at the right so that its name stays readable. */
 export const standOn = ({ x, y, w, h }: Pick<Spot, 'x' | 'y' | 'w' | 'h'>, index: number): Point => ({
-  x: x + w / 2 - 45 + index * 90,
-  y: y + h - 10,
+  x: x + w - 100 + index * 62,
+  y: y + h - 8,
 });

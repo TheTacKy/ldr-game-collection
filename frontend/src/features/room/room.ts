@@ -1,4 +1,4 @@
-export const TITLE_MAX = 30;
+import { ask, Problem } from '../../shared/lib/api';
 
 /** What somebody chose to be called and look like. */
 export interface Profile {
@@ -64,43 +64,6 @@ export interface News {
   game: { id: string; visit: number } | null;
 }
 
-type Field = 'title' | 'name' | null;
-export class RoomProblem extends Error {
-  constructor(
-    message: string,
-    readonly field: Field = null,
-    readonly status = 0,
-  ) {
-    super(message);
-  }
-}
-
-interface Request {
-  method: 'GET' | 'POST' | 'DELETE';
-  path?: string;
-  key?: string;
-  body?: object;
-  keepalive?: boolean;
-}
-
-async function ask<T>(failed: string, { method, path = '', key, body, keepalive }: Request): Promise<T> {
-  let res: Response, answer: { error?: string; field?: Field } | null;
-  try {
-    res = await fetch(`/api/rooms${path}`, {
-      method,
-      keepalive,
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
-      headers: { ...(body && { 'content-type': 'application/json' }), ...(key && { authorization: `Bearer ${key}` }) },
-    });
-    answer = res.status === 204 ? null : await res.json();
-  } catch {
-    throw new RoomProblem(`${failed} Check your connection, then try again.`);
-  }
-  if (!res.ok) throw new RoomProblem(answer?.error ?? `${failed} Try again.`, answer?.field, res.status);
-  return answer as T;
-}
-
 interface Entered extends Profile {
   code: string;
   title: string;
@@ -142,12 +105,12 @@ function toRoom({ code, title, you, host, name, avatar, floor, key }: Entered): 
   return { title, host, floor, seat: { code, key, you }, profile: { name, avatar } };
 }
 
-export async function createRoom(title: string, profile: Profile): Promise<Room> {
-  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', body: { title, ...profile } }));
+export async function createRoom(profile: Profile): Promise<Room> {
+  return toRoom(await ask<Entered>('The room couldn’t be created.', { method: 'POST', path: '/rooms', body: profile }));
 }
 
-const pathOf = (code: string) => `/${encodeURIComponent(code)}`;
-const isGone = (error: unknown) => error instanceof RoomProblem && error.status === 404;
+const pathOf = (code: string) => `/rooms/${encodeURIComponent(code)}`;
+const isGone = (error: unknown) => error instanceof Problem && error.status === 404;
 
 /**
  * Goes back to this person's own place, or gives null when there isn't one to go back to. A place that
@@ -187,5 +150,5 @@ export async function joinRoom(code: string, profile: Profile): Promise<Room> {
 
 export function leaveRoom({ seat }: Room) {
   forgetKey(seat.code, seat.key);
-  ask('', { method: 'DELETE', path: `/${seat.code}`, key: seat.key, keepalive: true }).catch(() => undefined);
+  ask('', { method: 'DELETE', path: pathOf(seat.code), key: seat.key, keepalive: true }).catch(() => undefined);
 }

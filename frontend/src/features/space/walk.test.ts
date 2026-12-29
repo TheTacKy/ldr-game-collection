@@ -26,6 +26,6 @@ it('never leaves the floor', () => {
 it('two people stand on a game side by side', () => {
   const spot = { x: 710, y: 200, w: 480, h: 96 };
   const [a, b] = [standOn(spot, 0), standOn(spot, 1)];
-  expect(b.x - a.x).toBe(90);
+  expect(b.x - a.x).toBe(62);
   for (const { x, y } of [a, b]) expect(x > 710 && x < 1190 && y > 200 && y < 296).toBe(true);
 });

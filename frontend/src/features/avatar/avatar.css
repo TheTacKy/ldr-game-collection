@@ -1,0 +1,50 @@
+.avatar {
+  overflow: visible;
+}
+.avatar.is-left {
+  transform: scaleX(-1);
+}
+.avatar.is-left .own-face {
+  transform: scaleX(-1);
+  transform-origin: 32px 0;
+}
+/* Each limb swings from where it joins the body. */
+.avatar .leg {
+  transform-origin: 32px 73px;
+}
+.avatar .arm {
+  transform-origin: 32px 58px;
+}
+.avatar.is-walking .leg.near,
+.avatar.is-walking .arm.far {
+  animation: swing 0.52s infinite ease-in-out;
+}
+.avatar.is-walking .leg.far,
+.avatar.is-walking .arm.near {
+  animation: swing 0.52s -0.26s infinite ease-in-out;
+}
+.avatar.is-walking .upper {
+  animation: bob 0.26s infinite alternate ease-in-out;
+}
+@keyframes swing {
+  0%,
+  100% {
+    transform: rotate(-26deg);
+  }
+  50% {
+    transform: rotate(26deg);
+  }
+}
+@keyframes bob {
+  from {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(-2.5px) rotate(1.5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar.is-walking * {
+    animation: none;
+  }
+}

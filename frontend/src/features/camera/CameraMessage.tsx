@@ -7,6 +7,10 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; fix: string }>> = {
   insecure: { title: 'The camera needs a secure page', fix: 'Open this site with an address that starts with https.' },
 };
 
+/** The same in a few words, for a small picture. */
+export const cameraMessage = (state: CameraState) =>
+  state === 'starting' ? 'Starting your camera…' : (PROBLEMS[state]?.title ?? 'Camera off');
+
 /** Stands where the picture will be, until the camera is on. */
 export function CameraMessage({ camera: { state, start } }: { camera: Camera }) {
   const problem = PROBLEMS[state];

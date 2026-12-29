@@ -1,0 +1,46 @@
+.account {
+  width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  padding: 28px;
+  color: inherit;
+  background: var(--surface);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 24px 56px -16px rgb(28 30 32 / 0.4);
+}
+.account::backdrop {
+  background: rgb(28 30 32 / 0.55);
+}
+.account-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.account-top h2 {
+  font-size: 1.625rem;
+  letter-spacing: -0.02em;
+}
+.account-choices {
+  display: grid;
+  gap: 12px;
+}
+.account-form {
+  display: grid;
+  gap: 18px;
+}
+.account .hint {
+  min-height: 0;
+}
+.text-button {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

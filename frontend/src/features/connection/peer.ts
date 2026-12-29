@@ -8,7 +8,8 @@ const ICE_SERVERS: RTCIceServer[] = JSON.parse(
 const MAX_BITRATE = 1_500_000;
 const SHRINK = 1.5;
 
-export type LinkState = 'connecting' | 'connected' | 'failed';
+/** `linked` is connected, but without a picture from them. */
+export type LinkState = 'connecting' | 'linked' | 'connected' | 'failed';
 export interface Signal {
   key: string;
   description?: RTCSessionDescriptionInit;
@@ -71,7 +72,8 @@ export class Peer {
   }
 
   get state(): LinkState {
-    if (this.pc.connectionState === 'connected' && this.channel?.isOpen && this.hasPicture) return 'connected';
+    if (this.pc.connectionState === 'connected' && this.channel?.isOpen)
+      return this.hasPicture ? 'connected' : 'linked';
     return this.failed ? 'failed' : 'connecting';
   }
   get hasPicture() {

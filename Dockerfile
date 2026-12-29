@@ -21,4 +21,4 @@ COPY --from=build /app/backend/dist backend/dist
 COPY --from=build /app/frontend/dist site
 USER node
 EXPOSE 8080
-CMD ["node", "backend/dist/index.js"]
+CMD ["node", "--experimental-sqlite", "backend/dist/index.js"]
