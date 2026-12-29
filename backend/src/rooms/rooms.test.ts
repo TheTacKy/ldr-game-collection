@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newCode, readCode } from './codes.js';
 import { RoomError } from './errors.js';
-import { NEVER_CAME_MS, START_DELAY_MS } from './room.js';
+import { NEVER_CAME_MS } from './room.js';
 import { Rooms } from './rooms.js';
 
 interface Message {
@@ -32,8 +32,13 @@ function connect(seat: Seat) {
     inbox,
     last,
     isShut: () => shut,
-    ready: (round = 0) => live.receive({ type: 'ready', ready: true, round }),
   };
+}
+/** Two people, connected, and the room they are in. */
+function pair() {
+  const seat = open(),
+    other = rooms.join(seat.code, leo);
+  return { seat, other, host: connect(seat), guest: connect(other), room: rooms.get(seat.code)! };
 }
 const refused =
   (status: number, field: string | null = null) =>
@@ -58,7 +63,7 @@ test('everybody has a name and an avatar', () => {
     host = connect(seat);
   rooms.join(seat.code, leo);
   assert.deepEqual(
-    host.last('lobby')!.people.map((p: any) => [p.name, p.avatar]),
+    host.last('room')!.people.map((p: any) => [p.name, p.avatar]),
     [
       ['Maya', 'fox'],
       ['Leo', 'bear'],
@@ -90,70 +95,6 @@ test('friends join by code until the room is full', () => {
   assert.throws(() => rooms.join(pair.code, leo), refused(409));
   assert.throws(() => rooms.join(newCode(), leo), refused(404));
 });
-test('photos start together once everybody is ready, and never with one person', () => {
-  const seat = open(),
-    host = connect(seat);
-  host.ready();
-  assert.equal(host.last('start'), undefined);
-  const friend = connect(rooms.join(seat.code, leo));
-  friend.ready();
-  const start = host.last('start')!;
-  assert.deepEqual([start.round, start.at, start.people.length], [1, clock + START_DELAY_MS, 2]);
-  assert.deepEqual(friend.last('start'), start);
-  assert.ok(host.last('lobby')!.people.every((p: { ready: boolean }) => !p.ready));
-  host.ready(0); // Late, from the round that already started.
-  assert.equal(host.last('lobby')!.people[0].ready, false);
-});
-test('only the host chooses the strip, and nonsense is ignored', () => {
-  const seat = open(),
-    host = connect(seat),
-    friend = connect(rooms.join(seat.code, leo));
-  host.receive({
-    type: 'strip',
-    strip: { layout: '3x3', title: false, date: true },
-  });
-  assert.deepEqual(friend.last('lobby')!.strip, {
-    layout: '3x3',
-    title: false,
-    date: true,
-  });
-  friend.receive({ type: 'strip', strip: { layout: '1x1' } });
-  host.receive({ type: 'strip', strip: { layout: '<b>' } });
-  for (const junk of [null, 4, 'x', {}, { type: 'nope' }]) host.receive(junk);
-  friend.receive({ type: 'ready', ready: false, round: 0 });
-  assert.equal(host.last('lobby')!.strip.layout, '3x3');
-});
-test('scene changes reach the others, and only valid parts are kept', () => {
-  const seat = open(),
-    host = connect(seat),
-    guest = rooms.join(seat.code, leo),
-    friend = connect(guest);
-  friend.receive({
-    type: 'scene',
-    change: {
-      background: '#cdd3d5',
-      place: { id: guest.you, x: 0.2, y: 0.1, size: 0.8 },
-    },
-  });
-  assert.deepEqual(host.last('scene')!.change, {
-    background: '#cdd3d5',
-    place: { id: guest.you, x: 0.2, y: 0.1, size: 0.8 },
-  });
-  // Everybody ends on the same background when two people choose at once. A drag would jump about if it came back.
-  assert.deepEqual(friend.last('scene')!.change, { background: '#cdd3d5' });
-  friend.receive({ type: 'scene', change: { place: { id: guest.you, x: 0.3, y: 0.1, size: 0.8 } } });
-  assert.equal(host.last('scene')!.change.place.x, 0.3);
-  assert.equal(friend.last('scene')!.change.place, undefined);
-  const before = host.inbox.length;
-  for (const change of [
-    { background: 'url(x)' },
-    { room: 'nobody' },
-    { place: { id: guest.you, x: 99, y: 0, size: 1 } },
-    { place: { id: '__proto__', x: 0, y: 0, size: 1 } },
-  ])
-    friend.receive({ type: 'scene', change });
-  assert.equal(host.inbox.length, before);
-});
 test('video set-up messages go only to the person named', () => {
   const seat = open(),
     host = connect(seat),
@@ -163,18 +104,17 @@ test('video set-up messages go only to the person named', () => {
   assert.deepEqual(friend.last('signal'), { type: 'signal', from: seat.you, data: { hi: 1 } });
   assert.equal(host.last('signal'), undefined);
 });
-test('a dropped connection keeps its place, but is no longer ready', () => {
+test('a dropped connection keeps its place', () => {
   const seat = open(),
     host = connect(seat),
     guest = rooms.join(seat.code, leo),
     friend = connect(guest);
-  friend.ready();
   friend.disconnect();
-  assert.deepEqual([host.last('lobby')!.people[1].here, host.last('lobby')!.people[1].ready], [false, false]);
+  assert.equal(host.last('room')!.people[1].here, false);
   assert.equal(rooms.resume(guest.code, guest.key).you, guest.you);
   const back = connect(guest);
-  assert.equal(back.last('lobby')!.people[1].session, 2);
-  assert.equal(back.last('lobby')!.people[1].awayUntil, null);
+  assert.equal(back.last('room')!.people[1].session, 2);
+  assert.equal(back.last('room')!.people[1].awayUntil, null);
 });
 test('either place is held for one minute, and nobody can take it meanwhile', () => {
   for (const who of ['host', 'guest'] as const) {
@@ -185,7 +125,7 @@ test('either place is held for one minute, and nobody can take it meanwhile', ()
       other = who === 'host' ? lines.guest : lines.host;
     assert.equal(rooms.resume(mine.code, mine.key).here, true);
     lines[who].disconnect();
-    assert.equal(other.last('lobby')!.people.find((p: any) => p.id === mine.you).awayUntil, clock + 60_000);
+    assert.equal(other.last('room')!.people.find((p: any) => p.id === mine.you).awayUntil, clock + 60_000);
     clock += 59_999;
     rooms.sweep();
     assert.equal(rooms.resume(mine.code, mine.key).here, false);
@@ -211,32 +151,10 @@ test('opening the same place twice keeps the newest', () => {
     recent = connect(seat);
   old.disconnect();
   assert.ok(old.isShut() && old.last('replaced'));
-  assert.equal(recent.last('lobby')!.people[0].here, true);
-  old.ready(); // Still on its way when the newer connection took over.
-  assert.equal(recent.last('lobby')!.people[0].ready, false);
-});
-test('stopping and picking reach the others, for the current round only', () => {
-  const seat = open(),
-    host = connect(seat),
-    guest = rooms.join(seat.code, leo),
-    friend = connect(guest),
-    friendId = guest.you;
-  host.ready();
-  friend.ready();
-  for (const round of [0, 1]) {
-    friend.receive({ type: 'picks', round, picks: [2, 0], layout: '1x2' });
-    friend.receive({ type: 'stop', round });
-  }
-  assert.equal(host.inbox.filter((m) => m.type === 'picks' || m.type === 'stop').length, 2);
-  assert.deepEqual(host.last('picks'), {
-    type: 'picks',
-    from: friendId,
-    round: 1,
-    picks: [2, 0],
-    layout: '1x2',
-  });
-  friend.receive({ type: 'picks', round: 1, picks: ['x'], layout: '1x2' });
-  assert.deepEqual(host.last('picks')!.picks, [2, 0]);
+  assert.equal(recent.last('room')!.people[0].here, true);
+  const before = recent.inbox.length;
+  old.receive({ type: 'time', sent: 1 }); // Still on its way when the newer connection took over.
+  assert.equal(recent.inbox.length, before);
 });
 test('only the host can remove someone', () => {
   const seat = open(),
@@ -245,25 +163,13 @@ test('only the host can remove someone', () => {
     friend = connect(guest);
   friend.receive({ type: 'remove', id: seat.you });
   host.receive({ type: 'remove', id: seat.you });
-  assert.equal(host.last('lobby')!.people.length, 2);
+  assert.equal(host.last('room')!.people.length, 2);
   host.receive({ type: 'remove', id: guest.you });
   assert.ok(friend.last('removed') && friend.isShut());
-  assert.equal(host.last('lobby')!.people.length, 1);
+  assert.equal(host.last('room')!.people.length, 1);
   assert.throws(() => rooms.resume(guest.code, guest.key), refused(404));
 });
 
-test('when two people pick at once, everybody ends on the same photos', () => {
-  const seat = open(),
-    host = connect(seat),
-    guest = rooms.join(seat.code, leo),
-    friend = connect(guest);
-  host.ready();
-  friend.ready();
-  host.receive({ type: 'picks', round: 1, picks: [0], layout: '1x1' });
-  friend.receive({ type: 'picks', round: 1, picks: [2], layout: '1x1' });
-  assert.deepEqual(host.last('picks'), friend.last('picks'));
-  assert.deepEqual(connect(guest).last('lobby')!.picked, { picks: [2], layout: '1x1' });
-});
 test('a removed person can do nothing more', () => {
   const seat = open(),
     host = connect(seat),
@@ -271,7 +177,7 @@ test('a removed person can do nothing more', () => {
     friend = connect(guest);
   host.receive({ type: 'remove', id: guest.you });
   const before = host.inbox.length;
-  friend.receive({ type: 'scene', change: { background: '#000000' } });
+  friend.receive({ type: 'signal', to: seat.you, data: {} });
   assert.equal(host.inbox.length, before);
 });
 test('the place of someone who never came is given up sooner', () => {
@@ -284,4 +190,49 @@ test('the place of someone who never came is given up sooner', () => {
   clock += 1;
   rooms.sweep();
   assert.ok(rooms.join(seat.code, leo));
+});
+test('a game gets its own messages, and late ones from the last game are ignored', () => {
+  const { host, guest, room } = pair();
+  room.startGame('photobooth');
+  const { visit } = host.last('room')!.game;
+  host.receive({ type: 'play', visit, message: { type: 'scene', change: { background: '#000000' } } });
+  assert.equal(guest.last('play')!.visit, visit);
+  assert.equal(guest.last('play')!.message.type, 'scene');
+  host.receive({ type: 'back', visit });
+  assert.equal(guest.last('room')!.game, null);
+  room.startGame('photobooth');
+  const now = guest.last('room')!.game.visit;
+  assert.notEqual(now, visit);
+  const before = guest.inbox.length;
+  host.receive({ type: 'play', visit, message: { type: 'scene', change: { background: '#ffffff' } } });
+  host.receive({ type: 'back', visit });
+  assert.equal(guest.inbox.length, before);
+  assert.equal(guest.last('room')!.game.visit, now);
+});
+test('someone who reloads can ask for the game as it stands', () => {
+  const { host, guest, other, room } = pair();
+  room.startGame('photobooth');
+  const { visit } = host.last('room')!.game;
+  host.receive({ type: 'play', visit, message: { type: 'scene', change: { background: '#000000' } } });
+  guest.disconnect();
+  const back = connect(other);
+  assert.deepEqual(back.last('room')!.game, { id: 'photobooth', visit });
+  const before = back.inbox.length;
+  back.receive({ type: 'state', visit: visit + 1 });
+  assert.equal(back.inbox.length, before);
+  back.receive({ type: 'state', visit });
+  assert.equal(back.inbox.length, before + 1);
+  assert.equal(back.last('play')!.message.type, 'booth');
+  assert.equal(back.last('play')!.message.scene.background, '#000000');
+});
+test('the game ends when only one person is left', () => {
+  const { host, other, room } = pair();
+  room.startGame('photobooth');
+  host.receive({ type: 'remove', id: other.you });
+  assert.equal(host.last('room')!.game, null);
+});
+test('games that are unknown or not built yet cannot be started', () => {
+  const { host, room } = pair();
+  for (const id of ['cards', 'nope']) room.startGame(id);
+  assert.equal(host.last('room')!.game, null);
 });

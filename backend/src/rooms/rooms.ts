@@ -54,6 +54,11 @@ export class Rooms {
     };
   }
 
+  /** For the tests. Everybody else needs a key. */
+  get(code: string) {
+    return this.rooms.get(code);
+  }
+
   sweep() {
     for (const room of this.rooms.values()) if (!room.sweep()) this.close(room);
   }

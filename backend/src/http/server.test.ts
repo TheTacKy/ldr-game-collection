@@ -63,7 +63,7 @@ test('the live connection needs the right key', async () => {
       });
       socket.on('error', reject);
     });
-  assert.equal((await first(seat.key)).type, 'lobby');
+  assert.equal((await first(seat.key)).type, 'room');
   assert.equal((await first('wrong')).type, 'closed');
 });
 

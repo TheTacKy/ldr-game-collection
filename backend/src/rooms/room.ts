@@ -1,14 +1,8 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { Game, Table } from '../games/game.js';
+import { GAMES } from '../games/list.js';
 import { RoomError } from './errors.js';
-import {
-  asObject,
-  readPicks,
-  readSceneChange,
-  readStrip,
-  type Profile,
-  type Scene,
-  type StripChoice,
-} from './input.js';
+import { asObject, type Profile } from './input.js';
 
 /** How long either person's place is held once their connection drops. Any longer, and they'd just make a new room. */
 export const AWAY_MS = 60_000;
@@ -16,8 +10,6 @@ export const AWAY_MS = 60_000;
 export const NEVER_CAME_MS = 15_000;
 /** Two people, for now. They stay a list, so that more can join one day. */
 export const SEATS = 2;
-/** Time for every screen to slide to the photo page before the first countdown. */
-export const START_DELAY_MS = 2000;
 
 /** One person's open connection. */
 export interface Line {
@@ -28,7 +20,6 @@ interface Person extends Profile {
   id: string;
   keyHash: Buffer;
   host: boolean;
-  ready: boolean;
   line: Line | null;
   /** Goes up on every connection, so the others know to set up video again. */
   session: number;
@@ -37,15 +28,13 @@ interface Person extends Profile {
 
 const hash = (text: string) => createHash('sha256').update(text).digest();
 
+/** Who is here, how to reach them, and which game is on. Each game's rules are its own. */
 export class Room {
   /** In order of arrival, so the host is always first. */
   private people: Person[] = [];
-  private strip: StripChoice = { layout: '1x4', title: true, date: true };
-  private scene: Scene = { background: 'original', room: null, places: {} };
-  /** What's on the strip from this round, once somebody has picked. */
-  private picked: ReturnType<typeof readPicks> = null;
-  /** Goes up by one each time everybody is ready and photos start. */
-  private round = 0;
+  private game: { id: string; visit: number; play: Game } | null = null;
+  /** Goes up each time a game starts, so messages meant for an earlier one can be told apart. */
+  private visit = 0;
 
   constructor(
     readonly code: string,
@@ -63,7 +52,6 @@ export class Room {
       avatar,
       keyHash: hash(key),
       host: !this.people.length,
-      ready: false,
       line: null,
       session: 0,
       awaySince: this.now(),
@@ -98,22 +86,24 @@ export class Room {
     // The same seat opened in a second tab: the newest one wins, and the other must not fight back.
     person.line?.send({ type: 'replaced' });
     person.line?.close();
-    Object.assign(person, { line, ready: false, session: person.session + 1 });
+    Object.assign(person, { line, session: person.session + 1 });
     this.tellEveryone();
+    this.game?.play.playerChanged(person.id, 'back');
   }
 
   disconnect(person: Person, line: Line) {
     if (person.line !== line) return;
-    Object.assign(person, { line: null, ready: false, awaySince: this.now() });
+    Object.assign(person, { line: null, awaySince: this.now() });
     this.tellEveryone();
+    this.game?.play.playerChanged(person.id, 'away');
   }
 
   remove(person: Person) {
     this.people = this.people.filter((p) => p !== person);
-    delete this.scene.places[person.id];
     person.line?.close();
+    if (this.people.length < 2) this.game = null; // Nothing here is for one.
     this.tellEveryone();
-    this.startIfReady(); // Everybody may have been waiting for just this person.
+    this.game?.play.playerChanged(person.id, 'left');
   }
 
   close() {
@@ -122,6 +112,7 @@ export class Room {
       line?.close();
     }
     this.people = [];
+    this.game = null;
   }
 
   /** When this person's place is given up, or null while they are connected. */
@@ -149,43 +140,16 @@ export class Room {
           sent: message.sent,
           now: this.now(),
         });
-      case 'ready':
-        // A late "ready" from the round that just started must not count towards the next one.
-        if (message.round !== this.round) return;
-        person.ready = message.ready === true;
-        this.tellEveryone();
-        return this.startIfReady();
-      case 'strip': {
-        const strip = person.host && readStrip(message.strip);
-        if (strip) {
-          this.strip = strip;
-          this.tellEveryone();
-        }
+      case 'play':
+        if (message.visit === this.game?.visit) this.game?.play.receive(person.id, asObject(message.message));
         return;
-      }
-      case 'scene': {
-        const change = readSceneChange(message.change, (id) => this.people.some((p) => p.id === id));
-        if (!change) return;
-        const { place, ...rest } = change;
-        Object.assign(this.scene, rest);
-        if (place) {
-          const { id, ...spot } = place;
-          this.scene.places[id] = spot;
-        }
-        // Also back to the sender, so two people choosing at once end on the same. Not a drag, which would jump about.
-        if (Object.keys(rest).length) person.line?.send({ type: 'scene', change: rest });
-        return this.tellOthers(person, { type: 'scene', change });
-      }
-      case 'stop':
-        if (message.round === this.round) this.tellOthers(person, { type: 'stop', round: this.round });
+      case 'state':
+        if (this.game && message.visit === this.game.visit)
+          this.sendPlay(person, this.game.visit, this.game.play.stateFor(person.id));
         return;
-      case 'picks': {
-        const picked = readPicks(message);
-        if (!picked || message.round !== this.round) return;
-        this.picked = picked;
-        // Also back to the sender: when two people pick at once, everybody ends on the same one.
-        return this.tellAll({ type: 'picks', from: person.id, round: this.round, ...picked });
-      }
+      case 'back':
+        if (this.game && message.visit === this.game.visit) this.endGame();
+        return;
       case 'remove': {
         const guest = this.people.find((p) => p.id === message.id);
         if (!person.host || !guest || guest === person) return;
@@ -200,41 +164,48 @@ export class Room {
     }
   }
 
-  private startIfReady() {
-    if (this.people.length < 2 || !this.people.every((p) => p.ready)) return;
-    this.round++;
-    this.picked = null;
-    for (const p of this.people) p.ready = false;
+  startGame(id: string) {
+    const open = GAMES.find((game) => game.id === id)?.open;
+    if (!open || this.game || this.people.length < 2) return;
+    const visit = ++this.visit;
+    this.game = { id, visit, play: open(this.table(visit)) };
     this.tellEveryone();
-    this.tellAll({
-      type: 'start',
-      round: this.round,
-      at: this.now() + START_DELAY_MS,
-      scene: this.scene,
-      strip: this.strip,
-      people: this.people.map((p) => p.id),
-    });
+  }
+
+  private endGame() {
+    this.game = null;
+    this.tellEveryone();
+  }
+
+  /** What one game gets to see and use of this room. */
+  private table(visit: number): Table {
+    const sendTo = (wanted: (id: string) => boolean, message: object) => {
+      for (const p of this.people) if (wanted(p.id)) this.sendPlay(p, visit, message);
+    };
+    return {
+      visit,
+      now: this.now,
+      players: () => this.people.map(({ id, host, line }) => ({ id, host, here: !!line })),
+      send: (to, message) => sendTo((id) => id === to, message),
+      sendAll: (message) => sendTo(() => true, message),
+      sendOthers: (from, message) => sendTo((id) => id !== from, message),
+    };
+  }
+  private sendPlay(person: Person, visit: number, message: object) {
+    person.line?.send({ type: 'play', visit, message });
   }
 
   private tellEveryone() {
     const people = this.people.map((person) => {
-      const { id, name, avatar, host, ready, line, session } = person;
-      return { id, name, avatar, host, ready, here: !!line, session, awayUntil: this.awayUntil(person) };
+      const { id, name, avatar, host, line, session } = person;
+      return { id, name, avatar, host, here: !!line, session, awayUntil: this.awayUntil(person) };
     });
-    this.tellAll({
-      type: 'lobby',
+    const message = {
+      type: 'room',
       title: this.title,
-      strip: this.strip,
-      scene: this.scene,
-      round: this.round,
-      picked: this.picked,
       people,
-    });
-  }
-  private tellAll(message: object) {
+      game: this.game && { id: this.game.id, visit: this.game.visit },
+    };
     for (const p of this.people) p.line?.send(message);
-  }
-  private tellOthers(person: Person, message: object) {
-    for (const p of this.people) if (p !== person) p.line?.send(message);
   }
 }
