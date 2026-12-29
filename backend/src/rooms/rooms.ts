@@ -32,10 +32,10 @@ export class Rooms {
     return this.open(code).door();
   }
 
-  /** Lets someone who reloaded the page back into their own place. */
+  /** Lets someone who reloaded or reopened the page back into their own place. `here` says whether it's in use. */
   resume(code: string, key: string) {
     const { room, person } = this.find(code, key);
-    return room.seat(person);
+    return { ...room.seat(person), here: !!person.line };
   }
 
   /** The room closes when its host leaves. */

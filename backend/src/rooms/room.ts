@@ -10,13 +10,10 @@ import {
   type StripChoice,
 } from './input.js';
 
-/** A host may switch apps to send the link, so their place is held for longer. */
-export const HOST_AWAY_MS = 5 * 60_000;
-export const GUEST_AWAY_MS = 60_000;
+/** How long either person's place is held once their connection drops. Any longer, and they'd just make a new room. */
+export const AWAY_MS = 60_000;
 /** Somebody who never opened the page properly doesn't keep a place for long. */
 export const NEVER_CAME_MS = 15_000;
-/** In a full room, a friend who has been away this long gives up their place to someone at the door. */
-export const GIVE_WAY_MS = 5000;
 /** Two people, for now. They stay a list, so that more can join one day. */
 export const SEATS = 2;
 /** Time for every screen to slide to the photo page before the first countdown. */
@@ -58,10 +55,6 @@ export class Room {
 
   /** Adds a person. Only they ever see the returned key. */
   enter({ name, avatar }: Profile) {
-    if (this.people.length >= SEATS) {
-      const absent = this.people.find((p) => !p.host && !p.line && this.now() - p.awaySince >= GIVE_WAY_MS);
-      if (absent) this.remove(absent);
-    }
     if (this.people.length >= SEATS) throw new RoomError(409, 'This room is full.');
     const key = randomBytes(24).toString('base64url');
     const person: Person = {
@@ -131,11 +124,16 @@ export class Room {
     this.people = [];
   }
 
+  /** When this person's place is given up, or null while they are connected. */
+  private awayUntil({ line, session, awaySince }: Person): number | null {
+    return line ? null : awaySince + (session ? AWAY_MS : NEVER_CAME_MS);
+  }
+
   /** Lets go of people who have been away too long. Returns false once the host has gone. */
   sweep(): boolean {
     for (const p of [...this.people]) {
-      const patience = !p.session ? NEVER_CAME_MS : p.host ? HOST_AWAY_MS : GUEST_AWAY_MS;
-      if (!p.line && this.now() - p.awaySince >= patience) this.remove(p);
+      const until = this.awayUntil(p);
+      if (until !== null && this.now() >= until) this.remove(p);
     }
     return !!this.people[0]?.host;
   }
@@ -219,15 +217,10 @@ export class Room {
   }
 
   private tellEveryone() {
-    const people = this.people.map(({ id, name, avatar, host, ready, line, session }) => ({
-      id,
-      name,
-      avatar,
-      host,
-      ready,
-      here: !!line,
-      session,
-    }));
+    const people = this.people.map((person) => {
+      const { id, name, avatar, host, ready, line, session } = person;
+      return { id, name, avatar, host, ready, here: !!line, session, awayUntil: this.awayUntil(person) };
+    });
     this.tellAll({
       type: 'lobby',
       title: this.title,

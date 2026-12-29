@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newCode, readCode } from './codes.js';
 import { RoomError } from './errors.js';
-import { GIVE_WAY_MS, GUEST_AWAY_MS, HOST_AWAY_MS, NEVER_CAME_MS, START_DELAY_MS } from './room.js';
+import { NEVER_CAME_MS, START_DELAY_MS } from './room.js';
 import { Rooms } from './rooms.js';
 
 interface Message {
@@ -163,7 +163,7 @@ test('video set-up messages go only to the person named', () => {
   assert.deepEqual(friend.last('signal'), { type: 'signal', from: seat.you, data: { hi: 1 } });
   assert.equal(host.last('signal'), undefined);
 });
-test('a dropped connection keeps its place for a while', () => {
+test('a dropped connection keeps its place, but is no longer ready', () => {
   const seat = open(),
     host = connect(seat),
     guest = rooms.join(seat.code, leo),
@@ -174,26 +174,36 @@ test('a dropped connection keeps its place for a while', () => {
   assert.equal(rooms.resume(guest.code, guest.key).you, guest.you);
   const back = connect(guest);
   assert.equal(back.last('lobby')!.people[1].session, 2);
-  back.disconnect();
-  clock += GUEST_AWAY_MS;
-  rooms.sweep();
-  assert.equal(host.last('lobby')!.people.length, 1);
-  assert.throws(() => rooms.resume(guest.code, guest.key), refused(404));
+  assert.equal(back.last('lobby')!.people[1].awayUntil, null);
 });
-test('the room closes when the host leaves, or stays away too long', () => {
-  const first = open(),
-    friend = connect(rooms.join(first.code, leo));
-  assert.throws(() => rooms.leave(first.code, 'wrong'), refused(404));
-  rooms.leave(first.code, first.key);
+test('either place is held for one minute, and nobody can take it meanwhile', () => {
+  for (const who of ['host', 'guest'] as const) {
+    const seat = open(),
+      guest = rooms.join(seat.code, leo);
+    const lines = { host: connect(seat), guest: connect(guest) };
+    const mine = who === 'host' ? seat : guest,
+      other = who === 'host' ? lines.guest : lines.host;
+    assert.equal(rooms.resume(mine.code, mine.key).here, true);
+    lines[who].disconnect();
+    assert.equal(other.last('lobby')!.people.find((p: any) => p.id === mine.you).awayUntil, clock + 60_000);
+    clock += 59_999;
+    rooms.sweep();
+    assert.equal(rooms.resume(mine.code, mine.key).here, false);
+    assert.throws(() => rooms.join(seat.code, leo), refused(409));
+    clock += 1;
+    rooms.sweep();
+    assert.throws(() => rooms.resume(mine.code, mine.key), refused(404));
+    if (who === 'host') assert.ok(other.last('closed'));
+    else assert.equal(rooms.knock(seat.code).full, false);
+  }
+});
+test('the room closes when the host leaves', () => {
+  const seat = open(),
+    friend = connect(rooms.join(seat.code, leo));
+  assert.throws(() => rooms.leave(seat.code, 'wrong'), refused(404));
+  rooms.leave(seat.code, seat.key);
   assert.ok(friend.last('closed') && friend.isShut());
-  const second = open();
-  connect(second).disconnect();
-  clock += HOST_AWAY_MS - 1;
-  rooms.sweep();
-  assert.ok(rooms.resume(second.code, second.key));
-  clock += 1;
-  rooms.sweep();
-  assert.throws(() => rooms.join(second.code, leo), refused(404));
+  assert.throws(() => rooms.join(seat.code, leo), refused(404));
 });
 test('opening the same place twice keeps the newest', () => {
   const seat = open(),
@@ -264,15 +274,14 @@ test('a removed person can do nothing more', () => {
   friend.receive({ type: 'scene', change: { background: '#000000' } });
   assert.equal(host.inbox.length, before);
 });
-test('places of people who never came, or are away from a full room, are given up', () => {
+test('the place of someone who never came is given up sooner', () => {
   const seat = open();
   connect(seat);
   rooms.join(seat.code, leo);
-  clock += NEVER_CAME_MS;
+  clock += NEVER_CAME_MS - 1;
   rooms.sweep();
-  const friend = connect(rooms.join(seat.code, leo));
-  friend.disconnect();
   assert.throws(() => rooms.join(seat.code, leo), refused(409));
-  clock += GIVE_WAY_MS;
+  clock += 1;
+  rooms.sweep();
   assert.ok(rooms.join(seat.code, leo));
 });

@@ -6,7 +6,7 @@ import { createSite } from './site.js';
 import { attachSockets } from './sockets.js';
 
 const MAX_BODY = 2048;
-const SWEEP_MS = 5000;
+const SWEEP_MS = 1000;
 /** Cloud Run allows ten seconds to stop. */
 const FINISH_MS = 5000;
 /** New rooms, knocks and joins, per visitor. Friends often share one address. */

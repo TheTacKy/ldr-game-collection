@@ -28,6 +28,8 @@ export interface Person extends Profile {
   ready: boolean;
   here: boolean;
   session: number;
+  /** When their place is given up, in server time. Null while they are connected. */
+  awayUntil: number | null;
 }
 /** What goes on the strip: its layout, and the small print under the photos. */
 export interface StripChoice {
@@ -97,22 +99,31 @@ interface Entered extends Profile {
   key: string;
 }
 
-// Kept for this tab only, so reloading the page gives people their own place back.
-const slot = (code: string) => `ldr-room-${code}`;
-function saveKey(code: string, key: string | null) {
+// Each tab keeps the key of its own room, so reloading gives people their place back. The latest room's key is
+// also kept for new tabs, so closing the tab and opening the link again does too.
+const LAST_SEAT = 'ldr-last-seat';
+const slot = (code: string) => `ldr-room-${code.toLowerCase()}`;
+/** Private windows may refuse to store anything. */
+function attempt<T>(step: () => T): T | null {
   try {
-    if (key) sessionStorage.setItem(slot(code), key);
-    else sessionStorage.removeItem(slot(code));
-  } catch {
-    /* Private windows may refuse. */
-  }
-}
-function savedKey(code: string) {
-  try {
-    return sessionStorage.getItem(slot(code));
+    return step();
   } catch {
     return null;
   }
+}
+function saveKey(code: string, key: string) {
+  attempt(() => sessionStorage.setItem(slot(code), key));
+  attempt(() => localStorage.setItem(LAST_SEAT, JSON.stringify({ code: code.toLowerCase(), key })));
+}
+const tabKey = (code: string) => attempt(() => sessionStorage.getItem(slot(code)));
+const lastKey = (code: string) =>
+  attempt(() => {
+    const last = JSON.parse(localStorage.getItem(LAST_SEAT) ?? 'null') as { code: string; key: string } | null;
+    return last?.code === code.toLowerCase() ? last.key : null;
+  });
+function forgetKey(code: string, key: string) {
+  attempt(() => tabKey(code) === key && sessionStorage.removeItem(slot(code)));
+  attempt(() => lastKey(code) === key && localStorage.removeItem(LAST_SEAT));
 }
 
 function toRoom({ code, title, you, host, name, avatar, key }: Entered, resumed = false): Room {
@@ -127,16 +138,20 @@ export async function createRoom(title: string, profile: Profile): Promise<Room>
 const pathOf = (code: string) => `/${encodeURIComponent(code)}`;
 const isGone = (error: unknown) => error instanceof RoomProblem && error.status === 404;
 
-/** Goes back to a room this tab was already in, or gives null when there's no place to go back to. */
+/** Goes back to this person's own place, or gives null when there isn't one to go back to. */
 export async function returnToRoom(code: string): Promise<Room | null> {
-  const key = savedKey(code);
+  const mine = tabKey(code),
+    key = mine ?? lastKey(code);
   if (!key) return null;
   try {
     const request = { method: 'GET', path: pathOf(code), key } as const;
-    return toRoom({ ...(await ask<Entered>('You couldn’t get back in.', request)), key }, true);
+    const seat = await ask<Entered & { here: boolean }>('You couldn’t get back in.', request);
+    // In use by another tab. This tab's own place counts even so: after a reload, the old connection may linger.
+    if (!mine && seat.here) return null;
+    return toRoom({ ...seat, key }, true);
   } catch (error) {
     if (!isGone(error)) throw error;
-    saveKey(code, null);
+    forgetKey(code, key);
     return null;
   }
 }
@@ -157,6 +172,6 @@ export async function joinRoom(code: string, profile: Profile): Promise<Room> {
 }
 
 export function leaveRoom({ seat }: Room) {
-  saveKey(seat.code, null);
+  forgetKey(seat.code, seat.key);
   ask('', { method: 'DELETE', path: `/${seat.code}`, key: seat.key, keepalive: true }).catch(() => undefined);
 }
