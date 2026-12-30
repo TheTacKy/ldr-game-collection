@@ -2,7 +2,9 @@
 
 A website where two people in a long-distance relationship can spend an evening together on video.
 
-Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick an avatar, and arrive in a shared space where you can walk around. When you both stand on the same game, it starts after three seconds. The camera and microphone stay off until you turn them on. An account is optional, and remembers your name and avatar.
+Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick or make an avatar, and arrive in a shared space where you can walk around. When you both stand on the same game, it starts after three seconds. The camera and microphone stay off until you turn them on. An account is optional, and keeps your name and avatars for any laptop.
+
+An avatar is drawn from parts you pick, or wears a cut-out of your own face, with up to three accessories you can move, resize and tilt. You can keep eight avatars and eight faces, and change your look inside the room between games.
 
 | Section     | Games                                 |
 | ----------- | ------------------------------------- |
@@ -36,7 +38,9 @@ Open http://localhost:5174.
   - `src/app/` the way into a room and out of it
   - `src/features/` one folder for each part, with its components, logic, styles and tests
     - `home/` the first page
-    - `enter/` invite links, names and avatars
+    - `enter/` invite links, and the page with your name and avatar
+    - `closet/` saved avatars and faces, in the browser and in accounts
+    - `dress/` picking an avatar, and the menu for making one
     - `account/` signing up, in and out
     - `avatar/` the drawn people who walk, and making one with your own face
     - `room/` the room and its live connection
@@ -49,9 +53,9 @@ Open http://localhost:5174.
       - `photobooth/` with `lobby/`, `scene/`, `shoot/` and `strip/`
   - `src/shared/` buttons, styles and helpers used by several features
 - `backend/` Node.js room server
-  - `src/rooms/` who is in each room, where they stand, and the countdown to a game
+  - `src/rooms/` who is in each room, how they look, where they stand, and the countdown to a game
   - `src/games/` each game's rules, words and questions, and `list.ts`, which lists them
-  - `src/accounts/` usernames, hashed passwords, and the name and avatar to remember
+  - `src/accounts/` usernames, hashed passwords, saved avatars and faces, and the tables they are kept in
   - `src/http/` the connections
 
 Rooms live in memory, so a restart closes them. If a connection drops, that person's place is held for one minute. Nothing about a room is kept after it closes.
@@ -61,6 +65,17 @@ Rooms live in memory, so a restart closes them. If a connection drops, that pers
 1. On the server, write a class that implements `Game` from `src/games/game.ts`. It gets a `Table`, which is all it can see of the room. Leave anything one person mustn't know out of `stateFor`. `src/games/fakeTable.ts` stands in for a room in tests.
 2. Give the game its `open` function in `src/games/list.ts`. Its spot in the space then works.
 3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. If the game makes something worth keeping, call `onUnsaved(true)`, so that it stays open when the other person leaves. `useGame` in `games/frame/` gives the component the game's state, and `GameFrame` goes around it.
+
+### Adding a part or an accessory to the avatars
+
+Add it to `OPTIONS` in `frontend/src/features/avatar/look.ts`, draw it in `people.tsx`, and add its id to `backend/src/rooms/look.ts`, which refuses anything it doesn't know. A test fails while the two lists differ.
+
+### Where avatars and faces are kept
+
+- A guest's stay in their browser (IndexedDB). If the browser refuses to store them, they last until the page closes.
+- With an account, avatars are kept on the server. A face stays in the browser, under that account, until its owner presses **Save to my account**.
+- Rooms only pass on how somebody looks. The picture of a face goes directly from one browser to the other.
+- Deleting a face, or an account, removes its rows and overwrites them in the file. Copies you made of the file yourself still have them.
 
 Live video and photos go directly between the people in the room and are never uploaded. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 
@@ -82,7 +97,7 @@ Every push to the connected branch then goes live, which closes any open rooms. 
 
 Anywhere else, HTTPS is required, because browsers only allow the camera on secure pages. Some networks block direct video, so some people can't connect without a relay (TURN server). Set one up with a provider, then fill in the settings below.
 
-Accounts are kept in one SQLite file. Cloud Run forgets its files at every restart, so without `ACCOUNTS_DB` on a disk that lasts, the online site offers no accounts and everybody is a guest.
+Accounts, with their avatars and any faces people chose to save, are kept in one SQLite file. A file from an older version is brought up to date when the server starts, so copy it first if you may want to go back. Cloud Run forgets its files at every restart, so without `ACCOUNTS_DB` on a disk that lasts, the online site offers no accounts and everybody is a guest.
 
 | Setting                          | For                                                                                               | Default                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
