@@ -104,7 +104,7 @@ export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: P
           <button type="button" className="button big" onClick={() => setStep('in')}>
             Sign in
           </button>
-          <p className="hint">An account remembers your name and avatar.</p>
+          <p className="hint">An account keeps your avatars, for any laptop.</p>
         </div>
       )}
       {(step === 'up' || step === 'in') && (
@@ -129,6 +129,7 @@ export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: P
           <button type="button" className="button" disabled={busy} onClick={() => attempt(signOut, onClose)}>
             Sign out
           </button>
+          <p className="hint">Deleting your account also deletes the avatars and faces saved in it.</p>
           <ConfirmButton
             label="Delete account"
             confirm="Delete it for good?"

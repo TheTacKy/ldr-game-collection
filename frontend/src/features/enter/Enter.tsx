@@ -1,56 +1,40 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Problem } from '../../shared/lib/api';
 import { TopBar } from '../../shared/ui/TopBar';
-import { FaceMaker } from '../avatar/FaceMaker';
-import { lookOf } from '../avatar/look';
-import { Avatar } from '../avatar/people';
-import { useFaceUrl } from '../avatar/useFaceUrl';
 import type { Camera } from '../camera/useCamera';
-import type { Profile } from '../room/room';
-
-const CHOICES = [
-  { id: 'short', name: 'Short hair' },
-  { id: 'bun', name: 'Bun' },
-  { id: 'curls', name: 'Curls' },
-  { id: 'long', name: 'Long hair' },
-  { id: 'cap', name: 'Cap' },
-  { id: 'beanie', name: 'Beanie' },
-  { id: 'face', name: 'Your face' },
-];
+import type { SavedAvatar } from '../closet/closet';
+import type { Closet } from '../closet/useCloset';
+import { AvatarPicker } from '../dress/AvatarPicker';
+import { Dressed } from '../dress/Dressed';
+import { pickedFrom } from '../dress/wearing';
 
 interface Props {
   /** The room to join, or nothing when making a new one. */
   title?: string;
-  /** How they entered last time, for somebody signed in. */
-  last: { name: string | null; avatar: string | null } | null;
+  /** What somebody signed in was called last time. */
+  lastName: string;
+  closet: Closet;
   camera: Camera;
-  face: Blob | null;
-  onFace: (face: Blob | null) => void;
   /** Rejects with a Problem. */
-  onEnter: (profile: Profile) => Promise<void>;
+  onEnter: (name: string, avatar: SavedAvatar) => Promise<void>;
   onLeave: () => void;
 }
 
 /** The last stop before the room: who you are, and how you look. */
-export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: Props) {
+export function Enter({ title, lastName, closet, camera, onEnter, onLeave }: Props) {
   const [typed, setName] = useState<string | null>(null);
-  const [picked, setAvatar] = useState<string | null>(null);
+  const [id, setId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  // An account may only be known a moment after this opens, and never replaces what they chose themselves.
-  const name = typed ?? last?.name ?? '',
-    avatar = picked ?? last?.avatar ?? '';
+  // Last time's may only be known a moment after this opens, and never replace what they chose themselves.
+  const name = typed ?? lastName,
+    picked = pickedFrom(closet.all, id, closet.chosen);
   const nameWrong = problem?.field === 'name';
-  const faceUrl = useFaceUrl(face);
-  const making = avatar === 'face' && !face;
 
-  function choose(id: string) {
-    setAvatar(id);
+  function pick(next: string) {
+    setId(next);
     setProblem(null);
-    // The camera is only for making a face. Everybody else is asked in the room, if they want it.
-    if (id === 'face') camera.start();
-    else camera.stop();
   }
   function show(found: Problem) {
     setProblem(found);
@@ -60,12 +44,10 @@ export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: P
     event.preventDefault();
     if (busy) return;
     if (!name.trim()) return show(new Problem('Add your name.', 'name'));
-    if (!avatar) return show(new Problem('Pick an avatar.'));
-    if (making) return show(new Problem('Take a picture of your face, or pick another avatar.'));
     setProblem(null);
     setBusy(true);
     try {
-      await onEnter({ name, avatar });
+      await onEnter(name, picked);
     } catch (error) {
       setBusy(false);
       show(error instanceof Problem ? error : new Problem('You couldn’t enter the room. Try again.'));
@@ -82,23 +64,13 @@ export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: P
       <TopBar onLeave={onLeave} />
       <main className="enter-main">
         <div className="enter-stage">
-          {making ? (
-            <FaceMaker camera={camera} onFace={onFace} />
-          ) : (
-            <>
-              <div className="enter-person">
-                <Avatar look={lookOf(avatar)} face={faceUrl} walking={!!avatar} />
-              </div>
-              {avatar === 'face' && (
-                <>
-                  <button type="button" className="button" onClick={() => onFace(null)}>
-                    Take it again
-                  </button>
-                  <p className="hint">Your camera stays on in the room. You can turn it off there.</p>
-                </>
-              )}
-            </>
-          )}
+          <div className="enter-person">
+            <Dressed
+              look={picked.look}
+              picture={closet.faces.find((face) => face.id === picked.face)?.picture}
+              walking
+            />
+          </div>
         </div>
         <form className="enter" onSubmit={submit} noValidate>
           <h1>{title ? `Join ${title}` : 'Create your avatar'}</h1>
@@ -116,18 +88,7 @@ export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: P
             />
             {nameWrong && message}
           </div>
-          <fieldset className="options avatars" aria-describedby={problem && !nameWrong ? 'enter-problem' : undefined}>
-            <legend>Pick an avatar</legend>
-            {CHOICES.map(({ id, name: label }) => (
-              <label className="choice" key={id}>
-                <input type="radio" name="avatar" checked={avatar === id} onChange={() => choose(id)} />
-                <span>
-                  <Avatar look={lookOf(id)} face={faceUrl} />
-                  {label}
-                </span>
-              </label>
-            ))}
-          </fieldset>
+          <AvatarPicker closet={closet} camera={camera} picked={picked} onPick={pick} />
           {!nameWrong && message}
           <button type="submit" className="button primary big" disabled={busy}>
             {busy ? 'Entering…' : title ? 'Enter' : 'Create room'}

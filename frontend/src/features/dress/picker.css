@@ -1,0 +1,79 @@
+.picker {
+  display: grid;
+  gap: 14px;
+}
+.avatars .choice > span {
+  /* Six in a row, so that all of them leave the button below in sight. */
+  width: 70px;
+  height: 88px;
+}
+.avatars .avatar {
+  width: 44px;
+}
+/* The last tile: only a sign, with its name for screen readers and on hover. */
+.add {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 88px;
+  padding: 0;
+  font: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: 1.5px dashed var(--soft-ink);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.add:hover {
+  border-color: var(--ink);
+  background: var(--wash);
+}
+.picker .actions .button {
+  min-height: 44px;
+  width: auto;
+}
+.picker .hint {
+  min-height: 0;
+}
+.customize-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.room-look {
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100dvh - 24px);
+}
+.room-look[open] {
+  display: grid;
+  gap: 20px;
+}
+.room-look h2,
+.customize h2 {
+  font-size: 1.625rem;
+  letter-spacing: -0.02em;
+}
+.room-look-main {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 28px;
+}
+.room-look-person {
+  display: grid;
+  place-items: center;
+  padding: 32px 20px 20px;
+  background: var(--wash);
+  border-radius: 10px;
+}
+.room-look-person .avatar {
+  width: min(150px, 24dvh);
+}
+@media (max-width: 760px) {
+  .room-look-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -133,7 +133,3 @@ export const STARTERS: Readonly<Record<string, Look>> = {
 
 export const colourOf = (part: Part, id: string): string | undefined =>
   (OPTIONS[part] as readonly Option[]).find((option) => option.id === id)?.colour;
-
-/** Turns the short name that rooms still pass around into a look. */
-export const lookOf = (avatar: string): Look | undefined =>
-  avatar === 'face' ? { ...BASICS[0], ownFace: true } : STARTERS[avatar];

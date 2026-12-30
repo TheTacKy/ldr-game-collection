@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const KEEP = 'ldr-face';
 function kept(): string | null {
@@ -9,9 +9,10 @@ function kept(): string | null {
   }
 }
 
-/** Our own face, kept in this tab only, so that a reload doesn't lose it. */
+/** The face we wear in this room, kept in this tab only, so that a reload doesn't lose it. */
 export function useMyFace() {
   const [face, setFace] = useState<Blob | null>(null);
+  const latest = useRef<Blob | null>(null);
   useEffect(() => {
     const url = kept();
     if (url)
@@ -22,10 +23,12 @@ export function useMyFace() {
   }, []);
   const change = useCallback((next: Blob | null) => {
     setFace(next);
+    latest.current = next;
     try {
       if (!next) return sessionStorage.removeItem(KEEP);
       const reader = new FileReader();
       reader.onload = () => {
+        if (latest.current !== next) return; // Taken off again meanwhile.
         try {
           sessionStorage.setItem(KEEP, String(reader.result));
         } catch {

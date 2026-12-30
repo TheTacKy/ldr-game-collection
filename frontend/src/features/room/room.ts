@@ -1,9 +1,10 @@
 import { ask, Problem } from '../../shared/lib/api';
+import type { Look } from '../avatar/look';
 
 /** What somebody chose to be called and look like. */
 export interface Profile {
   name: string;
-  avatar: string;
+  look: Look;
 }
 
 /** A place in a room on the server. The key proves it's ours. */
@@ -55,6 +56,8 @@ export interface Person extends Profile {
   place: Point;
   /** The game they are standing still on. */
   at: string | null;
+  /** Choosing what to look like. No game starts meanwhile. */
+  dressing: boolean;
 }
 /** The room as it stands. */
 export interface News {
@@ -103,9 +106,9 @@ function forgetKey(code: string, key: string) {
   attempt(() => lastKey(code) === key && localStorage.removeItem(LAST_SEAT));
 }
 
-function toRoom({ code, title, you, host, name, avatar, floor, ice, key }: Entered): Room {
+function toRoom({ code, title, you, host, name, look, floor, ice, key }: Entered): Room {
   saveKey(code, key);
-  return { title, host, floor, ice, seat: { code, key, you }, profile: { name, avatar } };
+  return { title, host, floor, ice, seat: { code, key, you }, profile: { name, look } };
 }
 
 export async function createRoom(profile: Profile): Promise<Room> {
@@ -149,6 +152,13 @@ export async function knock(code: string): Promise<{ title: string; full: boolea
 export async function joinRoom(code: string, profile: Profile): Promise<Room> {
   const request = { method: 'POST', path: `${pathOf(code)}/people`, body: profile } as const;
   return toRoom(await ask<Entered>('You couldn’t enter the room.', request));
+}
+
+/** Changes how we look, for both to see. Gives back the room as it is from then on. */
+export async function changeLook(room: Room, look: Look): Promise<Room> {
+  const { code, key } = room.seat;
+  await ask('You couldn’t change your look.', { method: 'PUT', path: `${pathOf(code)}/look`, key, body: { look } });
+  return { ...room, profile: { ...room.profile, look } };
 }
 
 export function leaveRoom({ seat }: Room) {

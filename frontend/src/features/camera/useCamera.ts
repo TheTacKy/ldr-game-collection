@@ -59,7 +59,9 @@ async function reason(error: unknown): Promise<CameraState> {
  */
 export function useCamera(allowed: boolean) {
   const [on, setOn] = useState(wasOn);
-  const wanted = allowed && on;
+  /** On for a moment, to make a face. Nobody in the room sees that. */
+  const [borrowed, setBorrowed] = useState(false);
+  const wanted = allowed && (on || borrowed);
   useEffect(() => {
     try {
       sessionStorage.setItem(ON, on ? 'yes' : 'no');
@@ -144,6 +146,26 @@ export function useCamera(allowed: boolean) {
     setAttempt((n) => n + 1);
   }, []);
   const stopIt = useCallback(() => setOn(false), []);
-  return useMemo(() => ({ videoRef, state, track, start, stop: stopIt }), [state, track, start, stopIt]);
+  const running = state === 'ready' || state === 'starting';
+  const borrow = useCallback(() => {
+    setBorrowed(true);
+    if (!running) setAttempt((n) => n + 1);
+  }, [running]);
+  /** Turns it off again, unless it was already on. */
+  const giveBack = useCallback(() => setBorrowed(false), []);
+  return useMemo(
+    () => ({
+      videoRef,
+      state,
+      track,
+      /** The picture that the room may see. */
+      shown: on && state === 'ready' ? track : null,
+      start,
+      stop: stopIt,
+      borrow,
+      giveBack,
+    }),
+    [state, track, on, start, stopIt, borrow, giveBack],
+  );
 }
 export type Camera = ReturnType<typeof useCamera>;

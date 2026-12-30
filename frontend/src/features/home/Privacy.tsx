@@ -18,14 +18,27 @@ export function Privacy({ accounts, onClose }: { accounts: boolean; onClose: () 
       </div>
       <ul>
         <li>
-          Video, sound, photos and your own face go from one of you to the other. We never store them. If your networks
-          block that, a relay passes them on, still encrypted.
+          Video, sound and photos go from one of you to the other. We never store them. If your networks block that, a
+          relay passes them on, still encrypted.
         </li>
-        <li>Names, answers and drawings stay in our server’s memory while you play, and go when the room closes.</li>
+        <li>
+          If your avatar wears your own face, the cut-out picture goes straight to the other person too. Avatars and
+          faces you save stay in this browser until you delete them{accounts ? ', unless you have an account' : ''}.
+        </li>
+        <li>
+          Names, looks, answers and drawings stay in our server’s memory while you play, and go when the room closes.
+        </li>
         {accounts && (
           <li>
-            An account keeps your username, a scrambled password, and your name and avatar. You can delete it at any
-            time.
+            An account keeps your username, a scrambled password, your name and your saved avatars on our server. A
+            picture of your face only goes there if you choose “Save to my account”. Deleting a face, or your account,
+            deletes it from our server for good.
+          </li>
+        )}
+        {accounts && (
+          <li>
+            Faces you don’t save to your account stay in this browser after you sign out. The site doesn’t show them to
+            anybody else, but on a shared computer it’s best to delete them first.
           </li>
         )}
         <li>

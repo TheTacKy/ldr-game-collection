@@ -1,0 +1,231 @@
+.customize {
+  width: min(960px, calc(100vw - 32px));
+  max-width: none;
+  height: min(680px, calc(100dvh - 24px));
+  max-height: none;
+  padding: 20px 28px;
+  overflow: hidden;
+}
+/* The end row is always in sight. Only the section in the middle scrolls. */
+.customize[open] {
+  display: grid;
+  grid-template: 'title title' auto 'preview tabs' minmax(0, 1fr) 'end end' auto / 320px minmax(0, 1fr);
+  gap: 14px 28px;
+}
+.customize h2 {
+  grid-area: title;
+}
+.preview {
+  grid-area: preview;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  padding: 24px 12px 12px;
+  overflow: hidden;
+  background: var(--wash);
+  border-radius: 10px;
+}
+.preview .hint {
+  min-height: 3em;
+  text-align: center;
+}
+.preview-person {
+  position: relative;
+  width: min(230px, 38dvh);
+  aspect-ratio: 64 / 100;
+}
+.extra-handle {
+  position: absolute;
+  translate: -50% -50%;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  border: 1.5px dashed transparent;
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+}
+.extra-handle:hover {
+  border-color: var(--soft-ink);
+}
+.extra-handle[data-active] {
+  /* On top of the others, so that it can be picked up from under them. */
+  z-index: 1;
+  border: 2px dashed var(--ink);
+}
+.extra-handle:active {
+  cursor: grabbing;
+}
+.tabs {
+  grid-area: tabs;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.tab-list {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1.5px solid var(--line);
+}
+.tab-list button {
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 650;
+  color: var(--soft-ink);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1.5px;
+  cursor: pointer;
+}
+.tab-list button:hover {
+  color: var(--ink);
+}
+.tab-list button[aria-selected='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.tab-list button:focus-visible {
+  outline-offset: -3px;
+}
+.tab-panel {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  /* Room for the focus ring, which would be cut off at the edge. */
+  padding: 16px 6px;
+  overflow-y: auto;
+}
+.parts .choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 80px;
+}
+.parts .choice > span {
+  width: 64px;
+  height: 64px;
+}
+.parts .choice > .swatch {
+  height: 48px;
+}
+.parts .choice > small {
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.parts .choice input:checked ~ small {
+  font-weight: 700;
+}
+.part {
+  overflow: hidden;
+}
+.part img {
+  width: 44px;
+}
+.parts .add {
+  width: 64px;
+  height: 64px;
+}
+/* Shows a part of the drawing, which is much taller than the button. */
+.close-up {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+}
+.close-up .avatar {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 60px;
+}
+.close-up.is-clothes .avatar {
+  left: -6px;
+  top: -57px;
+  width: 72px;
+}
+.customize .chip {
+  display: grid;
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+}
+.place {
+  display: grid;
+  gap: 14px;
+}
+.sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 28px;
+}
+.sliders label {
+  font-weight: 650;
+}
+.sliders input {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+}
+.sliders input:focus-visible {
+  outline-offset: -3px;
+}
+.covered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  background: var(--wash);
+  border-radius: 8px;
+}
+.face-notes,
+.face-making {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.face-making {
+  justify-items: center;
+}
+.customize > .customize-end {
+  grid-area: end;
+}
+.customize > .customize-end > :first-child {
+  margin-right: auto;
+}
+.customize-end .problem {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .customize {
+    height: calc(100dvh - 24px);
+    padding: 16px;
+  }
+  .customize[open] {
+    grid-template: 'title' auto 'preview' auto 'tabs' minmax(0, 1fr) 'end' auto / minmax(0, 1fr);
+    gap: 10px;
+  }
+  .preview {
+    padding: 12px 12px 6px;
+  }
+  .preview-person {
+    width: min(120px, 18dvh);
+  }
+  .preview .hint {
+    min-height: 1.5em;
+    font-size: 0.875rem;
+  }
+  .sliders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .customize-end {
+    gap: 8px;
+  }
+}

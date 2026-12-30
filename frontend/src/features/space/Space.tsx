@@ -122,7 +122,7 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
                 <Walker
                   key={person.id}
                   name={nameOf(person, me)}
-                  avatar={person.avatar}
+                  look={person.look}
                   face={person.id === me ? myFace : theirFace}
                   place={where}
                   style={at(where)}

@@ -5,6 +5,11 @@ import { useMyFace } from '../features/avatar/useMyFace';
 import { Media } from '../features/camera/MediaControls';
 import { useCamera } from '../features/camera/useCamera';
 import { useMicrophone } from '../features/camera/useMicrophone';
+import { OfferDialog } from '../features/closet/OfferDialog';
+import type { SavedAvatar } from '../features/closet/closet';
+import { useCloset } from '../features/closet/useCloset';
+import { ChangeLook, DressingNote, RoomLook } from '../features/dress/RoomLook';
+import { pictureFor } from '../features/dress/wearing';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
 import { SCREENS } from '../features/games/screens';
@@ -12,7 +17,7 @@ import { nextShown, type Shown } from '../features/games/shown';
 import { Home } from '../features/home/Home';
 import { LostBanner } from '../features/room/LostBanner';
 import { RoomOver } from '../features/room/RoomOver';
-import { createRoom, joinRoom, leaveRoom, type Profile, type Room } from '../features/room/room';
+import { changeLook, createRoom, joinRoom, leaveRoom, type Profile, type Room } from '../features/room/room';
 import { useRejoin } from '../features/room/useRejoin';
 import { useRoom } from '../features/room/useRoom';
 import { Space } from '../features/space/Space';
@@ -37,9 +42,12 @@ export function App() {
   const [title, setTitle] = useState('');
   const account = useAccount();
   const [dialog, setDialog] = useState<AccountStep | null>(null);
+  const closet = useCloset(account.known, account.account);
+  /** The face being worn in this room. */
   const [face, setFace] = useMyFace();
+  const [dressing, setDressing] = useState(false);
   const [asking, setAsking] = useState(false);
-  const shared = useRoom(room, room?.profile.avatar === 'face' ? face : null);
+  const shared = useRoom(room, room?.profile.look.ownFace ? face : null);
   const { news, ending, setCamera, setMic } = shared;
   const now = useLatest({ screen, room, invite, ending });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
@@ -51,8 +59,7 @@ export function App() {
   if (shown !== lastShown) setShown(shown);
 
   const camera = useCamera(!!room || screen === 'enter');
-  const track = camera.state === 'ready' ? camera.track : null;
-  useEffect(() => setCamera(track), [track, setCamera]);
+  useEffect(() => setCamera(camera.shown), [camera.shown, setCamera]);
   const mic = useMicrophone(!!room);
   useEffect(() => setMic(mic.track), [mic.track, setMic]);
   const media = useMemo(() => ({ camera, mic }), [camera, mic]);
@@ -70,12 +77,20 @@ export function App() {
       setScreen('enter');
     });
   }, []);
-  const enter = async (profile: Profile) => {
+  /** Notes what they wear from now on, for a reload and for next time. */
+  const putOn = (avatar: SavedAvatar, picture: Blob | null, name: string) => {
+    setFace(picture);
+    closet.choose(avatar.id);
+    if (account.account) account.remember(name, avatar.id);
+  };
+  const enter = async (name: string, avatar: SavedAvatar) => {
+    const picture = pictureFor(avatar, closet.faces),
+      profile: Profile = { name, look: avatar.look };
     try {
       const made = await (invite ? joinRoom(invite, profile) : createRoom(profile));
       // They left while it was being made, so give the place up again.
       if (now.current.screen !== 'enter' || now.current.invite !== invite) return leaveRoom(made);
-      if (account.account) account.remember(made.profile);
+      putOn(avatar, picture, made.profile.name);
       showRoom(made);
     } catch (error) {
       if (now.current.screen !== 'enter') return;
@@ -86,6 +101,20 @@ export function App() {
     }
   };
 
+  const wear = async (avatar: SavedAvatar) => {
+    if (!room) return;
+    const picture = pictureFor(avatar, closet.faces);
+    setRoom(await changeLook(room, avatar.look));
+    putOn(avatar, picture, room.profile.name);
+  };
+  // A new tab gets their place back, but not the picture of their face. The closet still has it.
+  const chosen = closet.avatars.find(({ id }) => id === closet.chosen);
+  const chosenFace = closet.faces.find(({ id }) => id === chosen?.face)?.picture ?? null;
+  const bare = !!room?.profile.look.ownFace && !face;
+  useEffect(() => {
+    if (bare && chosenFace) setFace(chosenFace);
+  }, [bare, chosenFace, setFace]);
+
   /** Ends everything about this session, and shows the page for the current address. */
   const reset = useCallback(() => {
     const { room: old, ending: why } = now.current;
@@ -95,11 +124,13 @@ export function App() {
     slide(next === 'home' ? 'up' : 'down', () => {
       setAsking(false);
       setRoom(null);
+      setFace(null);
+      setDressing(false);
       setInvite(codeIn());
       setTitle('');
       setScreen(next);
     });
-  }, [now]);
+  }, [now, setFace]);
   const goHome = () => {
     history.replaceState(null, '', HOME);
     reset();
@@ -110,11 +141,18 @@ export function App() {
   };
   /** Somebody new is asked once whether they want an account. */
   const start = () => (account.available && !account.account ? setDialog('choose') : newRoom());
+  const removeAccount = async () => {
+    const id = account.account?.id;
+    await account.remove();
+    if (id) await closet.forget(id);
+  };
   const closeDialog = useCallback(() => setDialog(null), []);
   /** In a room, or still holding photos from one. */
   const inside = !!room && (!ending || !!shown);
   const askToLeave = () => (inside ? setAsking(true) : goHome());
   const stay = useCallback(() => setAsking(false), []);
+  const openLook = useCallback(() => setDressing(true), []);
+  const closeLook = useCallback(() => setDressing(false), []);
 
   // Pressing Back again, while it's asking, goes through.
   useBackButton(inside && !asking ? addressOf(room) : null, () => setAsking(true), reset);
@@ -135,7 +173,7 @@ export function App() {
       )}
       {dialog && (
         <AccountDialog
-          handle={account}
+          handle={{ ...account, remove: removeAccount }}
           start={dialog}
           onGuest={() => {
             closeDialog();
@@ -152,14 +190,14 @@ export function App() {
       {screen === 'enter' && (
         <Enter
           title={invite ? title : undefined}
-          last={account.account}
+          lastName={account.account?.name ?? ''}
+          closet={closet}
           camera={camera}
-          face={face}
-          onFace={setFace}
           onEnter={enter}
           onLeave={goHome}
         />
       )}
+      {closet.offer && !dialog && !room && screen !== 'arrive' && <OfferDialog closet={closet} />}
       {screen === 'room' && room && ending && !shown && <RoomOver ending={ending} onNew={newRoom} />}
       <Media value={media}>
         {inside &&
@@ -176,7 +214,13 @@ export function App() {
               onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
             />
           ) : (
-            <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
+            <ChangeLook value={openLook}>
+              <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
+              <DressingNote shared={shared} />
+              {dressing && !ending && (
+                <RoomLook shared={shared} closet={closet} camera={camera} onWear={wear} onClose={closeLook} />
+              )}
+            </ChangeLook>
           ))}
       </Media>
       {inside && !ending && <LostBanner shared={shared} />}
