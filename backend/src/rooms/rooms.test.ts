@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { newCode, readCode } from './codes.js';
 import { GAMES } from '../games/list.js';
 import { RoomError } from './errors.js';
+import { STARTERS } from './look.js';
 import { NEVER_CAME_MS } from './room.js';
 import { Rooms } from './rooms.js';
 import { beside, entrance, FLOOR } from './space.js';
@@ -34,8 +35,8 @@ function pass(ms: number) {
   clock = end;
 }
 const spot = (id: string) => FLOOR.spots.find((s) => s.id === id)!;
-const maya = { name: 'Maya', avatar: 'bun' };
-const leo = { name: 'Leo', avatar: 'cap' };
+const maya = { name: 'Maya', look: STARTERS.bun! };
+const leo = { name: 'Leo', look: STARTERS.cap! };
 const open = () => rooms.create(maya);
 type Seat = ReturnType<typeof open>;
 
@@ -89,20 +90,19 @@ test('everybody has a name and an avatar', () => {
     host = connect(seat);
   rooms.join(seat.code, leo);
   assert.deepEqual(
-    host.last('room')!.people.map((p: any) => [p.name, p.avatar]),
+    host.last('room')!.people.map((p: any) => [p.name, p.look]),
     [
-      ['Maya', 'bun'],
-      ['Leo', 'cap'],
+      ['Maya', STARTERS.bun],
+      ['Leo', STARTERS.cap],
     ],
   );
 });
 test('names are tidied, and unusable ones are refused', () => {
-  const named = (name: unknown, avatar: unknown = 'curls') => rooms.create({ name, avatar }).name;
+  const named = (name: unknown) => rooms.create({ name, look: STARTERS.curls }).name;
   assert.equal(named('  Mary \n Ann '), 'Mary Ann');
   assert.equal(named('💛'.repeat(20)), '💛'.repeat(20));
   assert.equal(named('<b>'), '<b>');
   for (const bad of ['', '   ', 'x'.repeat(21), null]) assert.throws(() => named(bad), refused(400, 'name'));
-  assert.throws(() => named('Maya', 'dragon'), refused(400));
   const seat = rooms.create(maya);
   assert.equal(rooms.join(seat.code, maya).name, 'Maya');
 });
@@ -427,4 +427,24 @@ test('everybody can see who has their microphone on, and a new connection starts
   host.receive({ type: 'mic', on: true });
   connect(seat);
   assert.deepEqual(mics(), [false, false]);
+});
+test('changing your look reaches the other person, and waits while a game is on', () => {
+  const { seat, host, guest } = together('photobooth');
+  const look = { ...STARTERS.long!, ownFace: true };
+  rooms.dress(seat.code, seat.key, { look });
+  assert.deepEqual(guest.last('room')!.people[0].look, look);
+  assert.deepEqual(rooms.resume(seat.code, seat.key).look, look);
+  assert.throws(() => rooms.dress(seat.code, 'wrong', { look }), refused(404));
+  assert.throws(() => rooms.dress(seat.code, seat.key, { look: 'bun' }), refused(400));
+  pass(3000);
+  assert.throws(() => rooms.dress(seat.code, seat.key, { look: STARTERS.bun }), refused(409));
+  assert.deepEqual(host.last('room')!.people[0].look, look);
+});
+test('no game starts while somebody is changing their look', () => {
+  const { host, guest } = together('photobooth');
+  guest.receive({ type: 'dressing', on: true });
+  assert.equal(host.last('room')!.people[1].dressing, true);
+  nothingStarts(host);
+  guest.receive({ type: 'dressing', on: false });
+  assert.ok(host.last('room')!.soon);
 });

@@ -33,15 +33,15 @@ test('the session is a cookie that scripts cannot read', async () => {
   assert.equal(made.status, 201);
   const cookie = made.headers.get('set-cookie')!;
   for (const part of ['HttpOnly', 'SameSite=Lax', 'Secure', 'Path=/api']) assert.ok(cookie.includes(part), part);
-  assert.deepEqual(await made.json(), { username: 'maya', name: null, avatar: null });
+  assert.equal(((await made.json()) as any).username, 'maya');
   const mine = cookieOf(made);
-  assert.equal((await send('PUT', '/look', { name: 'Maya', avatar: 'bun' }, mine)).status, 204);
+  assert.equal((await send('PUT', '/look', { name: 'Maya', avatar: 'basic-2' }, mine)).status, 204);
   const { account } = (await (await send('GET', '', undefined, `other=1; ${mine}`)).json()) as any;
-  assert.deepEqual([account.name, account.avatar], ['Maya', 'bun']);
+  assert.deepEqual([account.name, account.avatar], ['Maya', 'basic-2']);
   assert.match((await send('DELETE', '/session', undefined, mine)).headers.get('set-cookie')!, /Max-Age=0/);
   assert.equal(((await (await send('GET', '', undefined, mine)).json()) as any).account, null);
   assert.equal((await send('POST', '/session', maya)).status, 200);
-  assert.equal((await send('PUT', '/look', { name: 'Maya', avatar: 'bun' })).status, 401);
+  assert.equal((await send('PUT', '/look', { name: 'Maya', avatar: 'basic-2' })).status, 401);
 });
 test('guessing passwords is slowed down', async () => {
   const tries = await Promise.all(

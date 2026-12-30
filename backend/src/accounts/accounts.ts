@@ -1,7 +1,9 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { RoomError } from '../rooms/errors.js';
-import { asObject, type Profile } from '../rooms/input.js';
+import { asObject, readName } from '../rooms/input.js';
+import { Closet, isSavedId, type SavedAvatar } from './closet.js';
+import { prepare } from './schema.js';
 
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const USERNAME = /^[a-z0-9_]{3,20}$/i;
@@ -11,11 +13,17 @@ const PASSWORD_MAX = 128;
 const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 export interface Account {
+  /** Random, and never used again. Browsers keep what belongs to this account under it. */
+  id: string;
   username: string;
-  /** How they last entered a room, to fill in next time. */
+  /** How they last entered a room, to fill in next time: a name, and a saved avatar or one of the basic ones. */
   name: string | null;
   avatar: string | null;
+  avatars: SavedAvatar[];
+  /** The faces they asked us to keep. */
+  faces: string[];
 }
+const BASIC = /^basic-[12]$/;
 
 const slowHash = (password: string, salt: Uint8Array) =>
   new Promise<Buffer>((resolve, reject) =>
@@ -23,8 +31,9 @@ const slowHash = (password: string, salt: Uint8Array) =>
   );
 const quickHash = (token: string) => createHash('sha256').update(token).digest();
 
-/** Optional accounts. They hold a username, a password hash and how somebody likes to look, and nothing else. */
+/** Optional accounts. They hold a username, a password hash, somebody's saved avatars, and the faces they asked us to keep. */
 export class Accounts {
+  readonly closet: Closet;
   private db: DatabaseSync;
   /** Compared against when there's no such person, so that the answer takes just as long. */
   private nobody = { salt: randomBytes(16), hash: randomBytes(32) };
@@ -34,23 +43,8 @@ export class Accounts {
     private now: () => number = Date.now,
   ) {
     this.db = new DatabaseSync(file);
-    this.db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA foreign_keys = ON;
-      CREATE TABLE IF NOT EXISTS accounts (
-        id INTEGER PRIMARY KEY,
-        username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-        salt BLOB NOT NULL,
-        hash BLOB NOT NULL,
-        name TEXT,
-        avatar TEXT
-      ) STRICT;
-      CREATE TABLE IF NOT EXISTS sessions (
-        token BLOB PRIMARY KEY,
-        account INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-        until INTEGER NOT NULL
-      ) STRICT;
-    `);
+    prepare(this.db);
+    this.closet = new Closet(this.db);
   }
 
   async signUp(input: unknown) {
@@ -63,8 +57,8 @@ export class Accounts {
     const salt = randomBytes(16),
       hash = await slowHash(password, salt);
     const { changes, lastInsertRowid } = this.db
-      .prepare('INSERT INTO accounts (username, salt, hash) VALUES (?, ?, ?) ON CONFLICT DO NOTHING')
-      .run(username.trim(), salt, hash);
+      .prepare('INSERT INTO accounts (username, salt, hash, key) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
+      .run(username.trim(), salt, hash, randomUUID());
     if (!changes) throw new RoomError(409, 'That username is taken.', 'username');
     return this.open(Number(lastInsertRowid));
   }
@@ -87,17 +81,25 @@ export class Accounts {
     const id = this.idOf(token);
     if (id === null) return null;
     return {
-      ...this.db.prepare('SELECT username, name, avatar FROM accounts WHERE id = ?').get(id),
+      ...this.db.prepare('SELECT key AS id, username, name, avatar FROM accounts WHERE id = ?').get(id),
+      avatars: this.closet.avatars(id),
+      faces: this.closet.faces(id),
     } as unknown as Account;
   }
-
-  /** Keeps how they entered a room. A face is never stored, so that choice isn't either. */
-  remember(token: string | undefined, { name, avatar }: Profile): boolean {
+  /** The row that this session belongs to, for its closet. */
+  owner(token: string | undefined): number {
     const id = this.idOf(token);
-    if (id === null) return false;
-    this.db.prepare('UPDATE accounts SET name = ? WHERE id = ?').run(name, id);
-    if (avatar !== 'face') this.db.prepare('UPDATE accounts SET avatar = ? WHERE id = ?').run(avatar, id);
-    return true;
+    if (id === null) throw new RoomError(401, 'You’re signed out. Sign in again first.');
+    return id;
+  }
+
+  /** Keeps how they entered a room. */
+  remember(token: string | undefined, input: unknown) {
+    const id = this.owner(token),
+      { name, avatar } = asObject(input);
+    if (!(isSavedId(avatar) || (typeof avatar === 'string' && BASIC.test(avatar))))
+      throw new RoomError(400, 'Pick an avatar.');
+    this.db.prepare('UPDATE accounts SET name = ?, avatar = ? WHERE id = ?').run(readName(name), avatar, id);
   }
 
   signOut(token: string | undefined) {
@@ -106,12 +108,15 @@ export class Accounts {
 
   remove(token: string | undefined) {
     const id = this.idOf(token);
-    if (id !== null) this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
+    if (id === null) return;
+    // Their sessions, avatars and faces go with it.
+    this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
+    this.closet.wipe();
   }
 
   /** For the tests: everything that is kept. */
   dump() {
-    return ['accounts', 'sessions'].map((table) => this.db.prepare(`SELECT * FROM ${table}`).all());
+    return ['accounts', 'sessions', 'avatars', 'faces'].map((table) => this.db.prepare(`SELECT * FROM ${table}`).all());
   }
   close() {
     this.db.close();

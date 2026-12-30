@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Accounts } from '../accounts/accounts.js';
 import { closed, RoomError } from '../rooms/errors.js';
 import { accountRoutes } from './account.js';
+import { closetRoutes } from './closet.js';
 import { iceServers } from './ice.js';
 import { Limiter, visitorAt } from './limiter.js';
 import { Rooms } from '../rooms/rooms.js';
@@ -17,6 +18,8 @@ const MAX_ENTRIES = 30;
 const ENTRIES_PER_MS = 60_000;
 /** Signing up or in, per visitor. */
 const MAX_SIGN_INS = 10;
+/** Saving and loading avatars and faces, per visitor. Opening the page may load eight faces. */
+const MAX_CLOSET = 120;
 
 function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
@@ -26,18 +29,22 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  // Browsers can't send this type from another site without asking first.
-  if (!req.headers['content-type']?.startsWith('application/json')) throw new RoomError(415, 'Send JSON.');
+async function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new RoomError(413, 'That request is too large.');
+    if (size > max) throw new RoomError(413, 'That request is too large.');
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  // Browsers can't send this type from another site without asking first.
+  if (!req.headers['content-type']?.startsWith('application/json')) throw new RoomError(415, 'Send JSON.');
+  const body = await readBody(req, MAX_BODY);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(body.toString('utf8'));
   } catch {
     throw new RoomError(400, 'That request couldn’t be read.');
   }
@@ -88,6 +95,16 @@ function routes(
       },
     ],
     [
+      /^\/api\/rooms\/([^/]+)\/look$/,
+      {
+        PUT: async (req, code) => {
+          admit(req);
+          rooms.dress(code, keyOf(req), await readJson(req));
+          return [204];
+        },
+      },
+    ],
+    [
       /^\/api\/rooms\/([^/]+)$/,
       {
         GET: async (req, code) => [200, seated(rooms.resume(code, keyOf(req)))],
@@ -114,6 +131,7 @@ export function createApp({ rooms = new Rooms(), accounts = null, behindProxy = 
   const site = siteDir ? createSite(siteDir) : null;
   const entries = new Limiter(MAX_ENTRIES, ENTRIES_PER_MS);
   const signIns = new Limiter(MAX_SIGN_INS, ENTRIES_PER_MS);
+  const closets = new Limiter(MAX_CLOSET, ENTRIES_PER_MS);
   const admitBy = (limiter: Limiter) => (req: IncomingMessage) => {
     const forwarded =
       behindProxy &&
@@ -127,6 +145,7 @@ export function createApp({ rooms = new Rooms(), accounts = null, behindProxy = 
   const table = [
     ...routes(rooms, admitBy(entries)),
     ...accountRoutes(accounts, { readJson, admit: admitBy(signIns), secure: behindProxy }),
+    ...closetRoutes(accounts, { readJson, readBody, admit: admitBy(closets) }),
   ];
 
   async function answer(req: IncomingMessage, res: ServerResponse) {
@@ -140,6 +159,7 @@ export function createApp({ rooms = new Rooms(), accounts = null, behindProxy = 
         return sendJson(res, 405, { error: 'Method not allowed' });
       }
       const [status, body] = await handler(req, match[1] ?? '', res);
+      if (body instanceof Uint8Array) return void res.writeHead(status, { 'content-length': body.length }).end(body);
       return body === undefined ? void res.writeHead(status).end() : sendJson(res, status, body);
     }
     if (path.startsWith('/api/rooms/')) throw closed();

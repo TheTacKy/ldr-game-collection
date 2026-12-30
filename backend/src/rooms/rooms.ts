@@ -1,6 +1,6 @@
 import { newCode, readCode } from './codes.js';
 import { closed, RoomError } from './errors.js';
-import { readProfile } from './input.js';
+import { asObject, readLook, readProfile } from './input.js';
 import { Room, type Later, type Line } from './room.js';
 
 const MAX_ROOMS = 1000;
@@ -42,6 +42,11 @@ export class Rooms {
   resume(code: string, key: string) {
     const { room, person } = this.find(code, key);
     return { ...room.seat(person), here: !!person.line };
+  }
+
+  dress(code: string, key: string, input: unknown) {
+    const { room, person } = this.find(code, key);
+    room.dress(person, readLook(asObject(input).look));
   }
 
   /** The room closes when its host leaves. */

@@ -17,7 +17,9 @@ const refused =
 test('signing up signs you in, and signing in again works whatever the capitals', async () => {
   const { accounts } = setUp();
   const { token, account } = await accounts.signUp(maya);
-  assert.deepEqual(account, { username: 'Maya_27', name: null, avatar: null });
+  const { id, ...rest } = account;
+  assert.match(id, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(rest, { username: 'Maya_27', name: null, avatar: null, avatars: [], faces: [] });
   assert.deepEqual(accounts.who(token), account);
   const again = await accounts.signIn({ ...maya, username: ' maya_27 ' });
   assert.notEqual(again.token, token);
@@ -39,13 +41,16 @@ test('usernames and passwords are checked, and each username is used once', asyn
   assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
   await assert.rejects(accounts.signUp(maya), refused(409, 'username'));
 });
-test('it remembers how you like to look, but never that your face was used', async () => {
+test('it remembers how you entered, for next time', async () => {
   const { accounts } = setUp();
   const { token } = await accounts.signUp(maya);
-  accounts.remember(token, { name: 'Maya', avatar: 'curls' });
-  assert.deepEqual(accounts.who(token), { username: 'Maya_27', name: 'Maya', avatar: 'curls' });
-  accounts.remember(token, { name: 'May', avatar: 'face' });
-  assert.deepEqual(accounts.who(token), { username: 'Maya_27', name: 'May', avatar: 'curls' });
+  accounts.remember(token, { name: ' Maya ', avatar: 'basic-2' });
+  const now = accounts.who(token)!;
+  assert.deepEqual([now.name, now.avatar], ['Maya', 'basic-2']);
+  for (const avatar of ['bun', 'basic-3', '', null, 7])
+    assert.throws(() => accounts.remember(token, { name: 'Maya', avatar }), refused(400));
+  assert.throws(() => accounts.remember(token, { name: '', avatar: 'basic-1' }), refused(400, 'name'));
+  assert.throws(() => accounts.remember('nobody', { name: 'Maya', avatar: 'basic-1' }), refused(401));
 });
 test('signing out, waiting too long and deleting the account all end it', async () => {
   const { accounts, pass } = setUp();

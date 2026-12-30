@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { connect, type AddressInfo } from 'node:net';
 import { WebSocket } from 'ws';
+import { STARTERS } from '../rooms/look.js';
 import { createApp } from './server.js';
 
 /** The test runner catches what would end a real server, so crashes are noted here. */
@@ -16,6 +17,8 @@ before(async () => {
 });
 after(() => close());
 
+const MAYA = JSON.stringify({ name: 'Maya', look: STARTERS.bun });
+const LEO = JSON.stringify({ name: 'Leo', look: STARTERS.cap });
 const json = { 'content-type': 'application/json' };
 const create = (body: string) => fetch(`${base}/api/rooms`, { method: 'POST', headers: json, body });
 
@@ -32,24 +35,30 @@ test('unreadable, oversized and wrongly typed requests are refused', async () =>
   assert.equal((await fetch(`${base}/api/rooms`, { method: 'POST', body: 'name=x' })).status, 415);
 });
 test('a room can be made, joined, resumed and left over HTTP', async () => {
-  const seat = (await (await create('{"name":"Maya","avatar":"bun"}')).json()) as {
+  const seat = (await (await create(MAYA)).json()) as {
     code: string;
     key: string;
   };
   const room = `${base}/api/rooms/${seat.code}`,
     auth = { authorization: `Bearer ${seat.key}` };
-  const join = () => fetch(`${room}/people`, { method: 'POST', headers: json, body: '{"name":"Leo","avatar":"cap"}' });
+  const join = () => fetch(`${room}/people`, { method: 'POST', headers: json, body: LEO });
   const door = await fetch(`${room}/door`);
   assert.deepEqual([door.status, await door.json()], [200, { title: 'Maya’s room', full: false }]);
   assert.equal((await join()).status, 201);
   assert.equal((await fetch(room, { headers: auth })).status, 200);
+  const dress = (look: unknown, headers = {}) =>
+    fetch(`${room}/look`, { method: 'PUT', headers: { ...json, ...headers }, body: JSON.stringify({ look }) });
+  assert.equal((await dress(STARTERS.long, auth)).status, 204);
+  assert.equal((await dress(STARTERS.long)).status, 404);
+  const wrong = await dress({ ...STARTERS.long, hair: 'dragon' }, auth);
+  assert.deepEqual([wrong.status, await wrong.json()], [400, { error: 'Pick an avatar.', field: null }]);
   assert.equal((await fetch(room)).status, 404);
   assert.equal((await fetch(room, { method: 'PATCH', headers: auth })).status, 405);
   assert.equal((await fetch(room, { method: 'DELETE', headers: auth })).status, 204);
   assert.equal((await join()).status, 404);
 });
 test('the live connection needs the right key', async () => {
-  const seat = (await (await create('{"name":"Maya","avatar":"bun"}')).json()) as {
+  const seat = (await (await create(MAYA)).json()) as {
     code: string;
     key: string;
   };
@@ -80,15 +89,14 @@ test('one visitor cannot use up every room', async () => {
   const other = createApp();
   await new Promise<void>((done) => other.server.listen(0, '127.0.0.1', done));
   const url = `http://127.0.0.1:${(other.server.address() as AddressInfo).port}/api/rooms`;
-  const make = async () =>
-    (await fetch(url, { method: 'POST', headers: json, body: '{"name":"Maya","avatar":"bun"}' })).status;
+  const make = async () => (await fetch(url, { method: 'POST', headers: json, body: MAYA })).status;
   const answers = await Promise.all(Array.from({ length: 40 }, make));
   assert.equal(answers.filter((status) => status === 201).length, 30);
   assert.equal(answers.filter((status) => status === 429).length, 10);
   other.close();
 });
 test('a message nested too deeply to pass on ends that connection, not the server', async () => {
-  const seat = (await (await create('{"name":"Maya","avatar":"bun"}')).json()) as {
+  const seat = (await (await create(MAYA)).json()) as {
     code: string;
     key: string;
   };

@@ -3,6 +3,7 @@ import { shuffled, type Game, type Table } from '../games/game.js';
 import { GAMES } from '../games/list.js';
 import { RoomError } from './errors.js';
 import { asObject, readStep, type Profile } from './input.js';
+import type { Look } from './look.js';
 import { beside, entrance, FLOOR, spotAt, type Point } from './space.js';
 
 /** How long either person's place is held once their connection drops. Any longer, and they'd just make a new room. */
@@ -35,6 +36,8 @@ interface Person extends Profile {
   place: Point;
   /** The game they are standing still on. */
   at: string | null;
+  /** Choosing what to look like, so no game should start under them. */
+  dressing: boolean;
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest();
@@ -61,13 +64,13 @@ export class Room {
   ) {}
 
   /** Adds a person. Only they ever see the returned key. */
-  enter({ name, avatar }: Profile) {
+  enter({ name, look }: Profile) {
     if (this.people.length >= SEATS) throw new RoomError(409, 'This room is full.');
     const key = randomBytes(24).toString('base64url');
     const person: Person = {
       id: randomUUID(),
       name,
-      avatar,
+      look,
       keyHash: hash(key),
       host: !this.people.length,
       line: null,
@@ -77,6 +80,7 @@ export class Room {
       mic: false,
       place: entrance(this.people.length),
       at: null,
+      dressing: false,
     };
     this.people.push(person);
     this.tellEveryone();
@@ -100,16 +104,23 @@ export class Room {
       you: person.id,
       host: person.host,
       name: person.name,
-      avatar: person.avatar,
+      look: person.look,
       floor: FLOOR,
     };
+  }
+
+  /** Changes how somebody looks, for both to see. */
+  dress(person: Person, look: Look) {
+    if (this.game) throw new RoomError(409, 'You can change your look after this game.');
+    person.look = look;
+    this.tellEveryone();
   }
 
   connect(person: Person, line: Line) {
     // The same seat opened in a second tab: the newest one wins, and the other must not fight back.
     person.line?.send({ type: 'replaced' });
     person.line?.close();
-    Object.assign(person, { line, session: person.session + 1, camera: false, mic: false });
+    Object.assign(person, { line, session: person.session + 1, camera: false, mic: false, dressing: false });
     this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'back');
@@ -117,7 +128,7 @@ export class Room {
 
   disconnect(person: Person, line: Line) {
     if (person.line !== line) return;
-    Object.assign(person, { line: null, awaySince: this.now(), camera: false, mic: false });
+    Object.assign(person, { line: null, awaySince: this.now(), camera: false, mic: false, dressing: false });
     this.consider();
     this.tellEveryone();
     this.game?.play.playerChanged(person.id, 'away');
@@ -186,6 +197,10 @@ export class Room {
       case 'mic':
         person.mic = message.on === true;
         return this.tellEveryone();
+      case 'dressing':
+        person.dressing = message.on === true;
+        this.consider();
+        return this.tellEveryone();
       case 'play':
         if (message.visit === this.game?.visit) this.game?.play.receive(person.id, asObject(message.message));
         return;
@@ -242,7 +257,9 @@ export class Room {
     const [first] = this.people;
     if (this.game || this.people.length < 2 || !first?.at) return null;
     const spot = FLOOR.spots.find((s) => s.id === first.at);
-    const fits = this.people.every((p) => p.line && p.at === first.at && (p.camera || !spot?.needsCameras));
+    const fits = this.people.every(
+      (p) => p.line && !p.dressing && p.at === first.at && (p.camera || !spot?.needsCameras),
+    );
     return spot && fits ? spot.id : null;
   }
   /** Starts or stops the countdown to match where everybody is. Returns whether that changed anything. */
@@ -294,11 +311,11 @@ export class Room {
 
   private tellEveryone() {
     const people = this.people.map((person) => {
-      const { id, name, avatar, host, line, session, camera, mic, place, at } = person;
+      const { id, name, look, host, line, session, camera, mic, place, at, dressing } = person;
       return {
         id,
         name,
-        avatar,
+        look,
         host,
         here: !!line,
         session,
@@ -307,6 +324,7 @@ export class Room {
         mic,
         place,
         at,
+        dressing,
       };
     });
     const message = {

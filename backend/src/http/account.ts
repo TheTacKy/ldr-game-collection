@@ -1,11 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SESSION_MS, type Accounts } from '../accounts/accounts.js';
-import { RoomError } from '../rooms/errors.js';
-import { readProfile } from '../rooms/input.js';
 import type { Handler } from './server.js';
 
 const COOKIE = 'ldr-session';
-const tokenOf = (req: IncomingMessage) =>
+export const tokenOf = (req: IncomingMessage) =>
   new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)`).exec(req.headers.cookie ?? '')?.[1];
 
 interface Tools {
@@ -66,8 +64,7 @@ export function accountRoutes(
       /^\/api\/account\/look$/,
       {
         PUT: async (req) => {
-          const look = readProfile(await readJson(req));
-          if (!accounts.remember(tokenOf(req), look)) throw new RoomError(401, 'Sign in first.');
+          accounts.remember(tokenOf(req), await readJson(req));
           return [204];
         },
       },
