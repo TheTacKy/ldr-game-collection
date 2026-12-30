@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GAMES } from '../games/list.js';
+import { STARTERS } from './look.js';
 import { AWAY_MS, Room, type Line } from './room.js';
 
 /** The same "random" numbers every time, so that a failure can be repeated. */
@@ -60,7 +61,7 @@ function play(id: string, seed: number, steps: number) {
     },
   );
   const people = ['Maya', 'Leo'].map((name) => {
-    const { you, key } = room.enter({ name, avatar: 'bun' });
+    const { you, key } = room.enter({ name, look: STARTERS.bun! });
     return { id: you, person: room.find(key)!, line: null as Line | null, state: null as any, visit: 0 };
   });
   type Someone = (typeof people)[number];
