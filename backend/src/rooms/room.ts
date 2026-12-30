@@ -170,11 +170,13 @@ export class Room {
       case 'walk': {
         const step = !this.game && readStep(message, FLOOR);
         if (!step) return;
-        const { place, still } = step,
+        const { place, still, to } = step,
           at = still ? (spotAt(place)?.id ?? null) : null,
           moved = at !== person.at;
         Object.assign(person, { place, at });
-        for (const p of this.people) if (p !== person) p.line?.send({ type: 'walk', id: person.id, ...place });
+        // Only passed on, never kept: whoever joins later hears it with the next step, if the walk is still on.
+        const walk = { type: 'walk', id: person.id, ...place, ...(to && { to }) };
+        for (const p of this.people) if (p !== person) p.line?.send(walk);
         // Steps come many times a second, so the whole room is only sent when something else changes.
         if (this.consider() || moved) this.tellEveryone();
         return;
