@@ -75,7 +75,6 @@ export const OPTIONS = {
   ],
   bottomColour: CLOTH,
   extra: [
-    { id: 'none', name: 'Nothing' },
     { id: 'glasses', name: 'Glasses' },
     { id: 'cap', name: 'Cap' },
     { id: 'beanie', name: 'Beanie' },
@@ -84,23 +83,45 @@ export const OPTIONS = {
   ],
 } as const satisfies Record<string, readonly Option[]>;
 
-export type Part = keyof typeof OPTIONS;
-/** What somebody looks like. With `ownFace`, their own cut-out head goes on the same body. */
-export type Look = Record<Part, string> & { ownFace: boolean };
+export type Kind = keyof typeof OPTIONS;
+/** The parts that somebody has exactly one of. */
+export type Part = Exclude<Kind, 'extra'>;
 
+/** Something worn. Its place is measured from where it normally sits, in the units of the drawing (64 by 100). */
+export interface Extra {
+  id: string;
+  x: number;
+  y: number;
+  /** 1 is its normal size. */
+  size: number;
+  /** In degrees, clockwise. */
+  tilt: number;
+}
+export const EXTRA_LIMITS = { count: 3, x: 40, y: 60, size: [0.5, 2], tilt: 180 } as const;
+
+/** What somebody looks like. With `ownFace`, their own cut-out head replaces the drawn hair and face. */
+export type Look = Record<Part, string> & { extras: readonly Extra[]; ownFace: boolean };
+
+const worn = (id: string): Extra => ({ id, x: 0, y: 0, size: 1, tilt: 0 });
 const person = (
   skin: string,
   hair: string,
   hairColour: string,
   topColour: string,
   bottomColour: string,
-  extra = 'none',
+  ...extras: string[]
 ): Look => ({
   ...{ skin, hair, hairColour, face: 'smile', top: 'tee', topColour },
-  ...{ bottom: 'trousers', bottomColour, extra, ownFace: false },
+  ...{ bottom: 'trousers', bottomColour, extras: extras.map(worn), ownFace: false },
 });
 
-/** Ready-made people to start from, under the ids that older accounts remember. */
+/** The two everybody has, in the same plain clothes. New people start as the first, and new avatars from it. */
+export const BASICS: readonly [Look, Look] = [
+  person('peach', 'short', 'brown', 'cream', 'navy'),
+  person('peach', 'bob', 'brown', 'cream', 'navy'),
+];
+
+/** The first avatars, under the ids that older accounts remember. */
 export const STARTERS: Readonly<Record<string, Look>> = {
   short: person('peach', 'short', 'brown', 'blue', 'navy'),
   bun: person('fair', 'bun', 'chestnut', 'coral', 'purple'),
@@ -115,4 +136,4 @@ export const colourOf = (part: Part, id: string): string | undefined =>
 
 /** Turns the short name that rooms still pass around into a look. */
 export const lookOf = (avatar: string): Look | undefined =>
-  avatar === 'face' ? { ...STARTERS.short!, ownFace: true } : STARTERS[avatar];
+  avatar === 'face' ? { ...BASICS[0], ownFace: true } : STARTERS[avatar];

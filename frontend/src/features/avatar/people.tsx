@@ -107,7 +107,9 @@ export function Avatar({ look, face, walking, left }: Props) {
                   </g>
                   <path d="M32 42c2 3.6 7 3.6 9 0" />
                   {style?.front(hair)}
-                  {EXTRAS[look.extra]}
+                  {look.extras.map(({ id }) => (
+                    <g key={id}>{EXTRAS[id]}</g>
+                  ))}
                 </>
               )}
             </g>
