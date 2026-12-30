@@ -21,11 +21,11 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
+Open http://localhost:5174.
 
 | Command             | What it does                                    |
 | ------------------- | ----------------------------------------------- |
-| `npm run dev`       | Runs the site (5173) and the room server (3001) |
+| `npm run dev`       | Runs the site (5174) and the room server (3001) |
 | `npm test`          | Runs all tests                                  |
 | `npm run typecheck` | Checks types                                    |
 | `npm run build`     | Builds both for production                      |
