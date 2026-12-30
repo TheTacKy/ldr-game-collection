@@ -37,6 +37,18 @@ test('a pair is yours and you go again', () => {
   assert.deepEqual([state().cards[0].by, state().cards[1].by, state().turn, state().up], [first, first, first, []]);
   assert.ok(state().cards[0].face);
 });
+test('the same card can’t be its own pair, whatever it is called', () => {
+  const { state, turn } = setUp();
+  const first = state().turn;
+  turn(first, 0);
+  for (const card of ['0', [0], 'length', -0.5]) turn(first, card);
+  assert.deepEqual([state().up, state().cards[0].by], [[0], null]);
+});
+test('nothing but a card can be turned over, or every room on the server could be spoiled', () => {
+  const { state, turn } = setUp();
+  for (const card of ['__proto__', 'constructor', 'map']) turn(state().turn, card);
+  assert.deepEqual([state().up, 'by' in Array.prototype], [[], false]);
+});
 test('two different cards are shown for a moment, then the other person has a turn', () => {
   const { state, turn, pass } = setUp();
   const first = state().turn,
