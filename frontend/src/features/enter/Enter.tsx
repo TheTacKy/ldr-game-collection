@@ -2,12 +2,21 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Problem } from '../../shared/lib/api';
 import { TopBar } from '../../shared/ui/TopBar';
 import { FaceMaker } from '../avatar/FaceMaker';
-import { Avatar, LOOKS } from '../avatar/people';
+import { lookOf } from '../avatar/look';
+import { Avatar } from '../avatar/people';
 import { useFaceUrl } from '../avatar/useFaceUrl';
 import type { Camera } from '../camera/useCamera';
 import type { Profile } from '../room/room';
 
-const CHOICES = [...LOOKS.map(({ id, name }) => ({ id, name })), { id: 'face', name: 'Your face' }];
+const CHOICES = [
+  { id: 'short', name: 'Short hair' },
+  { id: 'bun', name: 'Bun' },
+  { id: 'curls', name: 'Curls' },
+  { id: 'long', name: 'Long hair' },
+  { id: 'cap', name: 'Cap' },
+  { id: 'beanie', name: 'Beanie' },
+  { id: 'face', name: 'Your face' },
+];
 
 interface Props {
   /** The room to join, or nothing when making a new one. */
@@ -78,7 +87,7 @@ export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: P
           ) : (
             <>
               <div className="enter-person">
-                <Avatar id={avatar} face={faceUrl} walking={!!avatar} />
+                <Avatar look={lookOf(avatar)} face={faceUrl} walking={!!avatar} />
               </div>
               {avatar === 'face' && (
                 <>
@@ -113,7 +122,7 @@ export function Enter({ title, last, camera, face, onFace, onEnter, onLeave }: P
               <label className="choice" key={id}>
                 <input type="radio" name="avatar" checked={avatar === id} onChange={() => choose(id)} />
                 <span>
-                  <Avatar id={id} face={faceUrl} />
+                  <Avatar look={lookOf(id)} face={faceUrl} />
                   {label}
                 </span>
               </label>
