@@ -1,5 +1,5 @@
 import { EXTRA_LIMITS, OPTIONS, type Extra, type Look } from '../avatar/look';
-import { adjust, isFull, nameOfExtra, NORMAL, reach, toggle } from './extras';
+import { adjust, isFull, nameOfExtra, normalPlace, reach, toggle } from './extras';
 import { Part } from './Part';
 
 interface Props {
@@ -24,7 +24,7 @@ export function Accessories({ look, active, onActive, onExtras }: Props) {
     full = isFull(extras),
     chosen = extras.find((extra) => extra.id === active) ?? extras.at(-1);
   function change(id: string) {
-    const next = toggle(extras, id);
+    const next = toggle(extras, id, look.ownFace);
     onExtras(next);
     onActive(next.length > extras.length ? id : (next.at(-1)?.id ?? null));
   }
@@ -43,7 +43,7 @@ export function Accessories({ look, active, onActive, onExtras }: Props) {
             <label className="choice" key={id}>
               <input type="checkbox" checked={on} disabled={full && !on} onChange={() => change(id)} />
               <span className="part">
-                <Part look={{ ...look, ownFace: false, extras: [{ id, ...NORMAL }] }} />
+                <Part look={{ ...look, ownFace: false, extras: [{ id, ...normalPlace(id, false) }] }} />
               </span>
               <small>{name}</small>
             </label>
@@ -66,7 +66,7 @@ export function Accessories({ look, active, onActive, onExtras }: Props) {
             <button
               type="button"
               className="button small"
-              onClick={() => onExtras(adjust(extras, chosen.id, NORMAL))}
+              onClick={() => onExtras(adjust(extras, chosen.id, normalPlace(chosen.id, look.ownFace)))}
               aria-label={`Reset ${nameOfExtra(chosen.id).toLowerCase()}`}
             >
               Reset

@@ -4,8 +4,8 @@ export type Ending = 'closed' | 'removed' | 'replaced';
 /** What the room server sends. */
 export type RoomMessage =
   | ({ type: 'room' } & News)
-  /** Somebody else took a step. */
-  | ({ type: 'walk'; id: string } & Point)
+  /** Somebody else took a step, perhaps on the way `to` a game. */
+  | ({ type: 'walk'; id: string; to?: Point } & Point)
   /** For the game being played, which knows what it means. */
   | { type: 'play'; visit: number; message: GameMessage }
   | { type: 'signal'; from: string; data: unknown }

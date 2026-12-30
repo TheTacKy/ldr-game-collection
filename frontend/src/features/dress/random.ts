@@ -1,5 +1,5 @@
 import { EXTRA_LIMITS, OPTIONS, type Look, type Option, type Part } from '../avatar/look';
-import { NORMAL } from './extras';
+import { normalPlace } from './extras';
 
 /** Somebody new, made by chance. Whether they wear their own face stays as it was. */
 export function randomLook({ ownFace }: Look, random: () => number = Math.random): Look {
@@ -14,7 +14,7 @@ export function randomLook({ ownFace }: Look, random: () => number = Math.random
   const extras = Array.from({ length: count }, () => {
     const id = one(left);
     left.splice(left.indexOf(id), 1);
-    return { id, ...NORMAL };
+    return { id, ...normalPlace(id, ownFace) };
   });
   return { ...picked, extras, ownFace };
 }

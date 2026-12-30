@@ -1,8 +1,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Extra, Look } from '../avatar/look';
 import { Dressed } from './Dressed';
-import { EXTRA_BOXES } from './extraBoxes';
-import { adjust, nameOfExtra, nudge } from './extras';
+import { adjust, boxOf, nameOfExtra, nudge } from './extras';
 
 /** The size of the drawing that every place is measured in. */
 const WIDTH = 64;
@@ -52,8 +51,7 @@ export function Preview({ look, picture, active, onActive, onExtras }: Props) {
       <div className="preview-person" ref={layer}>
         <Dressed look={look} picture={picture} />
         {look.extras.map((extra) => {
-          const box = EXTRA_BOXES[extra.id];
-          if (!box) return null;
+          const box = boxOf(extra.id);
           return (
             <button
               type="button"
@@ -65,8 +63,8 @@ export function Preview({ look, picture, active, onActive, onExtras }: Props) {
               style={{
                 left: `${((box.x + extra.x) / WIDTH) * 100}%`,
                 top: `${((box.y + extra.y) / HEIGHT) * 100}%`,
-                width: `${((box.w * extra.size) / WIDTH) * 100}%`,
-                height: `${((box.h * extra.size) / HEIGHT) * 100}%`,
+                width: `${((box.width * extra.size) / WIDTH) * 100}%`,
+                height: `${((box.height * extra.size) / HEIGHT) * 100}%`,
                 rotate: `${extra.tilt}deg`,
               }}
               onPointerDown={(e) => grab(e, extra)}

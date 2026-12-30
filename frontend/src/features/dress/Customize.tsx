@@ -8,6 +8,7 @@ import type { SavedAvatar } from '../closet/closet';
 import type { Closet } from '../closet/useCloset';
 import { Accessories } from './Accessories';
 import { Choices } from './Choices';
+import { refit } from './extras';
 import { Faces } from './Faces';
 import { Part } from './Part';
 import { Preview } from './Preview';
@@ -45,7 +46,11 @@ export function Customize({ title, start, closet, camera, onSaved, onClose }: Pr
   useEffect(() => ref.current?.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus(), [ref]);
 
   const wear = (id: string | null) =>
-    setDraft((old) => ({ ...old, face: id, look: { ...old.look, ownFace: id !== null } }));
+    setDraft((old) => {
+      const ownFace = id !== null,
+        extras = ownFace === old.look.ownFace ? old.look.extras : refit(old.look.extras, ownFace);
+      return { ...old, face: id, look: { ...old.look, extras, ownFace } };
+    });
   const pick = (part: LookPart) => (id: string) => setDraft((old) => ({ ...old, look: { ...old.look, [part]: id } }));
   const setExtras = (extras: readonly Extra[]) => setDraft((old) => ({ ...old, look: { ...old.look, extras } }));
   const place = (id: string | null) => {
@@ -107,7 +112,7 @@ export function Customize({ title, start, closet, camera, onSaved, onClose }: Pr
           <>
             {covered}
             {choices('Hair', 'hair')}
-            {choices('Hair colour', 'hairColour')}
+            {look.hair !== 'none' && choices('Hair colour', 'hairColour')}
           </>
         )}
         {tab === 'face' && (
@@ -120,8 +125,13 @@ export function Customize({ title, start, closet, camera, onSaved, onClose }: Pr
           <>
             {choices('Top', 'top', 'clothes')}
             {choices('Top colour', 'topColour')}
-            {choices('Bottoms', 'bottom', 'clothes')}
-            {choices('Bottoms colour', 'bottomColour')}
+            {look.top === 'dress' ? (
+              <p className="hint">A dress is worn without trousers, shorts or a skirt.</p>
+            ) : (
+              choices('Bottoms', 'bottom', 'clothes')
+            )}
+            {look.top === 'overalls' && <p className="hint">Overalls are one colour from top to bottom.</p>}
+            {look.top !== 'dress' && look.top !== 'overalls' && choices('Bottoms colour', 'bottomColour')}
           </>
         )}
         {tab === 'extras' && <Accessories look={look} active={active} onActive={setActive} onExtras={setExtras} />}

@@ -28,7 +28,7 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
   const { floor } = room,
     { spots } = floor;
   const { news, places, me, send, toLocal } = shared;
-  const { place, walkTo } = useWalk(shared, floor);
+  const { here, path, walkTo } = useWalk(shared, floor);
   const people = news?.people ?? [];
   const other = people.find((p) => p.id !== me);
   const myFace = useFaceUrl(face),
@@ -49,6 +49,7 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
           people.findIndex((p) => p.id === me),
         ),
       ),
+      true,
     );
   const walkHere = (e: MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -116,20 +117,21 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
             );
           })}
           {people.map((person) => {
-            const where = person.id === me ? place : places[person.id];
+            const mine = person.id === me,
+              place = places[person.id];
             return (
-              where && (
-                <Walker
-                  key={person.id}
-                  name={nameOf(person, me)}
-                  look={person.look}
-                  face={person.id === me ? myFace : theirFace}
-                  place={where}
-                  style={at(where)}
-                  other={person.id !== me}
-                  away={!person.here}
-                />
-              )
+              <Walker
+                key={person.id}
+                name={nameOf(person, me)}
+                look={person.look}
+                face={mine ? myFace : theirFace}
+                start={person.place}
+                where={() => (mine ? here() : place) ?? person.place}
+                path={mine ? path : (place?.path ?? null)}
+                floor={floor}
+                other={!mine}
+                away={!person.here}
+              />
             );
           })}
         </div>

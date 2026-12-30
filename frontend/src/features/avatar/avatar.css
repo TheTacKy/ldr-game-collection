@@ -1,50 +1,151 @@
+/* How much somebody walks, from standing (0) to in full stride (1). A number, so that it can ease in and out. */
+@property --stride {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 .avatar {
+  --stride: 0;
   overflow: visible;
+  transition: --stride 0.26s ease-out;
 }
-.avatar.is-left {
-  transform: scaleX(-1);
+.avatar.is-walking {
+  --stride: 1;
 }
-.avatar.is-left .own-face {
-  transform: scaleX(-1);
+
+/* Both turn over the same time, so their own face narrows with the body but never shows mirrored. */
+.avatar .turn,
+.avatar .unturned {
   transform-origin: 32px 0;
+  transition: transform 0.2s ease-in-out;
+}
+.avatar.is-left .turn,
+.avatar.is-left .unturned {
+  transform: scaleX(-1);
+}
+
+/* Drawn faces, and the glasses on them, look where they are going, and at you when they stand. */
+.avatar .features {
+  transform: translateX(calc(var(--stride) * 2.5px));
+}
+.avatar .upper {
+  transform-origin: 32px 78px;
+}
+.avatar .head {
+  transform-origin: 32px 52px;
+}
+.avatar .eyes {
+  transform-origin: 32px 36px;
 }
 /* Each limb swings from where it joins the body. */
-.avatar .leg {
-  transform-origin: 32px 73px;
+.avatar .leg.near {
+  transform-origin: 26.7px 74px;
 }
-.avatar .arm {
-  transform-origin: 32px 58px;
+.avatar .leg.far {
+  transform-origin: 37.3px 74px;
 }
-.avatar.is-walking .leg.near,
-.avatar.is-walking .arm.far {
-  animation: swing 0.52s infinite ease-in-out;
+.avatar .arm.near {
+  transform-origin: 22.5px 56px;
 }
-.avatar.is-walking .leg.far,
-.avatar.is-walking .arm.near {
-  animation: swing 0.52s -0.26s infinite ease-in-out;
+.avatar .arm.far {
+  transform-origin: 41.5px 56px;
 }
-.avatar.is-walking .upper {
-  animation: bob 0.26s infinite alternate ease-in-out;
+
+.avatar.is-moving .leg {
+  animation: step 0.56s infinite;
+}
+.avatar.is-moving .arm {
+  animation: swing 0.56s infinite ease-in-out;
+}
+.avatar.is-moving .leg.far,
+.avatar.is-moving .arm.far {
+  animation-delay: -0.28s;
+}
+.avatar.is-moving .upper {
+  animation: bounce 0.28s infinite;
+}
+.avatar.is-moving .head {
+  animation: sway 0.56s infinite ease-in-out;
+}
+/* Pushed back at an even pace while it carries, then lifted and brought forward. */
+@keyframes step {
+  0%,
+  100% {
+    transform: rotate(calc(var(--stride) * -27deg));
+    animation-timing-function: linear;
+  }
+  50% {
+    transform: rotate(calc(var(--stride) * 27deg));
+    animation-timing-function: ease-in-out;
+  }
+  75% {
+    transform: translateY(calc(var(--stride) * -3.5px)) rotate(calc(var(--stride) * 4deg));
+    animation-timing-function: ease-in-out;
+  }
 }
 @keyframes swing {
   0%,
   100% {
-    transform: rotate(-26deg);
+    transform: rotate(calc(var(--stride) * 25deg));
   }
   50% {
-    transform: rotate(26deg);
+    transform: rotate(calc(var(--stride) * -25deg));
   }
 }
-@keyframes bob {
-  from {
-    transform: translateY(0) rotate(-1.5deg);
+/* Lowest with both feet down, and leaning a little into the walk throughout. */
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(calc(var(--stride) * 0.8px)) rotate(calc(var(--stride) * 4deg));
+    animation-timing-function: ease-out;
   }
-  to {
-    transform: translateY(-2.5px) rotate(1.5deg);
+  50% {
+    transform: translateY(calc(var(--stride) * -2.4px)) rotate(calc(var(--stride) * 4deg));
+    animation-timing-function: ease-in;
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(calc(var(--stride) * -3.5deg));
+  }
+  50% {
+    transform: rotate(calc(var(--stride) * -0.5deg));
+  }
+}
+
+.avatar:not(.is-moving, .is-still) .upper {
+  animation: breathe calc(3.6s * var(--pace)) calc(3.6s * var(--start)) infinite ease-in-out;
+}
+.avatar:not(.is-still) .eyes {
+  animation: blink calc(5.2s * var(--pace)) calc(5.2s * var(--start)) infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.008, 0.985);
+  }
+}
+@keyframes blink {
+  0%,
+  95.5%,
+  100% {
+    transform: scaleY(1);
+  }
+  97.5% {
+    transform: scaleY(0.08);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .avatar.is-walking * {
-    animation: none;
+  .avatar {
+    --stride: 0 !important;
+  }
+  .avatar,
+  .avatar * {
+    transition: none !important;
+    animation: none !important;
   }
 }

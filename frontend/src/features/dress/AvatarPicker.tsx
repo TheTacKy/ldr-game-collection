@@ -55,7 +55,7 @@ export function AvatarPicker({ closet, camera, picked, onPick, onSaved }: Props)
               onChange={() => choose(id)}
             />
             <span>
-              <Dressed look={look} picture={closet.faces.find((saved) => saved.id === face)?.picture} />
+              <Dressed still look={look} picture={closet.faces.find((saved) => saved.id === face)?.picture} />
             </span>
           </label>
         ))}

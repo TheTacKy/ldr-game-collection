@@ -401,6 +401,23 @@ test('positions reach the other person and nonsense is ignored', () => {
   host.walk(100, 100);
   assert.equal(guest.inbox.length, playing);
 });
+test('where a walk leads goes along with its steps, and is not kept for whoever comes later', () => {
+  const { host, guest, seat, other } = pair();
+  const going = (to: unknown, x = 100) => host.receive({ type: 'walk', x, y: 100, still: false, to });
+  going({ x: 300, y: 80, extra: 'no' });
+  assert.deepEqual(guest.last('walk'), { type: 'walk', id: seat.you, x: 100, y: 100, to: { x: 300, y: 80 } });
+  // A step still counts when what it says about the rest doesn't.
+  for (const [i, to] of [undefined, null, 'cards', { x: 300 }, { x: -1, y: 0 }, { x: 0, y: 441 }, [1, 2]].entries()) {
+    going(to, i);
+    assert.deepEqual(guest.last('walk'), { type: 'walk', id: seat.you, x: i, y: 100 });
+  }
+  going({ x: 300, y: 80 });
+  const back = connect(other);
+  assert.equal(JSON.stringify(back.inbox).includes('"to"'), false);
+  // Somebody who has stopped isn't going anywhere.
+  host.receive({ type: 'walk', x: 120, y: 100, still: true, to: { x: 300, y: 80 } });
+  assert.deepEqual(back.last('walk'), { type: 'walk', id: seat.you, x: 120, y: 100 });
+});
 test('steps do not send the whole room each time', () => {
   const { host, guest } = pair();
   const count = () => guest.inbox.filter((m) => m.type === 'room').length;
