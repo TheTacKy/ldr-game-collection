@@ -49,7 +49,6 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
           people.findIndex((p) => p.id === me),
         ),
       ),
-      true,
     );
   const walkHere = (e: MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -76,7 +75,9 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
             <p className="space-status" role="status">
               {starting ? `${starting.name} starts in ${seconds}` : statusLine(people, me, spots)}
             </p>
-            <p className="hint">Click a game or use the arrow keys to walk. Stand on a game together to start it.</p>
+            <p className="hint">
+              Click anywhere on the floor or use the arrow keys to walk. Stand on a game together to start it.
+            </p>
             {news && !other && <InviteButton code={room.seat.code} />}
             {room.host && other && (
               <ConfirmButton

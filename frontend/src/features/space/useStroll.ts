@@ -28,7 +28,7 @@ interface Stroll {
 export function useStroll(ref: RefObject<HTMLElement | null>, stroll: Stroll) {
   const [walking, setWalking] = useState(false);
   const [left, setLeft] = useState(false);
-  const [passed, setPassed] = useState(0);
+  const [progress, setProgress] = useState<{ path: Path | null; count: number }>({ path: null, count: 0 });
   const { path } = stroll;
   const dots = useMemo(() => (path ? dotsAlong(path) : []), [path]);
   const latest = useLatest({ ...stroll, dots });
@@ -59,7 +59,8 @@ export function useStroll(ref: RefObject<HTMLElement | null>, stroll: Stroll) {
         from = motion.current;
       if (way !== wasPath) {
         wasPath = way;
-        setPassed((reached = 0));
+        reached = 0;
+        setProgress({ path: way, count: 0 });
       }
       if (resting(from, to)) return setWalking(false);
       const now = calm.matches
@@ -70,11 +71,14 @@ export function useStroll(ref: RefObject<HTMLElement | null>, stroll: Stroll) {
       setWalking(Math.hypot(now.vx, now.vy) > WALKING);
       setLeft((wasLeft = facing(wasLeft, now.vx)));
       // Never fewer than before, so that no dot comes back.
-      if (way) setPassed((reached = Math.max(reached, passedBy(way, ahead, now))));
+      if (way) {
+        const count = Math.max(reached, passedBy(way, ahead, now));
+        if (count !== reached) setProgress({ path: way, count: (reached = count) });
+      }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [ref, latest]);
 
-  return { walking, left, dots, passed };
+  return { walking, left, dots, passed: progress.path === path ? progress.count : 0 };
 }

@@ -36,7 +36,10 @@ const DrawnHead = ({ skin, face, hair }: { skin: string; face: string; hair: Ret
     <Shape d={HEAD} fill={skin}>
       <Shade d="M14 45C20 50 44 50 50 45 46 50 39 52.5 32 52.5S18 50 14 45z" by={0.08} />
     </Shape>
-    <g className="features">{FACES[face] ?? FACES.smile}</g>
+    <g className="features">
+      <path d="M31 38.5Q32 39.3 33 38.5" stroke={LINE} strokeWidth="1.1" opacity="0.45" />
+      {FACES[face] ?? FACES.smile}
+    </g>
     {hair.front}
   </>
 );

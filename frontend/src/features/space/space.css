@@ -93,12 +93,6 @@
   fill: var(--ink);
   stroke: var(--surface);
   stroke-width: 1.5;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition:
-    opacity 0.16s,
-    transform 0.16s;
-  animation: dot-in 0.2s calc(var(--turn) * 16ms) backwards ease-out;
 }
 .path.is-other circle {
   fill: var(--surface);
@@ -107,13 +101,6 @@
 }
 .path circle[data-passed] {
   opacity: 0;
-  transform: scale(0.3);
-}
-@keyframes dot-in {
-  from {
-    opacity: 0;
-    transform: scale(0.3);
-  }
 }
 /* Its place on the floor is a transform, set for every picture drawn. */
 .walker {
@@ -155,11 +142,5 @@
   .space-side {
     grid-column: 1 / -1;
     padding: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .path circle {
-    transition: none;
-    animation: none;
   }
 }

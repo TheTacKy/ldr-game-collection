@@ -13,7 +13,7 @@ const LONGEST_STEP_MS = 100;
 interface Walk {
   place: Point | null;
   target: Point | null;
-  /** The walk to a game, which both people see as dots. Kept after arriving, until the next step. */
+  /** The walk to a clicked place, visible to both people. */
   path: Path | null;
   moving: boolean;
 }
@@ -91,12 +91,17 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
   }, [send, floorRef, lead]);
 
   const walkTo = useCallback(
-    (to: Point, toGame = false) => {
+    (to: Point) => {
       const { place: from } = walk.current;
+      if (from && from.x === to.x && from.y === to.y) return;
       walk.current.target = to;
-      lead(toGame && from ? { from, to } : null);
+      lead(from ? { from, to } : null);
+      if (from) {
+        walk.current.moving = true;
+        send({ type: 'walk', ...from, still: false, to });
+      }
     },
-    [lead],
+    [lead, send],
   );
   const here = useCallback(() => walk.current.place, []);
   return { here, path, walkTo };

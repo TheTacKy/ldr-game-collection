@@ -11,8 +11,12 @@ it('dots lead from beside somebody to where they are going, evenly', () => {
   for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0]!);
   expect(gaps[0]).toBeGreaterThan(15);
 });
-it('a walk of almost nothing has no dots', () => {
+it('standing still has no dots, and even a short walk marks its destination', () => {
   expect(dotsAlong({ from: path.to, to: path.to })).toEqual([]);
+  const to = { x: 110, y: 100 };
+  expect(dotsAlong({ from: path.from, to })).toEqual([to]);
+  expect(passedBy({ from: path.from, to }, [to], path.from)).toBe(0);
+  expect(passedBy({ from: path.from, to }, [to], to)).toBe(1);
 });
 it('dots are gone once passed, and all of them on arriving', () => {
   const dots = dotsAlong(path);

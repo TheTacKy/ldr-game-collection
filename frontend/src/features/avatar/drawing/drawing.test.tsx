@@ -20,6 +20,12 @@ it('every option has its own drawing', () => {
     expect(new Set(shapes).size).toBe(shapes.length);
   }
 });
+it('drawn eyes use solid matte shapes without white highlights', () => {
+  for (const { id } of OPTIONS.face) {
+    const svg = renderToStaticMarkup(<svg>{FACES[id]}</svg>);
+    expect(svg).not.toMatch(/<(?:circle|ellipse)[^>]*fill="#fff"/);
+  }
+});
 it('an extra moves, grows and turns about its own middle', () => {
   const { x, y, width, height } = EXTRA_BOXES.flower!,
     cx = x + width / 2,

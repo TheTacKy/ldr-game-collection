@@ -9,10 +9,7 @@ const EYE_Y = 35;
 
 const Eye = ({ x }: { x: number }) => (
   <g>
-    <ellipse cx={x} cy={EYE_Y} rx="4.1" ry="5.2" fill={INK} />
-    <ellipse cx={x} cy={EYE_Y + 2.6} rx="2.5" ry="1.7" fill="#8a5a4a" opacity="0.75" />
-    <circle cx={x - 1.3} cy={EYE_Y - 1.9} r="1.65" fill="#fff" />
-    <circle cx={x + 1.6} cy={EYE_Y + 1.3} r="0.8" fill="#fff" />
+    <ellipse cx={x} cy={EYE_Y} rx="2.7" ry="3.8" fill={INK} />
   </g>
 );
 const Line = ({ d }: { d: string }) => <path d={d} stroke={INK} strokeWidth="1.8" />;
@@ -120,11 +117,7 @@ export const FACES: Readonly<Record<string, ReactNode>> = {
       <Brows d="M19.5 28.5C21 27 23 26.3 25 26.5M39 26.5C41 26.3 43 27 44.5 28.5" />
       <Eyes>
         {[LEFT, RIGHT].map((x) => (
-          <g key={x}>
-            <ellipse cx={x} cy={EYE_Y} rx="4.1" ry="4.8" fill={INK} />
-            <circle cx={x + 1.1} cy={EYE_Y - 1.9} r="1.5" fill="#fff" />
-            <ellipse cx={x} cy={EYE_Y + 2} rx="2.3" ry="1.6" fill="#c98a78" />
-          </g>
+          <ellipse key={x} cx={x} cy={EYE_Y + 0.5} rx="2.5" ry="3.1" fill={INK} />
         ))}
       </Eyes>
       <Line d="M28.6 42C29.6 43.8 31.4 43.8 32 42.2 32.6 43.8 34.4 43.8 35.4 42" />
