@@ -1,7 +1,5 @@
-import type { Point } from '../room/room';
+/** Units a second. Slower than this across says nothing about where somebody is going. */
+const SURE = 40;
 
-/** Which way somebody looks after a step: the way they went, or as before when they only went up or down. */
-export function facing(wasLeft: boolean, from: Point, to: Point): boolean {
-  const across = to.x - from.x;
-  return Math.abs(across) < 0.5 ? wasLeft : across < 0;
-}
+/** Which way somebody looks: the way they are going, or as before when that is only up or down. */
+export const facing = (wasLeft: boolean, across: number): boolean => (Math.abs(across) < SURE ? wasLeft : across < 0);

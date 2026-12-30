@@ -1,42 +1,37 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { Point } from '../room/room';
-import { facing } from './facing';
+import { useRef } from 'react';
+import type { Path } from '../room/places';
+import type { Floor, Point } from '../room/room';
+import { PathDots } from '../space/PathDots';
+import { useStroll } from '../space/useStroll';
 import { lookOf } from './look';
 import { Avatar } from './people';
-
-/** Longer than the gap between two steps from the other side, so their legs don't stutter. */
-const STOPPED_MS = 160;
 
 interface Props {
   name: string;
   avatar: string;
   face?: string;
-  place: Point;
-  style: CSSProperties;
-  /** Somebody else, whose steps arrive in small jumps. */
+  /** Where they are first drawn. */
+  start: Point;
+  /** Where they are by now. */
+  where: () => Point;
+  /** The game they are walking to, if they clicked one. */
+  path: Path | null;
+  floor: Floor;
   other: boolean;
   away: boolean;
 }
 
-/** Somebody on the floor. Their legs move whenever their place does. */
-export function Walker({ name, avatar, face, place, style, other, away }: Props) {
-  const last = useRef(place);
-  const [walking, setWalking] = useState(false);
-  const [left, setLeft] = useState(false);
-  const { x, y } = place;
-  useEffect(() => {
-    const from = last.current;
-    last.current = { x, y };
-    if (from.x === x && from.y === y) return;
-    setLeft((was) => facing(was, from, { x, y }));
-    setWalking(true);
-    const timer = setTimeout(() => setWalking(false), STOPPED_MS);
-    return () => clearTimeout(timer);
-  }, [x, y]);
+/** Somebody on the floor, with the dots that lead to where they are going. */
+export function Walker({ name, avatar, face, start, where, path, floor, other, away }: Props) {
+  const body = useRef<HTMLDivElement>(null);
+  const { walking, left, dots, passed } = useStroll(body, { start, where, path, width: floor.width, other });
   return (
-    <div className={`walker${other ? ' is-other' : ''}`} data-away={away || undefined} style={style}>
-      <span className="walker-name">{name}</span>
-      <Avatar look={lookOf(avatar)} face={face} walking={walking} left={left} />
-    </div>
+    <>
+      {dots.length > 0 && <PathDots dots={dots} passed={passed} other={other} floor={floor} />}
+      <div ref={body} className={`walker${other ? ' is-other' : ''}`} data-away={away || undefined}>
+        <span className="walker-name">{name}</span>
+        <Avatar look={lookOf(avatar)} face={face} walking={walking} left={left} />
+      </div>
+    </>
   );
 }

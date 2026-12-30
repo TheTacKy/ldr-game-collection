@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LinkState } from '../connection/peer';
 import { Peers } from '../connection/peers';
 import { FACE_ROUND, PhotoInbox, type Presence } from '../connection/photoInbox';
-import type { News, Point, Room } from './room';
+import { settled, stepped, type Places } from './places';
+import type { News, Room } from './room';
 import { RoomLine, type Ending, type GameMessage } from './roomLine';
 
 type Listener = (message: GameMessage) => void;
@@ -21,7 +22,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
   /** The game being played, known as soon as the server says so. */
   const visit = useRef<number | null>(null);
   const [news, setNews] = useState<News | null>(null);
-  const [places, setPlaces] = useState<Record<string, Point>>({});
+  const [places, setPlaces] = useState<Places>({});
   /** Goes up on every new connection, after which older messages won't be answered. */
   const [connection, setConnection] = useState(0);
   /** Whether our own connection has dropped, and is being made again. */
@@ -61,10 +62,10 @@ export function useRoom(room: Room | null, face: Blob | null) {
         case 'room':
           visit.current = message.game?.visit ?? null;
           group.sync(message.people);
-          setPlaces(Object.fromEntries(message.people.map((p) => [p.id, p.place])));
+          setPlaces((now) => settled(now, message.people));
           return setNews(message);
         case 'walk':
-          return setPlaces((now) => ({ ...now, [message.id]: { x: message.x, y: message.y } }));
+          return setPlaces((now) => stepped(now, message));
         case 'play':
           // Late, from a game that has ended.
           if (message.visit !== visit.current) return;

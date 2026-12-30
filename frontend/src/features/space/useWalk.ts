@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Path } from '../room/places';
 import type { Floor, Point } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useLatest } from '../../shared/lib/useLatest';
@@ -9,10 +10,27 @@ const SEND_EVERY_MS = 50;
 /** After a pause, such as the tab being hidden, walk on from here instead of leaping ahead. */
 const LONGEST_STEP_MS = 100;
 
-/** Your own avatar. It moves at once here, and the other person hears about it. */
+interface Walk {
+  place: Point | null;
+  target: Point | null;
+  /** The walk to a game, which both people see as dots. Kept after arriving, until the next step. */
+  path: Path | null;
+  moving: boolean;
+}
+const step = ({ place, path, moving }: Walk) => ({
+  type: 'walk',
+  ...place,
+  still: !moving,
+  ...(moving && path && { to: path.to }),
+});
+
+/**
+ * Your own avatar. It moves at once here, and the other person hears about it. Its place changes with every picture
+ * drawn, so it isn't state: whoever draws it asks `here` instead.
+ */
 export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor) {
-  const [place, setPlace] = useState<Point | null>(null);
-  const walk = useRef({ place: null as Point | null, target: null as Point | null, moving: false });
+  const [path, setPath] = useState<Path | null>(null);
+  const walk = useRef<Walk>({ place: null, target: null, path: null, moving: false });
   const floorRef = useLatest(floor);
 
   // The server says where you start: at the entrance, where you were before a reload, or beside the last game.
@@ -20,14 +38,16 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
   useEffect(() => {
     if (!start || walk.current.place) return;
     walk.current.place = start;
-    setPlace(start);
   }, [start]);
 
   // Steps taken while the connection was lost never arrived.
   useEffect(() => {
-    const { place: here, moving } = walk.current;
-    if (here) send({ type: 'walk', ...here, still: !moving });
+    if (walk.current.place) send(step(walk.current));
   }, [connection, send]);
+
+  const lead = useCallback((path: Path | null) => {
+    if (walk.current.path !== path) setPath((walk.current.path = path));
+  }, []);
 
   useEffect(() => {
     const keys = new HeldKeys(window);
@@ -41,7 +61,10 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
         from = mine.place;
       last = now;
       if (!from) return;
-      if (keys.down.size) mine.target = null;
+      if (keys.down.size) {
+        mine.target = null;
+        lead(null);
+      }
       const to = keys.down.size
         ? stepBy(from, keys.down, ms, floorRef.current)
         : mine.target
@@ -51,25 +74,30 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
         if (!mine.moving || !ms) return;
         mine.moving = false;
         mine.target = null;
-        send({ type: 'walk', ...to, still: true });
+        send(step(mine));
         return;
       }
       mine.place = to;
       mine.moving = true;
-      setPlace(to);
       if (now - sent < SEND_EVERY_MS) return;
       sent = now;
-      send({ type: 'walk', ...to, still: false });
+      send(step(mine));
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       keys.close();
     };
-  }, [send, floorRef]);
+  }, [send, floorRef, lead]);
 
-  const walkTo = useCallback((to: Point) => {
-    walk.current.target = to;
-  }, []);
-  return { place, walkTo };
+  const walkTo = useCallback(
+    (to: Point, toGame = false) => {
+      const { place: from } = walk.current;
+      walk.current.target = to;
+      lead(toGame && from ? { from, to } : null);
+    },
+    [lead],
+  );
+  const here = useCallback(() => walk.current.place, []);
+  return { here, path, walkTo };
 }
