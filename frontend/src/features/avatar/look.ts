@@ -27,7 +27,7 @@ export const OPTIONS = {
     { id: 'tan', name: 'Tan', colour: '#bf8258' },
     { id: 'brown', name: 'Brown', colour: '#a86d48' },
     { id: 'deep', name: 'Deep', colour: '#8d5a3b' },
-    { id: 'ebony', name: 'Ebony', colour: '#5f3b28' },
+    { id: 'ebony', name: 'Ebony', colour: '#704734' },
   ],
   hair: [
     { id: 'short', name: 'Short' },
