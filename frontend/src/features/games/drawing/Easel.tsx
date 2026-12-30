@@ -44,17 +44,21 @@ export function Easel({ shared, state, mine, paused }: Props) {
   }, []);
 
   // Whoever watches always takes the server's drawing. Whoever draws is ahead of it, so only for a new page
-  // or a new connection.
+  // or a new connection, and then only once the server has answered: until that, `state` is from before it.
   const from = `${turn} ${connection}`,
-    taken = useRef('');
+    taken = useRef<{ from: string; turn: number; state: DrawingState } | null>(null);
   useEffect(() => {
-    if (mine && taken.current === from) return;
-    taken.current = from;
+    const had = taken.current;
+    if (mine && had && (had.from === from || (had.turn === turn && had.state === state))) {
+      had.state = state;
+      return;
+    }
+    taken.current = { from, turn, state };
     strokes.current = structuredClone(state.strokes);
     pen.current = null;
     waiting.current = [];
     show();
-  }, [state, mine, from, show]);
+  }, [state, mine, from, turn, show]);
 
   useEffect(
     () =>
@@ -82,6 +86,13 @@ export function Easel({ shared, state, mine, paused }: Props) {
     const timer = setInterval(flush, SEND_MS);
     return () => clearInterval(timer);
   }, [mine, flush]);
+
+  /** Undoes or clears. A line still being drawn ends first, or the rest of it would join the one before. */
+  const takeBack = (type: 'undo' | 'clear') => {
+    pen.current = null;
+    flush();
+    change({ type });
+  };
 
   const active = mine && !paused;
   const at = (e: PointerEvent<HTMLCanvasElement> | globalThis.PointerEvent, box: DOMRect) =>
@@ -148,10 +159,10 @@ export function Easel({ shared, state, mine, paused }: Props) {
               </label>
             ))}
           </fieldset>
-          <button type="button" className="button small" disabled={empty} onClick={() => change({ type: 'undo' })}>
+          <button type="button" className="button small" disabled={empty} onClick={() => takeBack('undo')}>
             Undo
           </button>
-          <button type="button" className="button small" disabled={empty} onClick={() => change({ type: 'clear' })}>
+          <button type="button" className="button small" disabled={empty} onClick={() => takeBack('clear')}>
             Clear
           </button>
           {full && <p role="status">The page is full. Undo or clear to keep drawing.</p>}

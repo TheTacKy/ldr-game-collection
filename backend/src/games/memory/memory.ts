@@ -53,7 +53,8 @@ export class MemoryMatch implements Game {
       Object.assign(this, { kind: null, cards: [], up: [] });
     } else if (type === 'turn' && from === this.turn && this.up.length < 2) {
       const index = card as number;
-      if (!this.cards[index] || this.cards[index].by || this.up.includes(index)) return;
+      // Names such as '0' or '__proto__' would find something too, and be written to.
+      if (!Number.isInteger(index) || !this.cards[index] || this.cards[index].by || this.up.includes(index)) return;
       this.up.push(index);
       const [first, second] = this.up.map((i) => this.cards[i]!);
       if (second && first!.face === second.face) {
