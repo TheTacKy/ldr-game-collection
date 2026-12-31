@@ -1,15 +1,38 @@
 import { useEffect, useRef } from 'react';
+import { drawSoon } from './drawSoon';
+import { paintGently } from './gently';
 import { Painter } from './painter';
 import type { Drawing } from './sheet';
 import { PAGE } from './strokes';
+import { useSteady } from './useSteady';
+
+/** One for all the finished pictures, because every painter keeps two whole pages. */
+let shared: Painter | undefined;
+
+/** The canvases that are painted to the end, by what's on them, so that the same picture isn't painted twice. */
+export const painted = new Map<string, HTMLCanvasElement>();
+export const keyOf = ({ strokes, from }: Drawing) => JSON.stringify([strokes, from?.strokes]);
 
 /** A finished drawing. */
-export function Picture({ drawing: { strokes, from }, label }: { drawing: Drawing; label: string }) {
+export function Picture({ drawing, label }: { drawing: Drawing; label: string }) {
+  const steady = useSteady(drawing);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (ctx) new Painter().draw(ctx, strokes, from?.strokes);
-  }, [strokes, from]);
+    const canvas = ref.current,
+      ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const gone = new AbortController(),
+      key = keyOf(steady),
+      { strokes, from } = steady;
+    drawSoon(async () => {
+      shared ??= new Painter();
+      if (await paintGently(shared, ctx, strokes, from?.strokes, gone.signal)) painted.set(key, canvas);
+    }, gone.signal);
+    return () => {
+      gone.abort();
+      painted.delete(key);
+    };
+  }, [steady]);
   return <canvas ref={ref} className="drawing-picture" {...PAGE} role="img" aria-label={label} />;
 }
 

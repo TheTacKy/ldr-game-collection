@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { useQuizSounds } from '../gameSounds';
 import { PackPicker } from '../packs/PackPicker';
 import type { GameProps } from '../screens';
 import { Answering } from './Answering';
@@ -21,6 +22,7 @@ export function Quiz({ shared, camera, onLeave }: GameProps) {
   const { me, news, play } = shared;
   const { other, theirName } = playersOf(news?.people ?? [], me);
   const question = useRef<HTMLHeadingElement>(null);
+  useQuizSounds(state);
   // The button that was pressed has gone, so the keyboard goes on from the question.
   useEffect(() => {
     if (document.activeElement === document.body) question.current?.focus();

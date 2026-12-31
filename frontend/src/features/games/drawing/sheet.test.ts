@@ -1,9 +1,10 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { SQUIGGLE } from './strokes';
-import { captionOf, layoutOf, worthKeeping, type Drawing } from './sheet';
+import { captionOf, composeSheet, layoutOf, worthKeeping, type Drawing } from './sheet';
 
 const names = (id: string) => ({ a: 'Maya', b: 'Leo' })[id] ?? '';
 const strokes = [{ ...SQUIGGLE, points: [1, 1] }];
+afterEach(() => vi.unstubAllGlobals());
 
 it('fits any number of drawings on one picture that a browser can make', () => {
   for (const count of [1, 2, 3, 8, 9, 40, 200]) {
@@ -24,4 +25,20 @@ it('says what each drawing is and who drew it', () => {
 it('leaves out pages where nothing was drawn', () => {
   const squiggle: Drawing = { prompt: null, by: 'a', strokes: [], from: { by: 'b', strokes } };
   expect(worthKeeping([{ prompt: 'ramen', by: 'a', strokes: [] }, squiggle])).toEqual([squiggle]);
+});
+it('stops drawing when nobody wants the picture any more', async () => {
+  const calls: string[] = [];
+  const ctx: any = new Proxy(
+    { getImageData: () => ({ data: new Uint8ClampedArray(4) }) },
+    { get: (it: any, name: string) => it[name] ?? (() => void calls.push(name)), set: () => true },
+  );
+  vi.stubGlobal('document', {
+    fonts: { ready: Promise.resolve() },
+    createElement: () => ({ getContext: () => ctx, toDataURL: () => 'data:image/jpeg;base64,' }),
+  });
+  const stop = new AbortController();
+  const sheet = composeSheet([{ prompt: 'ramen', by: 'a', strokes }], { a: 'Maya' }, stop.signal);
+  stop.abort();
+  await expect(sheet).rejects.toThrow('abort');
+  expect(calls).not.toContain('arc');
 });

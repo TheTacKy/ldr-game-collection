@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
+import { useTogetherSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { clock, useClock } from '../turns/useClock';
+import { BigPicture } from './BigPicture';
 import { Easel } from './Easel';
 import { creditOf, Picture } from './Picture';
 import type { Drawing } from './sheet';
@@ -42,6 +45,7 @@ export function DrawTogether({
   const seconds = useClock(shared, state);
   const drawing = phase === 'draw' || phase === 'squiggle',
     waiting = pressed.includes(me);
+  useTogetherSounds(state, seconds);
   const status =
     phase === 'ready'
       ? NAMES[way]
@@ -120,17 +124,32 @@ export function DrawTogether({
       )}
       {phase === 'show' && (
         <>
-          <ul className="gallery-pair">
-            {drawings?.map((d) => (
-              <li key={d.by}>
-                <Picture drawing={d} label={`${creditOf(d, who)}${d.prompt ? `: ${d.prompt}` : ''}`} />
-                <span>{creditOf(d, who)}</span>
-              </li>
-            ))}
-          </ul>
+          <Pair drawings={drawings ?? []} who={who} />
           {go(round < rounds ? 'Next one' : 'See them all')}
         </>
       )}
     </GameFrame>
+  );
+}
+
+/** The two finished pages side by side, each of which opens big. */
+function Pair({ drawings, who }: { drawings: Drawing[]; who: (id: string) => string }) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <>
+      <ul className="gallery-pair">
+        {drawings.map((d, i) => (
+          <li key={d.by}>
+            <button type="button" className="drawing-open" onClick={() => setOpen(i)}>
+              <Picture drawing={d} label={`${creditOf(d, who)}${d.prompt ? `: ${d.prompt}` : ''}`} />
+            </button>
+            <span>{creditOf(d, who)}</span>
+          </li>
+        ))}
+      </ul>
+      {open !== null && drawings[open] && (
+        <BigPicture drawings={drawings} at={open} who={who} onShow={setOpen} onClose={() => setOpen(null)} />
+      )}
+    </>
   );
 }
