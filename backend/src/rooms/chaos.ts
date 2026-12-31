@@ -36,7 +36,7 @@ const JUNK = [
 const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish resume',
-  four: 'drop again',
+  four: 'drop again size askBack answerBack',
   memory: 'pack set begin turn turn turn turn keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
   charades: TURNS,
@@ -115,7 +115,8 @@ function play(id: string, seed: number, steps: number) {
     if (id === 'four') {
       const [a, b] = people.map((p) => state.board.filter((owner: string) => owner === p.id).length);
       assert.ok(Math.abs(a! - b!) <= 1 && a! + b! === state.moves);
-      assert.equal(state.board.length, 42);
+      assert.equal(state.board.length, state.columns * state.rows);
+      assert.ok(known(state.asking) && !(state.asking && state.canAsk));
     }
     if (id === 'photobooth') assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
     if (id === 'quiz') {
@@ -150,7 +151,7 @@ function play(id: string, seed: number, steps: number) {
       index: or(s.index),
       number: or(s.number),
       round: or(s.round),
-      column: or(whole(7)),
+      column: or(whole(s.columns ?? 7)),
       card: or(pick(hidden.length ? hidden : [...Array(40).keys()])),
       length: or(pick(['quick', 'usual', 'long'])),
       answer: or(pick([...people.map((x) => x.id), 'Pizza', ' ', s.min, ...(s.choices ?? [])])),
@@ -166,6 +167,8 @@ function play(id: string, seed: number, steps: number) {
       layout: or('1x4'),
       strip: or({ layout: '2x2' }),
       change: or({ background: 'apart', place: { id: pick(people).id, x: random(), y: random(), size: 1 } }),
+      // Only for Four in a row, so that the other games get the same numbers as before.
+      ...(id === 'four' && { board: or(whole(5)), yes: or(random() < 0.5) }),
     };
   };
   const pass = (ms: number) => {

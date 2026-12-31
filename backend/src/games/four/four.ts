@@ -1,15 +1,21 @@
 import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
 
-export const COLUMNS = 7;
-export const ROWS = 6;
+/** Columns and rows of each board they can pick. */
+export const BOARDS = [
+  [7, 6],
+  [8, 7],
+  [8, 8],
+  [9, 7],
+  [9, 9],
+] as const;
 /** Whose piece is in each place, row by row from the top. */
 type Board = (string | null)[];
 
 /** The line of four or more through `cell`, or null. */
-export function winningLine(board: Board, cell: number): number[] | null {
+export function winningLine(board: Board, cell: number, columns: number, rows: number): number[] | null {
   const owner = board[cell],
-    column = cell % COLUMNS,
-    row = Math.floor(cell / COLUMNS);
+    column = cell % columns,
+    row = Math.floor(cell / columns);
   if (!owner) return null;
   for (const [dx, dy] of [
     [1, 0],
@@ -23,59 +29,127 @@ export function winningLine(board: Board, cell: number): number[] | null {
       for (let step = 1; ; step++) {
         const x = column + dx * way * step,
           y = row + dy * way * step;
-        if (x < 0 || x >= COLUMNS || y < 0 || y >= ROWS || board[y * COLUMNS + x] !== owner) break;
-        line.push(y * COLUMNS + x);
+        if (x < 0 || x >= columns || y < 0 || y >= rows || board[y * columns + x] !== owner) break;
+        line.push(y * columns + x);
       }
     if (line.length >= 4) return line;
   }
   return null;
 }
 
-/** Take turns dropping pieces. Four in a line wins, and the loser starts the next one. */
+/**
+ * Take turns dropping pieces. Four in a line wins, and the loser starts the next one.
+ * Whoever moved last may ask to have that move back.
+ */
 export class FourInARow implements Game {
-  private board: Board = Array(COLUMNS * ROWS).fill(null);
-  private moves = 0;
-  private last: number | null = null;
+  private columns: number = BOARDS[0][0];
+  private rows: number = BOARDS[0][1];
+  private board: Board = [];
+  /** Where each piece went, in order. */
+  private cells: number[] = [];
   private line: number[] = [];
   private winner: string | null = null;
   private starter: string;
   private turn: string;
+  /** Who is waiting to hear whether they may take their move back. */
+  private asking: string | null = null;
+  /** Whether the newest move has had its one question, or isn't new because a later one was taken back. */
+  private asked = false;
 
   constructor(private table: Table) {
     const players = table.players();
     this.starter = players[Math.floor(table.random() * players.length)]!.id;
     this.turn = this.starter;
+    this.clear();
   }
 
-  stateFor() {
-    const { board, moves, last, line, winner, turn } = this;
-    return { type: 'state', board, moves, last, line, winner, turn, full: moves === board.length };
+  stateFor(id: string) {
+    const { columns, rows, board, line, winner, turn, asking } = this;
+    const moves = this.cells.length,
+      last = this.cells.at(-1) ?? null,
+      canAsk = last !== null && !this.asked && board[last] === id;
+    const full = moves === board.length;
+    return { type: 'state', columns, rows, board, moves, last, line, winner, turn, full, asking, canAsk };
   }
-  playerChanged() {}
+  playerChanged(_: string, how: 'back' | 'away' | 'left') {
+    if (how !== 'left' || !this.asking) return;
+    this.asking = null;
+    tellEveryone(this.table, this);
+  }
 
-  receive(from: string, { type, column, move }: Record<string, unknown>) {
-    if (isPaused(this.table)) return;
-    const over = !!this.winner || this.moves === this.board.length;
-    if (type === 'again' && over) {
-      // After a draw, whoever didn't start the last one.
-      this.starter = this.other(this.winner ?? this.starter);
-      Object.assign(this, { board: Array(COLUMNS * ROWS).fill(null), moves: 0, last: null, line: [], winner: null });
-      this.turn = this.starter;
-      return tellEveryone(this.table, this);
+  receive(from: string, message: Record<string, unknown>) {
+    if (isPaused(this.table) || !this.take(from, message)) return;
+    tellEveryone(this.table, this);
+  }
+
+  /** Does what was sent, if it's allowed. Returns whether anything changed. */
+  private take(from: string, { type, column, move, board, yes }: Record<string, unknown>) {
+    const moves = this.cells.length,
+      over = !!this.winner || moves === this.board.length;
+    // `move` says which move they were looking at, so a late or double click can't count for another.
+    const current = move === moves;
+    if (type === 'answerBack') {
+      if (!current || !this.asking || from === this.asking || typeof yes !== 'boolean') return false;
+      if (yes) this.takeBack();
+      this.asking = null;
+      return true;
     }
-    // `move` says which move they were looking at, so a double click can't become two.
-    if (type !== 'drop' || over || from !== this.turn || move !== this.moves) return;
-    if (!Number.isInteger(column) || (column as number) < 0 || (column as number) >= COLUMNS) return;
-    let cell = (ROWS - 1) * COLUMNS + (column as number);
-    while (cell >= 0 && this.board[cell]) cell -= COLUMNS;
-    if (cell < 0) return;
+    // Nothing else happens until the question is answered.
+    if (this.asking) return false;
+    if (type === 'again' && over) {
+      this.restart();
+      return true;
+    }
+    if (!current) return false;
+    if (type === 'size' && (moves === 0 || over)) {
+      const size = typeof board === 'number' ? BOARDS[board] : undefined;
+      if (!size || (size[0] === this.columns && size[1] === this.rows)) return false;
+      [this.columns, this.rows] = size;
+      if (over) this.restart();
+      else this.clear();
+      return true;
+    }
+    if (type === 'askBack') {
+      const last = this.cells.at(-1);
+      if (last === undefined || this.asked || this.board[last] !== from) return false;
+      this.asking = from;
+      this.asked = true;
+      return true;
+    }
+    return type === 'drop' && !over && from === this.turn && this.drop(from, column);
+  }
+
+  private drop(from: string, column: unknown) {
+    if (!Number.isInteger(column) || (column as number) < 0 || (column as number) >= this.columns) return false;
+    let cell = (this.rows - 1) * this.columns + (column as number);
+    while (cell >= 0 && this.board[cell]) cell -= this.columns;
+    if (cell < 0) return false;
     this.board[cell] = from;
-    this.moves++;
-    this.last = cell;
-    this.line = winningLine(this.board, cell) ?? [];
+    this.cells.push(cell);
+    this.asked = false;
+    this.line = winningLine(this.board, cell, this.columns, this.rows) ?? [];
     if (this.line.length) this.winner = from;
     else this.turn = this.other(from);
-    tellEveryone(this.table, this);
+    return true;
+  }
+
+  private takeBack() {
+    this.board[this.cells.pop()!] = null;
+    this.turn = this.asking!;
+    this.winner = null;
+    this.line = [];
+  }
+
+  /** A new game, begun by whoever lost. After a draw, by whoever didn't start the last one. */
+  private restart() {
+    this.starter = this.other(this.winner ?? this.starter);
+    this.turn = this.starter;
+    this.clear();
+  }
+
+  private clear() {
+    this.board = Array(this.columns * this.rows).fill(null);
+    Object.assign(this, { cells: [], line: [], winner: null, asked: false });
   }
 
   private other(id: string) {

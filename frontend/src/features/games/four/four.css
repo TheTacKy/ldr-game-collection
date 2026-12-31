@@ -1,43 +1,68 @@
-.four-board {
-  /* As big as fits under the status on a laptop. */
-  width: min(100%, calc((100dvh - 180px) * 7 / 6));
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  padding: 10px;
-  overflow: hidden;
-  background: #2c4a63;
-  border-radius: 14px;
+.four-play {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
 }
-.four-board[data-over] {
-  width: min(100%, calc((100dvh - 250px) * 7 / 6));
+.four-board {
+  /* As big as fits under the status on a laptop, with a row above for the waiting piece. */
+  width: min(100%, calc((100dvh - 170px) * var(--columns) / (var(--rows) + 1)));
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  overflow: hidden;
 }
 .four-column {
   display: grid;
   gap: 8px;
-  padding: 5px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
   background: none;
   cursor: pointer;
 }
 .four-column[aria-disabled='true'] {
   cursor: default;
 }
-.four-column:not([aria-disabled='true']):hover {
-  background: rgb(255 255 255 / 0.18);
+.four-above {
+  display: block;
+  aspect-ratio: 1;
+  margin: 0 5px;
+}
+.four-holes {
+  display: grid;
+  gap: 8px;
+  padding: 10px 5px;
+  background: #2c4a63;
+}
+.four-column:first-child .four-holes {
+  border-radius: 14px 0 0 14px;
+}
+.four-column:last-child .four-holes {
+  border-radius: 0 14px 14px 0;
+}
+.four-column:not([aria-disabled='true']):hover .four-holes {
+  background: #4b6579;
 }
 .four-column:focus-visible {
-  outline-color: #fff;
-  outline-offset: -3px;
+  outline: none;
+}
+.four-column:focus-visible .four-holes {
+  outline: 3px solid #fff;
+  outline-offset: -4px;
 }
 .four-hole {
-  display: block;
+  display: grid;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--paper);
 }
+.four-hole > .piece {
+  grid-area: 1 / 1;
+}
 /* The two differ by a ring as well as by colour. */
 .piece {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -46,6 +71,30 @@
 }
 .piece[data-seat='1'] {
   background: radial-gradient(circle, #f0b429 0 28%, #1c1e20 29% 40%, #f0b429 41%);
+}
+/* A diamond on the newest piece: a shape, so colour isn't needed to find it. */
+.piece[data-last]::after {
+  content: '';
+  position: absolute;
+  inset: 39%;
+  background: #fff;
+  border: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+.piece[data-ghost] {
+  opacity: 0.35;
+}
+/* Where your piece would go, in the column pointed at or focused. */
+.piece[data-waiting],
+.piece[data-ghost] {
+  visibility: hidden;
+}
+.four-column:is(:hover, :focus-visible) :is([data-waiting], [data-ghost]) {
+  visibility: visible;
+}
+/* The pointer wins over a column that still has focus. */
+.four-board:has(.four-column:hover) .four-column:not(:hover) :is([data-waiting], [data-ghost]) {
+  visibility: hidden;
 }
 .piece[data-new] {
   animation: piece-drop calc(0.12s + var(--drop) * 0.05s) cubic-bezier(0.5, 0, 0.9, 0.6);
@@ -59,6 +108,33 @@
   from {
     transform: translateY(calc(var(--drop) * -110%));
   }
+}
+.four-side {
+  /* Keeps its place when empty, so that the board never jumps. */
+  width: 190px;
+  display: grid;
+  gap: 12px;
+}
+.four-sizes {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+.four-size {
+  min-height: 40px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.four-size:hover:not(:disabled) {
+  background: var(--wash);
+}
+.four-size[aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--ink);
 }
 .four-key {
   display: flex;
