@@ -1,4 +1,5 @@
 import type { CSSProperties, MouseEvent } from 'react';
+import { useSoundOn, useTick } from '../../shared/lib/sounds';
 import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import { TopBar } from '../../shared/ui/TopBar';
 import type { Camera } from '../camera/useCamera';
@@ -42,6 +43,8 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
   const soon = news?.soon ?? null;
   const seconds = useSecondsTo(soon && toLocal(soon.at));
   const starting = spots.find((s) => s.id === soon?.game);
+  useSoundOn(other?.here ? 'join' : null, news && !!other?.here);
+  useTick(starting ? seconds : 0);
 
   const across = (units: number) => `${(units / floor.width) * 100}%`,
     down = (units: number) => `${(units / floor.height) * 100}%`;
