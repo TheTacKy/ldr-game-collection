@@ -26,7 +26,8 @@ export function Privacy({ accounts, onClose }: { accounts: boolean; onClose: () 
           faces you save stay in this browser until you delete them{accounts ? ', unless you have an account' : ''}.
         </li>
         <li>
-          Names, looks, answers and drawings stay in our server’s memory while you play, and go when the room closes.
+          Names, looks, answers, notes and drawings stay in our server’s memory while you play, and go when the room
+          closes. Question cards you save stay in this browser until you remove them.
         </li>
         {accounts && (
           <li>

@@ -10,6 +10,7 @@ import { PersonTile } from '../room/PersonTile';
 import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useSecondsTo } from '../room/useSecondsTo';
+import { NoteDialog } from './NoteDialog';
 import { noteOn, statusLine } from './status';
 import { inside, toFloor } from './margins';
 import { useMargins } from './useMargins';
@@ -142,6 +143,9 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
           })}
         </div>
       </main>
+      {!!news?.notes.length && (
+        <NoteDialog notes={news.notes} lost={shared.lost} onClose={() => send({ type: 'opened' })} />
+      )}
     </div>
   );
 }

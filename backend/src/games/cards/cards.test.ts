@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { fakeTable } from '../fakeTable.js';
 import { checkPacks } from '../packs/checkPacks.js';
 import { MOST_KEPT, QuestionCards } from './cards.js';
-import { CLOSING, PACKS, textOf } from './packs/index.js';
+import { NOTE_MAX, readNote } from './note.js';
+import { CLOSING, PACKS, textOf, wildcards } from './packs/index.js';
 
 const itemsOf = (id: string) => PACKS.find((p) => p.id === id)!.items.map(textOf);
 
 /** Starts with one pack, or stays on the packs if there's none. */
-function setUp(pack = 'food') {
-  const table = fakeTable();
+function setUp(pack = 'food', random?: () => number) {
+  const table = fakeTable({ random });
   const game = new QuestionCards(table.table);
   const state = (id = 'a') => game.stateFor(id) as any;
   const tick = (id: string, on = true, from = 'a') => game.receive(from, { type: 'pack', id, on });
@@ -222,19 +223,183 @@ test('nothing moves while somebody is away', () => {
 test('questions stay on the server until they are dealt', () => {
   const { state, sent } = setUp('');
   const said = JSON.stringify([state(), sent]);
-  for (const pack of PACKS) for (const item of pack.items) assert.ok(!said.includes(textOf(item)));
+  for (const pack of [...PACKS, wildcards]) for (const item of pack.items) assert.ok(!said.includes(textOf(item)));
 });
 test('every pack has enough good cards', () => {
   // More than can be on the table and kept at once, so that there's always another to deal.
-  checkPacks(PACKS, {
+  checkPacks([...PACKS, wildcards], {
     least: 24,
     longest: 125,
     texts: (item) => (typeof item === 'string' ? [item] : [textOf(item), ...item.sides]),
   });
-  for (const pack of PACKS)
+  assert.equal(wildcards.items.length, 24);
+  for (const pack of [...PACKS, wildcards])
     for (const item of pack.items)
       if (typeof item !== 'string') assert.ok(item.sides.every((s) => s.length <= 40));
       else assert.match(item, /[.?…”]$/);
   assert.equal(new Set(CLOSING).size, 10);
   for (const text of CLOSING) assert.doesNotMatch(text, /['"]| {2}/);
+});
+
+test('one dig each, for whoever isn’t answering first, and again after Start', () => {
+  const { game, state, say, other, begin, take } = setUp();
+  say(other(), 'dig');
+  take();
+  const { picker, turn } = state();
+  say(picker, 'dig');
+  assert.equal(state().dug, null);
+  assert.deepEqual(state().digs, { mine: true, theirs: true });
+  game.receive(other(), { type: 'dig', turn: turn - 1 });
+  assert.equal(state().dug, null);
+  const digger = other();
+  say(digger, 'dig');
+  say(digger, 'dig');
+  assert.deepEqual([state().dug, state().turn, state().phase], [digger, turn, 'answer']);
+  assert.deepEqual(
+    [state(digger).digs, state(picker).digs],
+    [
+      { mine: false, theirs: true },
+      { mine: true, theirs: false },
+    ],
+  );
+  say('a', 'next');
+  assert.equal(state().dug, null);
+  take();
+  say(picker, 'dig'); // Not first this time.
+  assert.equal(state().dug, picker);
+  say('a', 'next');
+  take();
+  say(digger, 'dig');
+  assert.equal(state().dug, null);
+  say('a', 'next');
+  say('a', 'change');
+  begin();
+  assert.deepEqual(state().digs, { mine: true, theirs: true });
+});
+test('a dig is only for open questions', () => {
+  const sides = setUp('this-or-that');
+  sides.take();
+  sides.say(sides.other(), 'dig');
+  assert.equal(sides.state().dug, null);
+  const wild = setUp('food', () => 0.99);
+  wild.take(wild.state().cards.findIndex((c: any) => c.wild));
+  assert.equal(wild.state().now.wild, true);
+  wild.say(wild.other(), 'dig');
+  assert.equal(wild.state().dug, null);
+});
+test('unskip brings back the same cards', () => {
+  const { game, state, say, other, take, texts } = setUp();
+  const { picker } = state(),
+    before = texts();
+  say(picker, 'unskip');
+  assert.deepEqual([state().canUnskip, texts()], [false, before]);
+  say(picker, 'skip');
+  assert.equal(state('b').canUnskip, true);
+  const { turn } = state();
+  game.receive(other(), { type: 'unskip', turn });
+  game.receive(picker, { type: 'unskip', turn });
+  assert.deepEqual([texts(), state().canUnskip, state().picker], [before, false, picker]);
+  for (const pick of [0, 1]) {
+    take(pick);
+    say(other(), 'skip');
+    assert.notDeepEqual(texts(), before);
+    say(other(), 'unskip');
+    assert.deepEqual([texts(), state().picker], [before, picker]);
+  }
+  say(picker, 'skip');
+  take();
+  say('a', 'unskip');
+  assert.equal(state().phase, 'answer');
+  say('a', 'next');
+  assert.equal(state().canUnskip, false);
+});
+test('unskip puts a card they had kept back with the kept ones', () => {
+  const { state, say, take, texts } = setUp();
+  take();
+  say('a', 'keep');
+  const table = texts(),
+    { kept, picker } = state();
+  say(picker, 'bring', { pick: 0 });
+  say('a', 'skip');
+  assert.equal(state().saved, 0);
+  say('a', 'unskip');
+  assert.deepEqual([texts(), state().kept], [table, kept]);
+});
+test('a skipped card doesn’t come back once its pack is off', () => {
+  const { state, say, tick, begin, texts } = setUp();
+  say(state().picker, 'skip');
+  say('a', 'change');
+  begin();
+  assert.equal(state().canUnskip, true); // Nothing changed after all.
+  say('a', 'change');
+  tick('anime');
+  tick('food', false);
+  begin();
+  const now = texts();
+  say('a', 'unskip');
+  assert.deepEqual([state().canUnskip, texts()], [false, now]);
+});
+test('a wildcard is never dealt twice in a row', () => {
+  const { state, say, take } = setUp('food', () => 0.99); // Whenever one may come, it does.
+  const wild = () => state().cards.findIndex((c: any) => c.wild);
+  assert.equal(state().cards[wild()].pack, 'Wildcard');
+  for (let i = 0; i < 40; i++) {
+    assert.equal(state().cards.filter((c: any) => c.wild).length, 1);
+    take(wild());
+    say('a', i % 2 ? 'next' : 'skip');
+    assert.equal(wild(), -1);
+    take();
+    say('a', 'next');
+  }
+});
+test('wildcards come about every fifth deal, whatever is ticked, and stay when the packs change', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const { state, say, tick, begin, texts } = setUp('food', random);
+  let wild = 0;
+  for (let i = 0; i < 1000; i++) {
+    say(state().picker, 'skip');
+    if (state().cards.some((c: any) => c.wild)) wild++;
+  }
+  assert.ok(wild > 150 && wild < 250, `${wild} of 1000`);
+  while (!state().cards.some((c: any) => c.wild)) say(state().picker, 'skip');
+  const before = texts();
+  say('a', 'change');
+  begin();
+  assert.deepEqual(texts(), before);
+  say('a', 'change');
+  tick('anime');
+  tick('food', false);
+  begin();
+  assert.deepEqual(new Set(state().cards.map((c: any) => c.pack)), new Set(['Anime', 'Wildcard']));
+});
+test('a note is never in the game’s state', () => {
+  const { game, state, say, sent, notes, here } = setUp();
+  const write = (text: unknown, from = 'a') => game.receive(from, { type: 'note', text });
+  write('Too early');
+  say('a', 'last');
+  write('Too early');
+  say('a', 'finish');
+  for (const bad of [null, 7, {}, '', ' \n ', 'x'.repeat(NOTE_MAX + 1)]) write(bad);
+  here(game, 'b', false);
+  write('Nobody there');
+  here(game, 'b', true);
+  assert.deepEqual([notes, state().noteSent], [[], false]);
+  write('Sleep well');
+  write('Again');
+  assert.deepEqual(notes, [{ from: 'a', text: 'Sleep well' }]);
+  assert.deepEqual([state('a').noteSent, state('a').theirNote], [true, false]);
+  assert.deepEqual([state('b').noteSent, state('b').theirNote], [false, true]);
+  say('b', 'resume');
+  say('b', 'last');
+  say('b', 'finish');
+  write('One is enough');
+  write('You too', 'b');
+  assert.equal(notes.length, 2);
+  assert.doesNotMatch(JSON.stringify([state('a'), state('b'), sent]), /Sleep well|You too/);
+});
+test('a note is tidied, but keeps its lines', () => {
+  assert.equal(readNote('  Dear\t you, \r\n\r\n\n\n sleep\u202E\u0000well. \n'), 'Dear you,\n\nsleep well.');
+  assert.equal(readNote('💛'.repeat(NOTE_MAX)), '💛'.repeat(NOTE_MAX));
+  assert.equal(readNote('💛'.repeat(NOTE_MAX + 1)), null);
 });
