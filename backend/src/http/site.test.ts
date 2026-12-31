@@ -16,6 +16,8 @@ writeFileSync(join(root, 'secret.txt'), 'secret');
 writeFileSync(join(site, 'index.html'), '<p>home</p>');
 writeFileSync(join(site, 'assets/app-1.js'), 'run()');
 writeFileSync(join(site, 'assets/app-1.js.gz'), gzipSync('run()'));
+writeFileSync(join(site, 'assets/grain.png'), 'image');
+writeFileSync(join(site, 'scrapbook-home.svg'), '<svg/>');
 const BIG = 30_000_000;
 writeFileSync(join(site, 'assets/big.wasm'), Buffer.alloc(BIG));
 
@@ -54,6 +56,13 @@ test('files are sent compressed only to browsers that can read them', async () =
   assert.match(plain.headers['cache-control']!, /immutable/);
   const zipped = await ask('/assets/app-1.js', { 'accept-encoding': 'gzip, br' });
   assert.deepEqual([zipped.headers['content-encoding'], zipped.body], ['gzip', gzipSync('run()')]);
+});
+test('images have their correct type and unversioned artwork can be refreshed', async () => {
+  const png = await ask('/assets/grain.png');
+  assert.equal(png.headers['content-type'], 'image/png');
+  const art = await ask('/scrapbook-home.svg');
+  assert.equal(art.headers['content-type'], 'image/svg+xml');
+  assert.equal(art.headers['cache-control'], 'no-cache');
 });
 test('missing files, the API and anything outside the folder stay apart from the site', async () => {
   for (const path of ['/assets/old.js', '/../secret.txt', '/..%2fsecret.txt', '/..\\secret.txt', '/api', '/api/nope'])

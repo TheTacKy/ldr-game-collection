@@ -1,25 +1,23 @@
 @import '../shared/styles/base.css';
 @import '../shared/styles/controls.css';
 @import '../features/games/photobooth/strip/strip.css';
-@import '../shared/styles/slide.css';
 @import '../features/home/home.css';
 @import '../features/account/account.css';
-@import '../features/avatar/avatar.css';
-@import '../features/games/photobooth/strip/choose/layout.css';
-@import '../features/enter/enter.css';
-@import '../features/dress/picker.css';
-@import '../features/dress/customize.css';
-@import '../features/room/person.css';
-@import '../features/space/space.css';
-@import '../features/games/frame/frame.css';
-@import '../features/games/four/four.css';
-@import '../features/games/memory/memory.css';
-@import '../features/games/quiz/quiz.css';
-@import '../features/games/turns/turns.css';
-@import '../features/games/charades/charades.css';
-@import '../features/games/drawing/drawing.css';
-@import '../features/games/photobooth/scene/scene.css';
-@import '../features/games/photobooth/lobby/lobby.css';
-@import '../features/games/photobooth/shoot/shoot.css';
-@import '../features/games/photobooth/strip/pick/pick.css';
-@import '../features/games/photobooth/strip/result/result.css';
+
+.startup-status {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  padding: var(--pad);
+  color: var(--ink);
+}
+.game-loading {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: var(--pad);
+  background: var(--paper);
+  color: var(--ink);
+}

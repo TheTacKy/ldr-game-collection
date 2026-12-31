@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { perfEvent, perfSpan } from '../../shared/lib/perf';
 
 export type CameraState = 'off' | 'starting' | 'ready' | 'blocked' | 'missing' | 'busy' | 'insecure';
 const REMEMBER = 'ldr-camera';
@@ -7,9 +8,13 @@ const ON = 'ldr-camera-on';
 
 /** Asks the browser, without showing a prompt, how the camera permission stands. */
 async function permission(): Promise<PermissionState | null> {
+  const done = perfSpan('camera.permission');
   try {
-    return (await navigator.permissions.query({ name: 'camera' as PermissionName })).state;
+    const state = (await navigator.permissions.query({ name: 'camera' as PermissionName })).state;
+    done(state);
+    return state;
   } catch {
+    done('unsupported');
     return null;
   }
 }
@@ -77,34 +82,59 @@ export function useCamera(allowed: boolean) {
   useEffect(() => {
     if (!wanted) return;
     let live = true;
+    let ended = false;
     let stream: MediaStream | null = null;
     const onEnded = () => {
-      if (live) setState('busy');
+      if (live) {
+        ended = true;
+        perfEvent('camera.track_ended');
+        setTrack(null);
+        setState('busy');
+        const video = videoRef.current;
+        if (video?.srcObject === stream) video.srcObject = null;
+        stop(stream);
+      }
     };
     setState('starting');
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) return setState('insecure');
-      const standing = await permission();
+      // A click or previously granted permission can go directly to getUserMedia.
+      // Only query first when we must avoid prompting without a click.
+      if (!attempt && !saidYes()) {
+        const standing = await permission();
+        if (!live) return;
+        if (standing !== 'granted') return setState(standing === 'denied' ? 'blocked' : 'off');
+      }
+      // Let an immediately cancelled effect (including StrictMode replay) finish first.
+      await Promise.resolve();
       if (!live) return;
-      if (!attempt && standing !== 'granted' && (standing === 'denied' || !saidYes()))
-        return setState(standing === 'denied' ? 'blocked' : 'off');
+      const requested = perfSpan('camera.get_user_media');
       try {
         const opened = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } },
         });
+        requested('ready');
         if (!live) return stop(opened);
         stream = opened;
         remember(true);
         opened.getVideoTracks()[0]?.addEventListener('ended', onEnded);
         const video = videoRef.current!;
         video.srcObject = opened;
-        await video.play();
-        if (live) {
+        const played = perfSpan('camera.video_play');
+        try {
+          await video.play();
+          played('ready');
+        } catch (error) {
+          played('failed');
+          throw error;
+        }
+        if (live && !ended) {
           setTrack(opened.getVideoTracks()[0] ?? null);
           setState('ready');
         }
       } catch (error) {
+        requested('failed');
         stop(stream);
         const why = await reason(error);
         if (live) setState(why);
@@ -112,7 +142,10 @@ export function useCamera(allowed: boolean) {
     })();
     return () => {
       live = false;
+      stream?.getVideoTracks().forEach((track) => track.removeEventListener('ended', onEnded));
       stop(stream);
+      const video = videoRef.current;
+      if (video?.srcObject === stream) video.srcObject = null;
       setTrack(null);
       setState('off');
     };

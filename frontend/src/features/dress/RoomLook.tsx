@@ -87,16 +87,20 @@ export function RoomLook({ shared, closet, camera, onWear, onClose }: Props) {
         <div className="room-look-person">
           <Dressed look={picked.look} picture={closet.faces.find((face) => face.id === picked.face)?.picture} />
         </div>
-        <AvatarPicker
-          closet={{ ...closet, removeFace }}
-          camera={camera}
-          picked={picked}
-          onPick={(next) => {
-            setProblem('');
-            setId(next);
-          }}
-          onSaved={(avatar) => void wear(avatar)}
-        />
+        {closet.ready ? (
+          <AvatarPicker
+            closet={{ ...closet, removeFace }}
+            camera={camera}
+            picked={picked}
+            onPick={(next) => {
+              setProblem('');
+              setId(next);
+            }}
+            onSaved={(avatar) => void wear(avatar)}
+          />
+        ) : (
+          <p role="status">Loading your avatars…</p>
+        )}
       </div>
       {problem && (
         <p className="problem" role="alert">
@@ -107,7 +111,7 @@ export function RoomLook({ shared, closet, camera, onWear, onClose }: Props) {
         <button type="button" className="button" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="button primary" disabled={busy} onClick={() => wear(picked)}>
+        <button type="button" className="button primary" disabled={busy || !closet.ready} onClick={() => wear(picked)}>
           Wear it
         </button>
       </div>

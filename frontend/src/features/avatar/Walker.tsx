@@ -14,6 +14,8 @@ interface Props {
   start: Point;
   /** Where they are by now. */
   where: () => Point;
+  /** Wakes the drawing when the local avatar moves without a React render. */
+  subscribe?: (listener: () => void) => () => void;
   /** The game they are walking to, if they clicked one. */
   path: Path | null;
   floor: Floor;
@@ -22,9 +24,9 @@ interface Props {
 }
 
 /** Somebody on the floor, with the dots that lead to where they are going. */
-export function Walker({ name, look, face, start, where, path, floor, other, away }: Props) {
+export function Walker({ name, look, face, start, where, subscribe, path, floor, other, away }: Props) {
   const body = useRef<HTMLDivElement>(null);
-  const { walking, left, dots, passed } = useStroll(body, { start, where, path, width: floor.width, other });
+  const { walking, left, dots, passed } = useStroll(body, { start, where, subscribe, path, width: floor.width, other });
   return (
     <>
       {dots.length > 0 && <PathDots dots={dots} passed={passed} other={other} floor={floor} />}

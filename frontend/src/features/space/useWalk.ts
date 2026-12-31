@@ -3,12 +3,12 @@ import type { Path } from '../room/places';
 import type { Floor, Point } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useLatest } from '../../shared/lib/useLatest';
+import { perfEvent } from '../../shared/lib/perf';
+import { frameLoop } from './frameLoop';
 import { HeldKeys } from './heldKeys';
 import { stepBy, stepToward } from './walk';
 
 const SEND_EVERY_MS = 50;
-/** After a pause, such as the tab being hidden, walk on from here instead of leaping ahead. */
-const LONGEST_STEP_MS = 100;
 
 interface Walk {
   place: Point | null;
@@ -31,6 +31,14 @@ const step = ({ place, path, moving }: Walk) => ({
 export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor) {
   const [path, setPath] = useState<Path | null>(null);
   const walk = useRef<Walk>({ place: null, target: null, path: null, moving: false });
+  const wake = useRef<() => void>(() => undefined);
+  const listeners = useRef(new Set<() => void>());
+  const subscribe = useCallback((listener: () => void) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
   const floorRef = useLatest(floor);
 
   // The server says where you start: at the entrance, where you were before a reload, or beside the last game.
@@ -38,6 +46,8 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
   useEffect(() => {
     if (!start || walk.current.place) return;
     walk.current.place = start;
+    // An arrow may already be held while the room was connecting.
+    wake.current();
   }, [start]);
 
   // Steps taken while the connection was lost never arrived.
@@ -50,17 +60,11 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
   }, []);
 
   useEffect(() => {
-    const keys = new HeldKeys(window);
-    let frame = 0,
-      last = performance.now(),
-      sent = 0;
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      const ms = Math.min(Math.max(0, now - last), LONGEST_STEP_MS),
-        mine = walk.current,
+    let sent = 0;
+    const loop = frameLoop((ms, now) => {
+      const mine = walk.current,
         from = mine.place;
-      last = now;
-      if (!from) return;
+      if (!from) return false;
       if (keys.down.size) {
         mine.target = null;
         lead(null);
@@ -71,21 +75,28 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
           ? stepToward(from, mine.target, ms)
           : from;
       if (to.x === from.x && to.y === from.y) {
-        if (!mine.moving || !ms) return;
+        if (!mine.moving) return false;
         mine.moving = false;
         mine.target = null;
         send(step(mine));
-        return;
+        perfEvent('space.walk.idle');
+        return false;
       }
       mine.place = to;
       mine.moving = true;
-      if (now - sent < SEND_EVERY_MS) return;
-      sent = now;
-      send(step(mine));
-    };
-    frame = requestAnimationFrame(tick);
+      listeners.current.forEach((listener) => listener());
+      if (now - sent >= SEND_EVERY_MS) {
+        sent = now;
+        send(step(mine));
+      }
+      return true;
+    });
+    const keys = new HeldKeys(window, loop.run);
+    wake.current = loop.run;
+    if (walk.current.target) loop.run();
     return () => {
-      cancelAnimationFrame(frame);
+      loop.stop();
+      wake.current = () => undefined;
       keys.close();
     };
   }, [send, floorRef, lead]);
@@ -99,10 +110,11 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
       if (from) {
         walk.current.moving = true;
         send({ type: 'walk', ...from, still: false, to });
+        wake.current();
       }
     },
     [lead, send],
   );
   const here = useCallback(() => walk.current.place, []);
-  return { here, path, walkTo };
+  return { here, path, walkTo, subscribe };
 }

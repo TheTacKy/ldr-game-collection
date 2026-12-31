@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Connecting } from '../../shared/ui/Connecting';
 import { TopBar } from '../../shared/ui/TopBar';
 import { knock, returnToRoom, type Room } from '../room/room';
 
@@ -41,13 +42,12 @@ export function Arrive({ code, onReturn, onOpen, onNew }: Props) {
     };
   }, [code, attempt, onReturn, onOpen]);
 
+  if (found.at === 'looking') return <Connecting />;
   return (
     <div className="page">
       <TopBar />
       <main className="notice">
-        {found.at === 'looking' ? (
-          <p role="status">Finding the room…</p>
-        ) : found.at === 'in use' ? (
+        {found.at === 'in use' ? (
           <div role="alert">
             <h1>You’re already in this room</h1>
             <p>It’s open in another tab, or your last connection hasn’t closed yet.</p>

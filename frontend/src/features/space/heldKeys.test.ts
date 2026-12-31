@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { HeldKeys } from './heldKeys';
 
 const press = (target: EventTarget, type: string, key: string, more = {}) => {
@@ -41,4 +41,19 @@ it('stops listening once closed', () => {
   held.close();
   press(page, 'keydown', 'ArrowRight');
   expect(held.down.size).toBe(0);
+});
+it('wakes movement only when the set of held arrows changes', () => {
+  const page = new EventTarget(),
+    changed = vi.fn(),
+    held = new HeldKeys(page, changed);
+  press(page, 'keydown', 'ArrowRight');
+  press(page, 'keydown', 'ArrowRight'); // Keyboard repeats do not change the set.
+  press(page, 'keydown', 'x');
+  expect(changed).toHaveBeenCalledTimes(1);
+  press(page, 'keydown', 'ArrowUp');
+  press(page, 'keyup', 'ArrowRight');
+  page.dispatchEvent(new Event('blur'));
+  page.dispatchEvent(new Event('blur'));
+  expect(changed).toHaveBeenCalledTimes(4);
+  held.close();
 });

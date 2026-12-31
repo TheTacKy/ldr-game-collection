@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ask } from '../../shared/lib/api';
 import type { SavedAvatar } from '../closet/closet';
 
@@ -19,18 +19,20 @@ export interface Login {
 }
 
 /** Who is signed in, if anybody. Everything works without an account. */
-export function useAccount() {
+export function useAccount(initial?: { available: boolean; known: boolean; account: Account | null }) {
   /** False where the server has nowhere to keep accounts, and until it has said that it does. */
-  const [available, setAvailable] = useState(false);
+  const [available, setAvailable] = useState(initial?.available ?? false);
   /** Whether we know by now if somebody is signed in. */
-  const [known, setKnown] = useState(false);
-  const [account, setAccount] = useState<Account | null>(null);
+  const [known, setKnown] = useState(initial?.known ?? false);
+  const [account, setAccount] = useState<Account | null>(initial?.account ?? null);
+  const version = useRef(0);
   useEffect(() => {
     let live = true;
+    const requested = version.current;
     ask<{ available: boolean; account: Account | null }>('', { method: 'GET', path: '/account' })
       .then(
         (found) => {
-          if (!live) return;
+          if (!live || version.current !== requested) return;
           setAvailable(found.available);
           setAccount(found.account);
         },
@@ -42,26 +44,29 @@ export function useAccount() {
     };
   }, []);
 
-  const signUp = useCallback(
-    async (login: Login) =>
-      setAccount(await ask('You couldn’t sign up.', { method: 'POST', path: '/account', body: login })),
-    [],
-  );
-  const signIn = useCallback(
-    async (login: Login) =>
-      setAccount(await ask('You couldn’t sign in.', { method: 'POST', path: '/account/session', body: login })),
-    [],
-  );
+  const signUp = useCallback(async (login: Login) => {
+    const next = await ask<Account>('You couldn’t sign up.', { method: 'POST', path: '/account', body: login });
+    version.current++;
+    setAccount(next);
+  }, []);
+  const signIn = useCallback(async (login: Login) => {
+    const next = await ask<Account>('You couldn’t sign in.', { method: 'POST', path: '/account/session', body: login });
+    version.current++;
+    setAccount(next);
+  }, []);
   const signOut = useCallback(async () => {
     await ask('You couldn’t sign out.', { method: 'DELETE', path: '/account/session' });
+    version.current++;
     setAccount(null);
   }, []);
   const remove = useCallback(async () => {
     await ask('Your account couldn’t be deleted.', { method: 'DELETE', path: '/account' });
+    version.current++;
     setAccount(null);
   }, []);
   /** Keeps how they entered a room, for next time. */
   const remember = useCallback((name: string, avatar: string) => {
+    version.current++;
     setAccount((now) => now && { ...now, name, avatar });
     ask('', { method: 'PUT', path: '/account/look', body: { name, avatar } }).catch(() => undefined);
   }, []);

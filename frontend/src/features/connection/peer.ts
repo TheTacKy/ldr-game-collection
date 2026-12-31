@@ -89,7 +89,15 @@ export class Peer {
 
   setCamera(track: MediaStreamTrack | null) {
     this.camera = track;
-    this.sender?.replaceTrack(track).catch(() => undefined);
+    const sender = this.sender;
+    if (!sender) return;
+    // The camera can be switched on after the connection has already connected.
+    sender.replaceTrack(track).then(
+      () => {
+        if (track && this.sender === sender && this.camera === track) this.limitVideo();
+      },
+      () => undefined,
+    );
   }
   setMic(track: MediaStreamTrack | null) {
     this.mic = track;

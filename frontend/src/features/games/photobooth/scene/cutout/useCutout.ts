@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { perfSpan } from '../../../../../shared/lib/perf';
 import { Cutout } from './cutout';
 
 /** Gets the cut-out ready as soon as the camera is on, so choosing a background is instant. */
@@ -8,22 +9,36 @@ export function useCutout(on: boolean) {
   const fail = useCallback(() => setState('failed'), []);
   useEffect(() => {
     if (!on) return;
-    let cutout: Cutout;
-    try {
-      cutout = new Cutout();
-    } catch {
-      return fail();
-    }
-    ref.current = cutout;
+    let live = true;
+    let cutout: Cutout | null = null;
+    const done = perfSpan('cutout.worker_startup');
     setState('loading');
-    const isCurrent = () => ref.current === cutout;
-    cutout.load().then(
-      () => isCurrent() && setState('ready'),
-      () => isCurrent() && fail(),
-    );
+    // React's development effect replay can cancel this mount before it starts a costly worker.
+    queueMicrotask(() => {
+      if (!live) return;
+      try {
+        cutout = new Cutout();
+        ref.current = cutout;
+        cutout.load().then(
+          () => {
+            done('ready');
+            if (live) setState('ready');
+          },
+          () => {
+            done('failed');
+            if (live) fail();
+          },
+        );
+      } catch {
+        done('failed');
+        fail();
+      }
+    });
     return () => {
-      if (isCurrent()) ref.current = null;
-      cutout.close();
+      live = false;
+      done('cancelled');
+      if (ref.current === cutout) ref.current = null;
+      cutout?.close();
     };
   }, [on, fail]);
   return { ref, state, fail };

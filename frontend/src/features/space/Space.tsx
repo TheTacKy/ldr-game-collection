@@ -28,7 +28,7 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
   const { floor } = room,
     { spots } = floor;
   const { news, places, me, send, toLocal } = shared;
-  const { here, path, walkTo } = useWalk(shared, floor);
+  const { here, path, walkTo, subscribe } = useWalk(shared, floor);
   const people = news?.people ?? [];
   const other = people.find((p) => p.id !== me);
   const myFace = useFaceUrl(face),
@@ -128,6 +128,7 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
                 face={mine ? myFace : theirFace}
                 start={person.place}
                 where={() => (mine ? here() : place) ?? person.place}
+                subscribe={mine ? subscribe : undefined}
                 path={mine ? path : (place?.path ?? null)}
                 floor={floor}
                 other={!mine}

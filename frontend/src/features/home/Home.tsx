@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Privacy } from './Privacy';
 import { EXAMPLE_SLOTS } from '../games/photobooth/strip/Friends';
 import { Strip } from '../games/photobooth/strip/Strip';
-import { TopBar } from '../../shared/ui/TopBar';
 import { CLASSIC } from '../games/photobooth/strip/layouts';
 import { FRAMES, stripCaption } from '../games/photobooth/strip/stripPicture';
 
@@ -18,13 +17,14 @@ export function Home({ onStart, username, onAccount }: Props) {
   const [reading, setReading] = useState(false);
   return (
     <div className="page home">
-      <TopBar>
+      <header className="topbar">
+        <span className="wordmark">LDR Game Collection</span>
         {onAccount && (
           <button type="button" className="button small" onClick={onAccount}>
             {username ?? 'Sign up'}
           </button>
         )}
-      </TopBar>
+      </header>
       <main className="home-main">
         <div className="home-pitch">
           <h1>An evening together, even when you’re apart.</h1>

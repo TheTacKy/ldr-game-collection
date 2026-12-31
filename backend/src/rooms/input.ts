@@ -50,8 +50,8 @@ export function readLook(input: unknown): Look {
 
 export function readName(input: unknown): string {
   const name = tidy(input);
-  if (!name) throw new RoomError(400, 'Add your name.', 'name');
-  if ([...name].length > NAME_MAX) throw new RoomError(400, `Keep your name to ${NAME_MAX} characters.`, 'name');
+  if (!name) throw new RoomError(400, 'Add your username.', 'name');
+  if ([...name].length > NAME_MAX) throw new RoomError(400, `Keep your username to ${NAME_MAX} characters.`, 'name');
   return name;
 }
 /** What somebody chose to be called and look like. */

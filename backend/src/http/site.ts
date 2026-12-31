@@ -7,6 +7,9 @@ const TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
   '.woff2': 'font/woff2',
@@ -15,7 +18,7 @@ const TYPES: Record<string, string> = {
 function caching(path: string) {
   if (path === '/index.html') return 'no-cache';
   // Vite puts a hash in these names, so they never change.
-  return path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
+  return path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
 }
 
 /** Serves the built frontend. A file with a `.gz` copy beside it is sent compressed. */

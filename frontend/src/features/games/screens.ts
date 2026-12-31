@@ -1,13 +1,22 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import type { Camera } from '../camera/useCamera';
 import type { SharedRoom } from '../room/useRoom';
-import { QuestionCards } from './cards/QuestionCards';
-import { Charades } from './charades/Charades';
-import { DrawAndGuess } from './drawing/DrawAndGuess';
-import { FourInARow } from './four/FourInARow';
-import { MemoryMatch } from './memory/MemoryMatch';
-import { Photobooth } from './photobooth/Photobooth';
-import { Quiz } from './quiz/Quiz';
+import { perfSpan } from '../../shared/lib/perf';
+
+export const lazyGame = (id: string, load: () => Promise<ComponentType<GameProps>>) =>
+  lazy(() => {
+    const done = perfSpan(`game.chunk.${id}`);
+    return load().then(
+      (module) => {
+        done('ready');
+        return { default: module };
+      },
+      (error) => {
+        done('error');
+        throw error;
+      },
+    );
+  });
 
 /** What every game is given. */
 export interface GameProps {
@@ -26,11 +35,11 @@ export interface GameProps {
 
 /** Which component shows which game, by the id it has on the server. */
 export const SCREENS: Record<string, ComponentType<GameProps>> = {
-  cards: QuestionCards,
-  four: FourInARow,
-  memory: MemoryMatch,
-  quiz: Quiz,
-  charades: Charades,
-  drawing: DrawAndGuess,
-  photobooth: Photobooth,
+  cards: lazyGame('cards', () => import('./cards/QuestionCards').then((m) => m.QuestionCards)),
+  four: lazyGame('four', () => import('./four/FourInARow').then((m) => m.FourInARow)),
+  memory: lazyGame('memory', () => import('./memory/MemoryMatch').then((m) => m.MemoryMatch)),
+  quiz: lazyGame('quiz', () => import('./quiz/Quiz').then((m) => m.Quiz)),
+  charades: lazyGame('charades', () => import('./charades/Charades').then((m) => m.Charades)),
+  drawing: lazyGame('drawing', () => import('./drawing/DrawAndGuess').then((m) => m.DrawAndGuess)),
+  photobooth: lazyGame('photobooth', () => import('./photobooth/Photobooth').then((m) => m.Photobooth)),
 };

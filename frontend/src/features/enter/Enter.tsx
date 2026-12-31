@@ -43,7 +43,7 @@ export function Enter({ title, lastName, closet, camera, onEnter, onLeave }: Pro
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!name.trim()) return show(new Problem('Add your name.', 'name'));
+    if (!name.trim()) return show(new Problem('Add your username.', 'name'));
     setProblem(null);
     setBusy(true);
     try {
@@ -64,19 +64,21 @@ export function Enter({ title, lastName, closet, camera, onEnter, onLeave }: Pro
       <TopBar onLeave={onLeave} />
       <main className="enter-main">
         <div className="enter-stage">
-          <div className="enter-person">
-            <Dressed
-              look={picked.look}
-              picture={closet.faces.find((face) => face.id === picked.face)?.picture}
-              walking
-            />
-          </div>
+          {closet.ready && (
+            <div className="enter-person">
+              <Dressed
+                look={picked.look}
+                picture={closet.faces.find((face) => face.id === picked.face)?.picture}
+                walking
+              />
+            </div>
+          )}
         </div>
         <form className="enter" onSubmit={submit} noValidate>
           <h1>{title ? `Join ${title}` : 'Create your avatar'}</h1>
           <p className="only-small">Best on a laptop. The games need more room than a phone has.</p>
           <div className="field">
-            <label htmlFor="your-name">Your name</label>
+            <label htmlFor="your-name">Your username</label>
             <input
               id="your-name"
               ref={nameRef}
@@ -88,9 +90,15 @@ export function Enter({ title, lastName, closet, camera, onEnter, onLeave }: Pro
             />
             {nameWrong && message}
           </div>
-          <AvatarPicker closet={closet} camera={camera} picked={picked} onPick={pick} />
+          {closet.ready ? (
+            <AvatarPicker closet={closet} camera={camera} picked={picked} onPick={pick} />
+          ) : (
+            <div className="picker-loading" role="status">
+              Loading your avatars…
+            </div>
+          )}
           {!nameWrong && message}
-          <button type="submit" className="button primary big" disabled={busy}>
+          <button type="submit" className="button primary big" disabled={busy || !closet.ready}>
             {busy ? 'Entering…' : title ? 'Enter' : 'Create room'}
           </button>
         </form>

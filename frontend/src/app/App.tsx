@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AccountDialog, type AccountStep } from '../features/account/AccountDialog';
-import { useAccount } from '../features/account/useAccount';
+import { useAccount, type Account } from '../features/account/useAccount';
 import { useMyFace } from '../features/avatar/useMyFace';
 import { Media } from '../features/camera/MediaControls';
 import { useCamera } from '../features/camera/useCamera';
@@ -13,6 +13,7 @@ import { pictureFor } from '../features/dress/wearing';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
 import { SCREENS } from '../features/games/screens';
+import { GameBoundary } from '../features/games/GameBoundary';
 import { nextShown, type Shown } from '../features/games/shown';
 import { Home } from '../features/home/Home';
 import { LostBanner } from '../features/room/LostBanner';
@@ -26,7 +27,9 @@ import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
 import { useLatest } from '../shared/lib/useLatest';
 import { LeaveToast } from '../shared/ui/LeaveToast';
+import { Connecting } from '../shared/ui/Connecting';
 import { useBackButton } from './useBackButton';
+import './full.css';
 
 type Screen = 'home' | 'arrive' | 'enter' | 'room';
 const addressOf = ({ seat }: Room) => roomPath(seat.code);
@@ -34,18 +37,24 @@ const addressOf = ({ seat }: Room) => roomPath(seat.code);
 const screenHere = (): Screen => (codeIn() ? 'arrive' : isRoom() ? 'enter' : 'home');
 
 /** The way into a room and out of it. What happens inside belongs to each game. */
-export function App() {
+export function App({
+  initialDialog = null,
+  initialAccount,
+}: {
+  initialDialog?: AccountStep | null;
+  initialAccount?: { available: boolean; known: boolean; account: Account | null };
+}) {
   const [screen, setScreen] = useState(screenHere);
   const [invite, setInvite] = useState(() => codeIn());
   const [room, setRoom] = useState<Room | null>(null);
   /** Of the room they were invited to. */
   const [title, setTitle] = useState('');
-  const account = useAccount();
-  const [dialog, setDialog] = useState<AccountStep | null>(null);
-  const closet = useCloset(account.known, account.account);
+  const account = useAccount(initialAccount);
+  const [dialog, setDialog] = useState<AccountStep | null>(initialDialog);
+  const [dressing, setDressing] = useState(false);
+  const closet = useCloset(account.known, account.account, screen === 'enter' || dressing);
   /** The face being worn in this room. */
   const [face, setFace] = useMyFace();
-  const [dressing, setDressing] = useState(false);
   const [asking, setAsking] = useState(false);
   const shared = useRoom(room, room?.profile.look.ownFace ? face : null);
   const { news, ending, setCamera, setMic } = shared;
@@ -72,10 +81,13 @@ export function App() {
     });
   }, []);
   const openDoor = useCallback((of: string) => {
-    slide('down', () => {
-      setTitle(of);
-      setScreen('enter');
-    });
+    // A direct visit is already on its destination page. Avoid sliding through the loading notice.
+    setTitle(of);
+    setScreen('enter');
+  }, []);
+  const resumeRoom = useCallback((made: Room) => {
+    setRoom(made);
+    setScreen('room');
   }, []);
   /** Notes what they wear from now on, for a reload and for next time. */
   const putOn = (avatar: SavedAvatar, picture: Blob | null, name: string) => {
@@ -186,7 +198,9 @@ export function App() {
           onClose={closeDialog}
         />
       )}
-      {screen === 'arrive' && invite && <Arrive code={invite} onReturn={showRoom} onOpen={openDoor} onNew={newRoom} />}
+      {screen === 'arrive' && invite && (
+        <Arrive code={invite} onReturn={resumeRoom} onOpen={openDoor} onNew={newRoom} />
+      )}
       {screen === 'enter' && (
         <Enter
           title={invite ? title : undefined}
@@ -199,20 +213,34 @@ export function App() {
       )}
       {closet.offer && !dialog && !room && screen !== 'arrive' && <OfferDialog closet={closet} />}
       {screen === 'room' && room && ending && !shown && <RoomOver ending={ending} onNew={newRoom} />}
+      {inside && screen === 'room' && !news && !shown && !ending && (
+        <Connecting title={room.title} onLeave={askToLeave} />
+      )}
       <Media value={media}>
         {inside &&
           screen === 'room' &&
+          (!!news || !!shown) &&
           (Game ? (
-            <Game
-              key={shown.visit}
-              shared={shared}
-              camera={camera}
-              title={room.title}
-              isHost={room.host}
-              over={shown.over}
-              onUnsaved={setUnsaved}
-              onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
-            />
+            <GameBoundary key={shown.visit}>
+              <Suspense
+                fallback={
+                  <div className="game-loading" role="status">
+                    Opening the game…
+                  </div>
+                }
+              >
+                <Game
+                  key={shown.visit}
+                  shared={shared}
+                  camera={camera}
+                  title={room.title}
+                  isHost={room.host}
+                  over={shown.over}
+                  onUnsaved={setUnsaved}
+                  onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
+                />
+              </Suspense>
+            </GameBoundary>
           ) : (
             <ChangeLook value={openLook}>
               <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
