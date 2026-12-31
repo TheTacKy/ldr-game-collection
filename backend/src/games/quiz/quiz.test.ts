@@ -92,7 +92,7 @@ test('as many about each, all different, and quick ones are all taps', () => {
       asked.some((s) => s.kind === 'write'),
       length !== 'quick',
     );
-    assert.deepEqual(state().score, { a: about, b: about });
+    assert.deepEqual(state().score, { a: about + 1, b: about + 1 });
   }
 });
 test('nothing is sent to the other person until both have answered', () => {
@@ -240,7 +240,7 @@ test('the end has what they knew and what was new, and nothing about it before t
   }
   // All of these are the same choice, so all were right.
   assert.equal(state().history.length, 4);
-  assert.deepEqual(Object.keys(state().history[0]).sort(), ['answer', 'guess', 'right', 'subject', 'text']);
+  assert.deepEqual(Object.keys(state().history[0]).sort(), ['answer', 'guess', 'right', 'subject', 'text', 'worth']);
 });
 test('it can be played again the same way, or with something else', () => {
   const { state, say, pass } = setUp({ length: 'quick' });
@@ -250,4 +250,130 @@ test('it can be played again the same way, or with something else', () => {
   while (state().phase !== 'over') pass();
   say('b', 'change');
   assert.deepEqual([state().phase, state().choice.picked], ['choose', 'food']);
+});
+test('points add up', () => {
+  const { state, say, pass, answer, guesser } = setUp({ length: 'quick' });
+  const points = { a: 0, b: 0 };
+  let doubles = 0;
+  while (state().phase !== 'over') {
+    const { subject, worth } = state();
+    if (worth === 2) {
+      say('a', 'skip');
+      // The replacement still counts double.
+      assert.deepEqual([state().subject, state().worth], [subject, 2]);
+      doubles++;
+    }
+    // The double about a is missed, and everything else is right.
+    const right = !(worth === 2 && subject === 'a');
+    if (subject && right) points[subject === 'a' ? 'b' : 'a'] += worth;
+    if (right) pass();
+    else {
+      // Two taps that differ can't be argued with.
+      answer(subject, 'Tea');
+      answer(guesser(), 'Coffee');
+      say(subject, 'mark', { right });
+      say('a', 'next');
+    }
+  }
+  assert.equal(doubles, 2);
+  assert.deepEqual([points, state().score], [{ a: 3, b: 1 }, points]);
+  for (const who of ['a', 'b']) {
+    const about = state().history.filter((h: any) => h.subject === who);
+    assert.equal(
+      about.reduce((sum: number, h: any) => sum + h.worth, 0),
+      3,
+    );
+  }
+});
+test('likely answers only at the end', () => {
+  const { state, say, answer, pass, until } = setUp({ length: 'quick' });
+  until('likely');
+  const { text } = state();
+  answer('a', 'b');
+  assert.deepEqual(state().both, []);
+  answer('b', 'b');
+  assert.deepEqual(state().both, []);
+  say('a', 'next');
+  while (state().phase !== 'over') {
+    assert.deepEqual(state().both, []);
+    // A skipped one isn't listed.
+    if (state().kind === 'likely') say('a', 'skip');
+    if (state().phase !== 'over') pass();
+  }
+  assert.deepEqual(state().both[0], { text, picks: { a: 'b', b: 'b' } });
+  const listed = state().both.length;
+  say('a', 'again');
+  while (state().phase !== 'over') pass();
+  assert.ok(state().both.length <= 2 && listed <= 2);
+  assert.ok(state().both.every((q: any) => q.text !== text));
+});
+test('typing is passed on without any text, only on typed questions', () => {
+  const { game, state, say, sent, until, here } = setUp();
+  sent.length = 0;
+  say('a', 'typing'); // A tap.
+  assert.deepEqual(sent, []);
+  until('write');
+  const { turn } = state();
+  sent.length = 0;
+  say('a', 'typing', { text: 'Pancakes', answer: 'Pancakes' });
+  assert.deepEqual(sent, [{ to: 'b', type: 'typing', turn }]);
+  sent.length = 0;
+  game.receive('a', { type: 'typing', turn: turn - 1 });
+  game.receive('a', { type: 'typing' });
+  here(game, 'b', false);
+  say('a', 'typing');
+  here(game, 'b', true);
+  assert.deepEqual(sent, []);
+  until('likely');
+  sent.length = 0;
+  say('a', 'typing');
+  assert.deepEqual(sent, []);
+});
+/** One pack on its own, with only so many of each kind. */
+const small = (taps: number, writes: number) => [
+  pack('small', 'everyday', [
+    ...many(taps, (i) => pick(`pick-${i}`, ['Tea', 'Coffee'], `more-pick-${i}`)),
+    ...many(writes, (i) => write(`write-${i}`, `more-write-${i}`)),
+    ...many(4, (i) => likely(`likely-${i}`, `more-likely-${i}`)),
+  ]),
+];
+test('when typed questions run out, a tap stands in, and keeps whose it is and what it’s worth', () => {
+  const { state, say, pass } = setUp({ length: 'long', packs: small(20, 6) });
+  const asked: any[] = [];
+  let skipped = false;
+  while (state().phase !== 'over') {
+    if (!skipped && state().kind === 'write') {
+      say('a', 'skip');
+      skipped = true;
+    }
+    asked.push(state());
+    pass();
+  }
+  assert.deepEqual([asked.length, asked.at(-1).total], [16, 16]);
+  for (const who of ['a', 'b']) {
+    const worths = asked.filter((s) => s.subject === who).map((s) => s.worth);
+    assert.deepEqual(worths, [1, 1, 1, 1, 1, 2]);
+  }
+});
+test('however many are skipped, whoever still has a question to come has a double', () => {
+  // Skips at each place in turn, until there is hardly anything left to ask.
+  for (let place = 0; place < 6; place++)
+    for (let skips = 1; skips <= 14; skips++) {
+      const { state, say, pass } = setUp({ length: 'quick', packs: small(10, 10) });
+      for (let i = 0; i < place; i++) pass();
+      for (let i = 0; i < skips && state().phase !== 'over'; i++) say('a', 'skip');
+      const asked: any[] = [];
+      while (state().phase !== 'over') {
+        assert.notEqual(state().kind, 'write');
+        asked.push(state());
+        pass();
+      }
+      for (const who of ['a', 'b']) {
+        const about = asked.filter((s) => s.subject === who);
+        if (about.length)
+          assert.equal(about.filter((s) => s.worth === 2).length, 1, `${who}, place ${place}, ${skips} skips`);
+      }
+      // Nothing is counted on that can't be asked.
+      if (asked.length) assert.ok(asked.every((s) => s.total === asked.at(-1).total));
+    }
 });

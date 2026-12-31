@@ -57,3 +57,14 @@ test('when a kind runs short, others take its place, and it is still shared even
       );
   }
 });
+test('exactly one double about each person, the last', () => {
+  for (const length of LENGTHS)
+    for (let i = 0; i < 20; i++) {
+      const slots = plan(length);
+      for (const who of ['a', 'b']) {
+        const worths = slots.filter((s) => s.subject === who).map((s) => s.worth);
+        assert.deepEqual(worths, [...worths.slice(1).fill(1), 2]);
+      }
+      assert.ok(slots.every((s) => s.subject !== null || s.worth === 1));
+    }
+});

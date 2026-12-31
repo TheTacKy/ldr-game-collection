@@ -11,6 +11,7 @@ interface Asked {
   /** The name of its pack. */
   pack: string;
   subject: string | null;
+  worth: Slot['worth'];
 }
 /** What's left of a question about one person, to look back at. */
 interface Done {
@@ -19,6 +20,12 @@ interface Done {
   answer: string;
   guess: string;
   right: boolean;
+  worth: Slot['worth'];
+}
+/** What each of them picked for a question about them both. */
+interface Both {
+  text: string;
+  picks: Record<string, string>;
 }
 
 /** One answers about themselves while the other guesses what they'll say. Some questions are about both. */
@@ -35,6 +42,7 @@ export class Quiz implements Game {
   /** The question before this one was skipped. Nobody is told by whom. */
   private skipped = false;
   private history: Done[] = [];
+  private both: Both[] = [];
   /** Goes up whenever there's something else to press for, so that a late press can't count for the next one. */
   private turn = 0;
 
@@ -76,6 +84,7 @@ export class Quiz implements Game {
       pack: now?.pack ?? null,
       subject,
       skipped,
+      worth: now?.worth ?? 1,
       mine: answers.get(id) ?? null,
       answered: [...answers.keys()],
       answers: mayLook ? Object.fromEntries(answers) : null,
@@ -83,15 +92,20 @@ export class Quiz implements Game {
       exact: phase === 'mark' && id === subject ? this.exact : null,
       right,
       more: revealed ? question!.more : null,
-      score: Object.fromEntries(this.ids.map((p) => [p, history.filter((h) => h.right && h.subject !== p).length])),
+      /** Points for what they knew about the other. */
+      score: Object.fromEntries(
+        this.ids.map((p) => [p, history.reduce((sum, h) => sum + (h.right && h.subject !== p ? h.worth : 0), 0)]),
+      ),
       history: phase === 'over' ? history : [],
+      both: phase === 'over' ? this.both : [],
     };
   }
   playerChanged() {}
 
   /**
    * `pack` ticks one, and `begin` starts with a length and the packs they saw. The rest needs `turn`: `answer`, `skip`,
-   * `mark` (from the person it's about, which shows their answer), `next`, and at the end `again` or `change`.
+   * `typing` (only that they are, for the other to see), `mark` (from the person it's about, which shows their answer),
+   * `next`, and at the end `again` or `change`.
    */
   receive(from: string, message: Record<string, unknown>) {
     if (isPaused(this.table) || !this.take(from, message)) return;
@@ -110,6 +124,11 @@ export class Quiz implements Game {
       return true;
     }
     if (message.turn !== this.turn) return false;
+    if (phase === 'answer' && type === 'typing') {
+      // Passed on by itself, as nothing has changed. Never with any of the words.
+      if (this.now!.question.kind === 'write') this.table.sendOthers(from, { type: 'typing', turn: this.turn });
+      return false;
+    }
     if (phase === 'answer' && type === 'answer') return this.answer(from, message.answer);
     if (phase === 'answer' && type === 'skip') this.ask(true);
     else if (phase === 'mark' && type === 'mark') return this.mark(from, message.right);
@@ -128,6 +147,7 @@ export class Quiz implements Game {
     this.deck = new Deck(this.table, this.choice.on);
     this.slots = planFor(this.length, this.deck.left, this.ids, this.table.random);
     this.history = [];
+    this.both = [];
     this.index = 0;
     this.ask();
   }
@@ -141,11 +161,37 @@ export class Quiz implements Game {
     this.turn++;
     while (!this.now && this.index < this.slots.length) {
       const { group, subject } = this.slots[this.index]!;
-      const next = this.deck.next(group);
-      if (next) this.now = { ...next, subject };
-      else this.slots.splice(this.index, 1);
+      const next = this.draw(group);
+      if (!next) this.slots.splice(this.index, 1);
+      this.fit(next ? this.index + 1 : this.index);
+      if (next) this.now = { ...next, subject, worth: this.slots[this.index]!.worth };
     }
     this.phase = this.now ? 'answer' : 'over';
+  }
+
+  /** When one kind about one person runs out, the other stands in, but a quick game never asks for typing. */
+  private draw(group: Slot['group']) {
+    const other = group === 'write' ? 'tap' : group === 'tap' && this.length !== 'quick' ? 'write' : null;
+    return this.deck.next(group) ?? (other && this.deck.next(other));
+  }
+
+  /**
+   * Drops the questions from `from` on that there's nothing left to ask for, evening out how many are about each, and
+   * moves each double to the last one still to come about that person.
+   */
+  private fit(from: number) {
+    const { tap, write } = this.deck.left;
+    const room = this.length === 'quick' ? tap : tap + write;
+    const about = (id: string | null) => this.slots.slice(this.index).filter((slot) => slot.subject === id);
+    for (;;) {
+      const later = this.slots.slice(from).filter((slot) => slot.subject);
+      if (later.length <= room) break;
+      // The last one about whoever has the most to come.
+      const most = Math.max(...later.map((slot) => about(slot.subject).length));
+      const drop = later.findLast((slot) => about(slot.subject).length === most)!;
+      this.slots.splice(this.slots.indexOf(drop), 1);
+    }
+    for (const id of this.ids) about(id).forEach((slot, i, all) => (slot.worth = i === all.length - 1 ? 2 : 1));
   }
 
   /** They can change their mind until both have answered. */
@@ -153,7 +199,11 @@ export class Quiz implements Game {
     const answer = answerTo(this.now!.question, given, this.ids);
     if (answer === null || this.answers.get(from) === answer) return false;
     this.answers.set(from, answer);
-    if (this.ids.every((id) => this.answers.has(id))) this.phase = this.now!.subject ? 'mark' : 'reveal';
+    if (this.ids.every((id) => this.answers.has(id))) {
+      const { question, subject } = this.now!;
+      if (!subject) this.both.push({ text: question.id, picks: Object.fromEntries(this.answers) });
+      this.phase = subject ? 'mark' : 'reveal';
+    }
     return true;
   }
 
@@ -163,7 +213,7 @@ export class Quiz implements Game {
   }
 
   private mark(from: string, said: unknown): boolean {
-    const { question, subject } = this.now!;
+    const { question, subject, worth } = this.now!;
     const right = this.exact ?? said;
     if (from !== subject || typeof right !== 'boolean') return false;
     this.right = right;
@@ -173,6 +223,7 @@ export class Quiz implements Game {
       answer: this.answers.get(subject)!,
       guess: this.answers.get(this.guesserOf(subject))!,
       right,
+      worth,
     });
     this.phase = 'reveal';
     return true;

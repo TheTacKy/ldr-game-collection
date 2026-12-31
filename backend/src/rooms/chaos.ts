@@ -40,7 +40,7 @@ const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note writing writing',
   four: 'drop again size askBack answerBack',
   memory: 'pack set begin turn turn turn turn seen hint keep change',
-  quiz: 'pack begin answer answer answer mark next again change skip',
+  quiz: 'pack begin answer answer answer typing mark next again change skip',
   charades: TURNS,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth: 'ready strip scene pack prompts frame line stop picks',
@@ -83,6 +83,8 @@ function play(id: string, seed: number, steps: number) {
           p.visit = message.game?.visit ?? 0;
           assert.ok(!message.game || !message.notes.length, 'a note came before they were back');
         } else assert.ok(!JSON.stringify(message).includes(NOTE), 'a note was given away');
+        if (message.message?.type === 'typing')
+          assert.deepEqual(Object.keys(message.message), ['type', 'turn'], 'typing said more than that');
         if (message.type !== 'play' || !['state', 'booth'].includes(message.message.type)) return;
         p.state = structuredClone(message.message);
         check(p);
@@ -135,6 +137,7 @@ function play(id: string, seed: number, steps: number) {
     if (id === 'quiz') {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
       assert.ok(mayLook || state.answers === null, 'an answer was given away');
+      assert.ok(state.phase === 'over' || !state.both.length, 'the list at the end came early');
     }
     if (id === 'drawing' && state.strokes)
       for (const s of [...state.strokes, ...state.undone])
