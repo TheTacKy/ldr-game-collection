@@ -48,7 +48,8 @@ export function apply({ strokes, undone }: Sketch, message: StrokeMessage) {
       return;
     }
     case 'more':
-      if (isFreehand(strokes.at(-1))) strokes.at(-1)!.points.push(...message.points);
+      // After an undo no line goes on, or what redo brings back might not fit any more.
+      if (!undone.length && isFreehand(strokes.at(-1))) strokes.at(-1)!.points.push(...message.points);
       return;
     case 'undo':
       if (strokes.length) undone.push(strokes.pop()!);
@@ -69,8 +70,12 @@ export function apply({ strokes, undone }: Sketch, message: StrokeMessage) {
 /** What these take up, counted like the server does. */
 export const costOf = (strokes: readonly Stroke[]) =>
   strokes.reduce((sum, s) => sum + (s.tool === 'fill' ? FILL_COST : LINE_COST + s.points.length / 2), 0);
-/** Whether there's no room for one more line. */
-export const isFull = (strokes: readonly Stroke[]) => costOf(shown(strokes)) + LINE_COST + 1 > MOST_POINTS;
+/** The least that something new takes up. */
+const leastCost = (tool: Tool) =>
+  tool === 'fill' ? FILL_COST : LINE_COST + (tool === 'brush' || tool === 'eraser' ? 1 : 2);
+/** Whether there's no room for one more of these. */
+export const isFull = (strokes: readonly Stroke[], tool: Tool = 'brush') =>
+  costOf(shown(strokes)) + leastCost(tool) > MOST_POINTS;
 
 /** Where on the page something on the screen is, even just outside its edge. */
 export function toPage(x: number, y: number, box: { left: number; top: number; width: number; height: number }) {

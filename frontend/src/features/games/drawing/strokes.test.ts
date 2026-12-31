@@ -20,6 +20,14 @@ it('only goes on with a line that follows the pointer', () => {
   expect(draw(box, { type: 'more', points: [3, 3] }).strokes[0]!.points).toEqual([1, 1, 2, 2]);
   expect(draw({ type: 'more', points: [3, 3] }).strokes).toEqual([]);
 });
+it('a line can’t go on after an undo', () => {
+  const more: StrokeMessage = { type: 'more', points: [9, 9] };
+  const sketch = draw(start(1, 1), start(2, 2), { type: 'undo' }, more);
+  expect(sketch).toEqual({ strokes: [line(1, 1)], undone: [line(2, 2)] });
+  apply(sketch, start(3, 3));
+  apply(sketch, more);
+  expect(sketch.strokes).toEqual([line(1, 1), line(3, 3, 9, 9)]);
+});
 it('undoes and redoes, also a cleared page', () => {
   const undo = { type: 'undo' } as const,
     redo = { type: 'redo' } as const,
@@ -49,6 +57,15 @@ it('knows when there’s no room for another line', () => {
   expect(isFull([long(MOST_POINTS - 8)])).toBe(true);
   expect(isFull(draw(start(...long(MOST_POINTS - 8).points), { type: 'clear' }).strokes)).toBe(false);
   expect(isFull(Array<Stroke>(80).fill({ ...line(1, 1), tool: 'fill' }))).toBe(true);
+});
+it('knows that a fill needs more room than a line, and a shape a little more', () => {
+  const long = (cost: number) => [line(...Array<number>((cost - 4) * 2).fill(1))];
+  expect(isFull(long(MOST_POINTS - 100), 'fill')).toBe(false);
+  expect(isFull(long(MOST_POINTS - 99), 'fill')).toBe(true);
+  expect(isFull(long(MOST_POINTS - 99))).toBe(false);
+  expect(isFull(long(MOST_POINTS - 6), 'solidBox')).toBe(false);
+  expect(isFull(long(MOST_POINTS - 5), 'solidBox')).toBe(true);
+  expect(isFull(long(MOST_POINTS - 5), 'eraser')).toBe(false);
 });
 it('draws one smooth line from the first point to the last', () => {
   const steps: unknown[] = [];
