@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { LiveVideo } from '../camera/LiveVideo';
 
 interface Props {
@@ -9,10 +10,12 @@ interface Props {
   muted?: boolean;
   /** Shown while there's no picture. */
   message: string;
+  /** Drawn over the picture. */
+  children?: ReactNode;
 }
 
 /** One person's live picture, with their name on it. */
-export function PersonVideo({ name, track, mirrored, muted, message }: Props) {
+export function PersonVideo({ name, track, mirrored, muted, message, children }: Props) {
   return (
     <div className="person-video">
       {track ? (
@@ -26,6 +29,7 @@ export function PersonVideo({ name, track, mirrored, muted, message }: Props) {
           {muted && ' · Mic off'}
         </p>
       )}
+      {children}
     </div>
   );
 }

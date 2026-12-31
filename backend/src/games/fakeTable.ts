@@ -10,6 +10,7 @@ export function fakeTable({ visit = 1, random = () => 0 }: { visit?: number; ran
     planned: { at: number; run: () => void }[] = [];
   const drawn = new Map<string, number>();
   const sent: { to: string; [key: string]: any }[] = [];
+  const notes: { from: string; text: string }[] = [];
   const send = (to: string, message: object) => void sent.push({ to, ...structuredClone(message) });
   const table: Table = {
     visit,
@@ -31,10 +32,12 @@ export function fakeTable({ visit = 1, random = () => 0 }: { visit?: number; ran
     send,
     sendAll: (message) => players.forEach(({ id }) => send(id, message)),
     sendOthers: (from, message) => players.filter(({ id }) => id !== from).forEach(({ id }) => send(id, message)),
+    leaveNote: (from, text) => void notes.push({ from, text }),
   };
   return {
     table,
     sent,
+    notes,
     last: (to: string, type: string) => sent.findLast((m) => m.to === to && m.type === type),
     pass(ms: number) {
       const end = time + ms;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GAMES, type Section } from '../games/list.js';
 import { STARTERS } from './look.js';
-import { AWAY_MS, Room, type Line } from './room.js';
+import { AWAY_MS, REACTIONS, Room, type Line } from './room.js';
 
 /** The same "random" numbers every time, so that a failure can be repeated. */
 function seeded(seed: number) {
@@ -32,14 +32,15 @@ const JUNK = [
   [[]],
   true,
 ];
+const NOTE = 'Only for you';
 const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'solidOval'];
 /** What each game's buttons send. */
 const TURNS = 'pack begin start swap hint got oops pass encore again';
 const TYPES: Record<string, string> = {
-  cards: 'pack begin take side next keep skip bring change last finish resume',
+  cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note writing writing',
   four: 'drop again size askBack answerBack',
   memory: 'pack set begin turn turn turn turn seen hint keep change',
-  quiz: 'pack begin answer answer answer mark next again change skip',
+  quiz: 'pack begin answer answer answer typing mark next again change skip',
   charades: TURNS,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth:
@@ -78,7 +79,13 @@ function play(id: string, seed: number, steps: number) {
       send(message: any) {
         const size = JSON.stringify(message).length;
         assert.ok(size < 1024 * 1024, `${size} characters is too much to send`);
-        if (message.type === 'room') p.visit = message.game?.visit ?? 0;
+        if (message.type === 'react') assert.ok(REACTIONS.includes(message.kind), 'a bad reaction was passed on');
+        if (message.type === 'room') {
+          p.visit = message.game?.visit ?? 0;
+          assert.ok(!message.game || !message.notes.length, 'a note came before they were back');
+        } else assert.ok(!JSON.stringify(message).includes(NOTE), 'a note was given away');
+        if (message.message?.type === 'typing')
+          assert.deepEqual(Object.keys(message.message), ['type', 'turn'], 'typing said more than that');
         if (message.type !== 'play' || !['state', 'booth'].includes(message.message.type)) return;
         p.state = structuredClone(message.message);
         check(p);
@@ -117,6 +124,9 @@ function play(id: string, seed: number, steps: number) {
     if (id === 'cards') {
       assert.ok(known(state.picker) && state.saved <= 10);
       assert.ok(state.mine !== null || state.theirs === null, 'a side was given away');
+      assert.ok(state.cards.filter((card: any) => card.wild).length <= 1, 'two wildcards at once');
+      assert.ok(state.theirWriting === false || (state.phase === 'over' && !state.theirNote), 'nobody is writing');
+      assert.ok(state.dug === null || (known(state.dug) && state.dug !== state.picker));
     }
     if (id === 'four') {
       const [a, b] = people.map((p) => state.board.filter((owner: string) => owner === p.id).length);
@@ -133,6 +143,7 @@ function play(id: string, seed: number, steps: number) {
     if (id === 'quiz') {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
       assert.ok(mayLook || state.answers === null, 'an answer was given away');
+      assert.ok(state.phase === 'over' || !state.both.length, 'the list at the end came early');
     }
     if (id === 'drawing' && state.strokes)
       for (const s of [...state.strokes, ...state.undone])
@@ -177,6 +188,7 @@ function play(id: string, seed: number, steps: number) {
       timer: or(s.timer),
       frame: or(pick(['white', 'slate'])),
       line: or('Same time next week'),
+      text: or(NOTE),
       tool: or(pick(TOOLS)),
       color: or(pick(['#1c1e20', '#c8372d'])),
       width: or(4 + whole(117)),
@@ -220,6 +232,8 @@ function play(id: string, seed: number, steps: number) {
     // A whole set of photos takes half a minute, and has to be over before one is taken again.
     else if (dice < 0.15) pass(random() * (id === 'photobooth' ? 40_000 : 4000));
     else if (dice < 0.151) pass(AWAY_MS * 4);
+    else if (dice < 0.17)
+      room.receive(p.person, p.line, { type: 'react', kind: pick<unknown>(random() < 0.7 ? REACTIONS : JUNK) });
     else {
       const sent = { type: 'play', visit: p.visit, message: message(p) };
       try {
@@ -236,6 +250,7 @@ function play(id: string, seed: number, steps: number) {
   // However it went, both can still go back to the space.
   for (const p of people) if (!p.line) connect(p);
   room.receive(people[0]!.person, people[0]!.line!, { type: 'back', visit: people[0]!.visit });
+  for (const p of people) for (const type of ['opened', 'opened']) room.receive(p.person, p.line!, { type });
   assert.doesNotThrow(() => pass(AWAY_MS * 10));
   return seen;
 }

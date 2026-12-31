@@ -5,12 +5,14 @@ import { TopBar } from '../../shared/ui/TopBar';
 import type { Camera } from '../camera/useCamera';
 import { useFaceUrl } from '../avatar/useFaceUrl';
 import { Walker } from '../avatar/Walker';
+import { ReactionBar } from '../reactions/ReactionBar';
 import { InviteButton } from '../room/InviteButton';
 import { nameOf } from '../room/people';
 import { PersonTile } from '../room/PersonTile';
 import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useSecondsTo } from '../room/useSecondsTo';
+import { NoteDialog } from './NoteDialog';
 import { noteOn, statusLine } from './status';
 import { inside, toFloor } from './margins';
 import { useMargins } from './useMargins';
@@ -27,7 +29,7 @@ interface Props {
 }
 
 /** Pressing these does something else already. */
-const CONTROLS = 'button, a, input, label, select, textarea, dialog, [role="dialog"], .toast';
+const CONTROLS = 'button, a, input, label, select, textarea, dialog, [role="dialog"], .toast, .reaction-bar';
 
 /** Where an evening happens between games: see each other, walk about, and stand on a game together to start it. */
 export function Space({ room, shared, camera, face, onLeave }: Props) {
@@ -88,6 +90,7 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
             </p>
             <p className="hint">Click anywhere or use the arrow keys to walk. Stand on a game together to start it.</p>
             {news && !other && <InviteButton code={room.seat.code} />}
+            {other && <ReactionBar shared={shared} />}
             {room.host && other && (
               <ConfirmButton
                 label={`Remove ${other.name}`}
@@ -145,6 +148,9 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
           })}
         </div>
       </main>
+      {!!news?.notes.length && (
+        <NoteDialog notes={news.notes} lost={shared.lost} onClose={() => send({ type: 'opened' })} />
+      )}
     </div>
   );
 }

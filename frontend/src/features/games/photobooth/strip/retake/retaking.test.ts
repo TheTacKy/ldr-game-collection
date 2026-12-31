@@ -51,8 +51,8 @@ it('knows when the other one said no', () => {
   retaking.heard(asked, 'me');
   expect(retaking.heard(booth({ round: 1002 }), 'me')).toBe(null);
   retaking.heard(asked, 'me');
-  retaking.withdraw(1001);
-  expect(play).toHaveBeenCalledWith({ type: 'retakeNo', round: 1001 });
+  retaking.withdraw(1001, 2);
+  expect(play).toHaveBeenCalledWith({ type: 'retakeNo', round: 1001, index: 2 });
   expect(retaking.heard(booth({}), 'me')).toBe(null);
   retaking.heard(booth({ retake: { index: 2, by: 'them' } }), 'me');
   expect(retaking.heard(booth({}), 'me')).toBe(null);

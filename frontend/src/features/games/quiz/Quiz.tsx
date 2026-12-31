@@ -76,8 +76,9 @@ export function Quiz({ shared, camera, onLeave }: GameProps) {
           <h2 className="game-question" ref={question} tabIndex={-1}>
             {kind === 'likely' ? `…${text}?` : text}
           </h2>
+          {state.worth === 2 && <p className="quiz-double">This one counts double</p>}
           {phase === 'answer' ? (
-            <Answering key={turn} state={state} say={say} me={me} other={other} />
+            <Answering key={turn} state={state} say={say} me={me} other={other} listen={shared.listen} />
           ) : (
             <Answers state={state} say={say} me={me} theirName={theirName} />
           )}

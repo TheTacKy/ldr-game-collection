@@ -3,6 +3,8 @@ import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { TopBar } from '../../../shared/ui/TopBar';
 import { slide, type Direction } from '../../../shared/lib/slide';
 import { useLatest } from '../../../shared/lib/useLatest';
+import { ReactionBar } from '../../reactions/ReactionBar';
+import { ReactionLayer } from '../../reactions/ReactionLayer';
 import { nameOf } from '../../room/people';
 import type { GameProps } from '../screens';
 import { Lobby } from './lobby/Lobby';
@@ -245,6 +247,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   const askRetake = (index: number) => play({ type: 'retakeOne', round: booth?.round, index });
   const retake = booth?.retake;
   const strips = { photos, picks: shownPicks, layout, frame, caption, note, onRetake, onLeave };
+  const reactions = { reactionBar: <ReactionBar shared={shared} />, reactionLayer: <ReactionLayer shared={shared} /> };
   const live = { shared, camera, cutout, onLeave };
   return (
     <>
@@ -283,6 +286,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {screen === 'pick' && (
         <Pick
           {...strips}
+          {...reactions}
           halves={booth?.halves ?? []}
           nameOf={nameFor}
           onLayout={({ id }) => choose(picks, id)}
@@ -295,6 +299,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         <Result
           {...strips}
           filter={style.filter}
+          {...reactions}
           line={style.line}
           lineIsTheirs={style.lineBy !== shared.me}
           onStyle={changeStyle}
@@ -308,7 +313,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           other={otherName}
           problem={retake.by === me ? '' : problem}
           onYes={() => askRetake(retake.index)}
-          onNo={() => retaking.withdraw(booth.round)}
+          onNo={() => retaking.withdraw(booth.round, booth.retake!.index)}
         />
       )}
       {asking && (

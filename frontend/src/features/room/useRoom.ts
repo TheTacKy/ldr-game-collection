@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LinkState } from '../connection/peer';
 import { Peers } from '../connection/peers';
 import { FACE_ROUND, PhotoInbox, type Presence } from '../connection/photoInbox';
+import type { ReactionKind, Sent } from '../reactions/reactions';
 import { settled, stepped, type Places } from './places';
 import type { News, Room } from './room';
 import { RoomLine, type Ending, type GameMessage } from './roomLine';
@@ -19,6 +20,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
   const mic = useRef<MediaStreamTrack | null>(null);
   const [listeners] = useState(() => new Set<Listener>());
   const [inbox] = useState(() => new PhotoInbox());
+  const [reactionListeners] = useState(() => new Set<(reaction: Sent) => void>());
   /** The game being played, known as soon as the server says so. */
   const visit = useRef<number | null>(null);
   const [news, setNews] = useState<News | null>(null);
@@ -69,6 +71,8 @@ export function useRoom(room: Room | null, face: Blob | null) {
           return setNews(message);
         case 'walk':
           return setPlaces((now) => stepped(now, message));
+        case 'react':
+          return reactionListeners.forEach((listener) => listener(message));
         case 'play':
           // Late, from a game that has ended.
           if (message.visit !== visit.current) return;
@@ -97,7 +101,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
       group.close();
       inbox.clear(0);
     };
-  }, [seat, inbox, listeners]);
+  }, [seat, inbox, listeners, reactionListeners]);
 
   // After the effect above, so that a new room's links get it too.
   useEffect(() => peers.current?.setFace(face), [face, seat]);
@@ -115,6 +119,12 @@ export function useRoom(room: Room | null, face: Blob | null) {
       listen: (listener: Listener) => {
         listeners.add(listener);
         return () => void listeners.delete(listener);
+      },
+      react: (kind: ReactionKind) => void line.current?.send({ type: 'react', kind }),
+      /** Hears either person's reactions, until the returned function is called. */
+      hearReactions: (listener: (reaction: Sent) => void) => {
+        reactionListeners.add(listener);
+        return () => void reactionListeners.delete(listener);
       },
       /** Turns a moment on the server's clock into the same moment on ours. */
       toLocal: (serverTime: number) => line.current?.toLocal(serverTime) ?? serverTime,
@@ -138,7 +148,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
       sendPhoto: (round: number, index: number, blob: Blob) => peers.current?.sendPhoto({ round, index, blob }),
       videoOf: (id: string) => peers.current?.videoOf(id) ?? null,
     }),
-    [inbox, listeners],
+    [inbox, listeners, reactionListeners],
   );
 
   const people = useMemo(() => news?.people.map((p) => p.id) ?? (seat ? [seat.you] : []), [news, seat]);

@@ -121,8 +121,10 @@ export class Photobooth implements Game {
   }
   /** The photos that were left won't be taken, so what they were about stays secret. */
   private stopped() {
-    if (this.photosTaken() < this.shoot.photos) this.ideas.forget();
-    if (!this.isWhole()) this.shoot.photos = 0;
+    if (!this.isWhole()) {
+      this.ideas.forget();
+      this.shoot.photos = 0;
+    }
   }
   /** Both keep the old photo. */
   private stopRetake() {
@@ -220,7 +222,8 @@ export class Photobooth implements Game {
         return this.tellEveryone();
       }
       case 'retakeNo':
-        if (message.round !== this.round || !this.retake.asked || isPaused(table)) return;
+        if (message.round !== this.round || !this.retake.asked || message.index !== this.retake.asked.index) return;
+        if (isPaused(table)) return;
         this.retake.asked = null;
         return this.tellEveryone();
       case 'retakeDone':

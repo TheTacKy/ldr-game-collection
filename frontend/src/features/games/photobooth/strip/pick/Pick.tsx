@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { HalvesDialog } from '../../ideas/HalvesDialog';
 import type { Half } from '../../messages';
@@ -29,6 +29,8 @@ interface Props {
   /** Asks to take one again. Missing while that can't be done, or once has been asked. */
   onRetakeOne?: (photo: number) => void;
   onLeave: () => void;
+  reactionBar: ReactNode;
+  reactionLayer: ReactNode;
 }
 
 export function Pick(props: Props) {
@@ -116,7 +118,9 @@ export function Pick(props: Props) {
                 );
               })}
             />
+            {props.reactionLayer}
           </div>
+          {props.reactionBar}
         </section>
       </main>
       {reading && <HalvesDialog halves={halves} nameOf={nameOf} onClose={() => setReading(false)} />}

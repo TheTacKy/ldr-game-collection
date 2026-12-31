@@ -9,12 +9,12 @@
 }
 .pick-choose {
   display: grid;
-  gap: 26px;
+  gap: 18px;
   align-content: start;
   justify-self: end;
   width: 100%;
   max-width: 820px;
-  padding: 32px clamp(24px, 4vw, 64px) 32px var(--pad);
+  padding: 20px clamp(24px, 4vw, 64px) 20px var(--pad);
 }
 .pick-top {
   display: flex;
@@ -29,8 +29,8 @@
 .pick-preview {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 24px;
-  padding: 32px var(--pad) 32px clamp(24px, 4vw, 64px);
+  gap: 18px;
+  padding: 20px var(--pad) 20px clamp(24px, 4vw, 64px);
   background: var(--wash);
   border-left: 1.5px solid var(--line);
 }

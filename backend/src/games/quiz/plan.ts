@@ -14,6 +14,8 @@ export interface Slot {
   group: Group;
   /** Who it's about, or null for both. */
   subject: string | null;
+  /** How many points knowing it is worth. */
+  worth: 1 | 2;
 }
 
 /**
@@ -37,9 +39,15 @@ export function planFor(length: Length, have: Record<Group, number>, ids: string
   const slots: Slot[] = [];
   let shared = 0;
   for (let i = 0; i < about; i++) {
-    slots.push({ group: order[i]!, subject: ids[(first + i) % ids.length]! });
-    for (; shared < Math.floor(((i + 1) * likely) / about); shared++) slots.push({ group: 'likely', subject: null });
+    slots.push({ group: order[i]!, subject: ids[(first + i) % ids.length]!, worth: 1 });
+    for (; shared < Math.floor(((i + 1) * likely) / about); shared++)
+      slots.push({ group: 'likely', subject: null, worth: 1 });
   }
-  for (; shared < likely; shared++) slots.push({ group: 'likely', subject: null });
+  for (; shared < likely; shared++) slots.push({ group: 'likely', subject: null, worth: 1 });
+  // The last one about each of them counts double.
+  for (const id of ids) {
+    const last = slots.findLast((slot) => slot.subject === id);
+    if (last) last.worth = 2;
+  }
   return slots;
 }
