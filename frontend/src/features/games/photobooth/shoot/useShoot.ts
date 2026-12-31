@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { wait, waitUntil } from '../../../../shared/lib/draw';
 import type { Start } from '../messages';
 
-const COUNT_FROM = 3;
 const SECOND = 1000;
 const FLASH_MS = 700;
 
@@ -32,11 +31,11 @@ export function useShoot(start: Start, shoot: Shoot) {
       const finished: Promise<Blob>[] = [];
       for (let i = 0; i < shootRef.current.photos; i++) {
         const begins = start.at + i * start.every;
-        for (let n = COUNT_FROM; n > 0; n--) {
-          await waitUntil(begins + (COUNT_FROM - n) * SECOND, signal);
+        for (let n = start.count; n > 0; n--) {
+          await waitUntil(begins + (start.count - n) * SECOND, signal);
           setCount(n);
         }
-        await waitUntil(begins + COUNT_FROM * SECOND, signal);
+        await waitUntil(begins + start.count * SECOND, signal);
         setCount(0);
         const shot = await shootRef.current.take(i, signal);
         shot.finished.catch(() => undefined); // Dealt with below, once they're all in.

@@ -16,6 +16,16 @@ export function usePhotos() {
     setPhotos(next);
   }, []);
 
+  /** Everything else stays as it is, so whatever was picked still is. */
+  const replace = useCallback((index: number, blob: Blob) => {
+    const old = urls.current[index];
+    if (!old) return; // Lost in a reload.
+    URL.revokeObjectURL(old);
+    const photo = { blob, url: URL.createObjectURL(blob) };
+    urls.current[index] = photo.url;
+    setPhotos((now) => now.with(index, photo));
+  }, []);
+
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   // Warn before a reload throws them away.
@@ -25,5 +35,5 @@ export function usePhotos() {
     addEventListener('beforeunload', warn);
     return () => removeEventListener('beforeunload', warn);
   }, [photos.length]);
-  return [photos, show] as const;
+  return { photos, show, replace };
 }
