@@ -1,0 +1,80 @@
+.cards-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.card-table,
+.card-pile,
+.card-sides {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.card-pile {
+  gap: 8px;
+}
+.card-face,
+.card-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 20px 24px;
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+}
+.card-table .card-face {
+  min-height: 280px;
+}
+/* Nothing to press while it's the other person's pick. */
+div.card-face {
+  border-color: transparent;
+}
+.card-face strong {
+  font-size: 1.625rem;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.card-pack {
+  font-weight: 650;
+  color: var(--soft-ink);
+}
+.card-pile .card-face {
+  gap: 0;
+  padding: 6px 14px;
+  font-size: 0.875rem;
+}
+.card-pile .card-face strong {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+button.card-face,
+.card-side:not(:disabled) {
+  cursor: pointer;
+}
+button.card-face:hover:not(:disabled),
+.card-side:hover:not(:disabled) {
+  background: var(--wash);
+}
+.card-side {
+  gap: 4px;
+  min-height: 150px;
+  align-content: center;
+  text-align: center;
+}
+.card-side strong {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.card-side span {
+  min-height: 1.25em;
+}
+.card-side[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2.5px var(--ink);
+}
