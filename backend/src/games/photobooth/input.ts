@@ -14,7 +14,7 @@ export interface Place {
 export interface Scene {
   /** A colour, `original` to use somebody's real room, or `apart` to stand side by side, each in their own. */
   background: string;
-  /** Whose room it is when the background is `original`. */
+  /** Whose room it is when the background is `original`, or TURNS. */
   room: string | null;
   places: Record<string, Place>;
 }
@@ -24,7 +24,31 @@ export interface SceneChange {
   place?: Place & { id: string };
 }
 
+/** Instead of whose room it is: one photo in each, by turns. */
+const TURNS = 'turns';
+/** Two more than fit on the strip, so there is something to choose between. */
+const SPARE = 2;
+const FRAMES = ['white', 'mist', 'stone', 'slate', 'charcoal'];
+const LINE_MAX = 40;
+
 const isLayout = (value: unknown): value is string => typeof value === 'string' && /^[1-3]x[1-4]$/.test(value);
+
+export const photosFor = (layout: string) => {
+  const [across, down] = layout.split('x').map(Number);
+  return across! * down! + SPARE;
+};
+export const isFrame = (value: unknown): value is string => typeof value === 'string' && FRAMES.includes(value);
+
+/** Their own words for the strip, on one line. Null if it isn't something to put there. */
+export function readLine(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  // Without broken characters, or hidden ones that turn the writing around.
+  const line = input
+    .replace(/[\s\p{Cc}]+/gu, ' ')
+    .replace(/[\p{Cs}\u202A-\u202E\u2066-\u2069]/gu, '')
+    .trim();
+  return [...line].length <= LINE_MAX ? line : null;
+}
 
 export function readStrip(input: unknown): StripChoice | null {
   const { layout, title, date } = asObject(input);
@@ -47,7 +71,7 @@ export function readSceneChange(input: unknown, isHere: (id: string) => boolean)
   const change: SceneChange = {};
   if (typeof background === 'string' && /^(original|apart|#[0-9a-f]{6})$/.test(background))
     change.background = background;
-  if (typeof room === 'string' && isHere(room)) change.room = room;
+  if (typeof room === 'string' && (room === TURNS || isHere(room))) change.room = room;
   if (typeof id === 'string' && isHere(id) && within(x, -2, 2) && within(y, -2, 2) && within(size, 0.1, 2))
     change.place = { id, x, y, size };
   return Object.keys(change).length ? change : null;
