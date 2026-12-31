@@ -1,7 +1,9 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useState, type MouseEvent, type ReactNode } from 'react';
+import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { useTurnsSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
 import { MicNote } from './MicNote';
@@ -69,21 +71,29 @@ interface Props<State> extends GameProps {
   stage: (state: State, mine: boolean, paused: boolean) => ReactNode;
   /** Something to look back at with each prompt at the end. */
   memento?: (state: State, index: number) => ReactNode;
+  /** Shown under the cameras. */
+  underCameras?: ReactNode;
+  /** What would be lost with the game, even once it's over, as a sentence. */
+  atStake?: string;
   /** The space bar means “got it”, for a performer who isn't sitting at the keyboard. */
   spaceBar?: boolean;
 }
 
 /** One has a secret prompt and the other guesses out loud. They add up one score together. */
 export function TurnsGame<State extends TurnsState>(props: Props<State>) {
-  const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar } = props;
+  const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar, atStake } = props;
   const state = useGame<State>(shared);
   /** The lengths picked here, by way. Whoever presses a way decides. */
   const [lengths, setLengths] = useState<Record<string, number>>({});
+  /** The turn in which they asked to play again, while there's something to lose. */
+  const [restarting, setRestarting] = useState<number | null>(null);
+  const stay = useCallback(() => setRestarting(null), []);
   const { me, play, news } = shared;
   const { theirName, paused } = playersOf(news?.people ?? [], me);
   const remaining = useClock(shared, state ?? { endsAt: null, left: 0 });
   const guessed = !!spaceBar && state?.phase === 'play' && state.performer === me && !paused && !shared.lost;
   useSpaceBar(guessed, state?.turn, () => play({ type: 'got', turn: state?.turn }));
+  useTurnsSounds(state, remaining);
   const frame = { shared, camera, onLeave, title: name };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 
@@ -124,8 +134,31 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
     <GameFrame
       {...frame}
       status={status}
-      busy={phase === 'play' || (phase === 'ready' && done > 0)}
-      underCameras={phase === 'play' && <MicNote shared={shared} />}
+      busy={phase === 'play' || (phase === 'ready' && done > 0) || !!atStake}
+      atStake={atStake}
+      question={
+        phase === 'over' &&
+        atStake &&
+        restarting === turn && (
+          <LeaveToast
+            title="Play again?"
+            text={atStake}
+            action="Play again"
+            disabled={paused || shared.lost}
+            onStay={stay}
+            onLeave={() => {
+              stay();
+              play({ type: 'again' });
+            }}
+          />
+        )
+      }
+      underCameras={
+        <>
+          {phase === 'play' && <MicNote shared={shared} />}
+          {props.underCameras}
+        </>
+      }
       aside={
         (phase === 'play' || (phase === 'ready' && !each)) && (
           <p className="turns-count">
@@ -301,7 +334,11 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
                 Two more
               </button>
             )}
-            <button type="button" className="button primary" onClick={() => play({ type: 'again' })}>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => (atStake ? setRestarting(turn) : play({ type: 'again' }))}
+            >
               Play again
             </button>
           </div>

@@ -3,6 +3,7 @@ import { useLatest } from '../../../shared/lib/useLatest';
 import type { SharedRoom } from '../../room/useRoom';
 import type { GameMessage } from '../../room/roomLine';
 import { useGame } from '../frame/useGame';
+import { useEndSound } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { TurnsGame, type TurnsState } from '../turns/TurnsGame';
 import { DrawTogether, type TogetherState } from './DrawTogether';
@@ -19,6 +20,7 @@ export function DrawAndGuess(props: GameProps) {
   const state = useGame<State>(props.shared);
   const tools = useTools();
   const shared = useReplay(props.shared, state);
+  useEndSound(state);
   if (state?.phase === 'over') return <Gallery {...props} state={state} />;
   if (state && 'pressed' in state) return <DrawTogether {...props} {...{ state, tools }} />;
   return (

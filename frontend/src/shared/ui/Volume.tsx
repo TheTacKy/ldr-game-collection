@@ -16,9 +16,17 @@ export function Volume() {
     const elsewhere = (e: Event) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
+    // Wherever the keyboard is: a click on the words in the panel leaves it nowhere.
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    addEventListener('keydown', escape);
     addEventListener('pointerdown', elsewhere);
     addEventListener('focusin', elsewhere);
     return () => {
+      removeEventListener('keydown', escape);
       removeEventListener('pointerdown', elsewhere);
       removeEventListener('focusin', elsewhere);
     };
@@ -30,16 +38,7 @@ export function Volume() {
     setOff(next);
   };
   return (
-    <div
-      ref={box}
-      className="volume"
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !open) return;
-        e.stopPropagation();
-        setOpen(false);
-        button.current?.focus();
-      }}
-    >
+    <div ref={box} className="volume">
       <button
         ref={button}
         type="button"

@@ -49,3 +49,117 @@ test('a clock for each prompt or person can be 30, 60 or 90 seconds', () => {
       assert.equal(state().seconds, seconds ?? usual);
     }
 });
+const NONE = { mine: false, both: false, theyAsked: false, hear: false, waiting: false };
+/** Charades, with what each person is told about replays. */
+function withReplays() {
+  const table = fakeTable();
+  const game = new Charades(table.table);
+  const replays = (id: string) => (game.stateFor(id) as any).replays;
+  const say = (id: string, on: unknown) => game.receive(id, { type: 'replays', on });
+  /** Their page says that its recorder and clips are gone. */
+  const heard = (id: string, heard: unknown = true) => game.receive(id, { type: 'replays', heard });
+  return { ...table, game, replays, say, heard };
+}
+
+test('replays: needs both', () => {
+  const { game, replays, say } = withReplays();
+  assert.deepEqual(replays('a'), NONE);
+  for (const on of [undefined, null, 1, 'true', {}]) say('a', on);
+  assert.equal(replays('a').mine, false);
+  say('a', true);
+  assert.deepEqual([replays('a').both, replays('b').both], [false, false]);
+  const state = game.stateFor('a') as any;
+  game.receive('a', { type: 'begin', way: 'casual', picked: state.choice.picked });
+  say('b', true); // In any phase.
+  for (const id of ['a', 'b']) assert.deepEqual(replays(id), { ...NONE, mine: true, both: true, theyAsked: true });
+});
+test('replays: one no ends it for both', () => {
+  for (const id of ['a', 'b']) {
+    const { replays, say, sent } = withReplays();
+    say('a', true);
+    say('b', true);
+    sent.length = 0;
+    say(id, false);
+    // Neither yes is kept, so nothing records again until both have said so again.
+    for (const who of ['a', 'b']) {
+      assert.deepEqual(replays(who), { ...NONE, hear: who !== id, waiting: who === id });
+      assert.equal(sent.find((m) => m.to === who)?.replays.both, false);
+    }
+    say(id, true);
+    assert.equal(replays(id).both, false);
+  }
+});
+test('replays: nobody is told more than that the other asked', () => {
+  const { replays, say, sent } = withReplays();
+  say('a', true);
+  assert.deepEqual(replays('b'), { ...NONE, theyAsked: true });
+  assert.deepEqual(replays('a'), { ...NONE, mine: true });
+  sent.length = 0;
+  say('b', false); // Not even that they said no.
+  say('a', true);
+  assert.deepEqual([sent.length, replays('a')], [0, { ...NONE, mine: true }]);
+  say('a', false);
+  assert.equal(replays('b').theyAsked, false);
+});
+test('replays: a no counts while the other person is away, and a yes waits', () => {
+  const { game, replays, say, here } = withReplays();
+  say('a', true);
+  here(game, 'b', false);
+  say('b', true);
+  assert.equal(replays('b').mine, false);
+  here(game, 'b', true);
+  say('b', true);
+  here(game, 'b', false);
+  assert.equal(replays('b').both, true); // As it was, for when they have reloaded.
+  say('a', false);
+  assert.equal(replays('b').both, false);
+});
+test('replays: whoever said no is told until the other page has heard it, and only that page can say so', () => {
+  const { game, replays, say, heard, here, sent } = withReplays();
+  say('a', true);
+  say('a', false); // Nothing was recording yet.
+  assert.deepEqual(replays('a'), NONE);
+  say('a', true);
+  say('b', true);
+  here(game, 'b', false);
+  say('a', false);
+  assert.deepEqual([replays('a').waiting, replays('b').hear], [true, true]);
+  heard('a'); // Not theirs to say.
+  for (const junk of [false, 1, 'true', null]) heard('b', junk);
+  here(game, 'b', true);
+  here(game, 'b', false);
+  here(game, 'b', true);
+  assert.deepEqual(
+    [replays('a'), replays('b')],
+    [
+      { ...NONE, waiting: true },
+      { ...NONE, hear: true },
+    ],
+  );
+  heard('b');
+  assert.deepEqual([replays('a'), replays('b')], [NONE, NONE]);
+  sent.length = 0;
+  heard('b');
+  assert.equal(sent.length, 0);
+});
+test('replays: both can say yes again before the no was heard', () => {
+  const { replays, say, heard } = withReplays();
+  for (const id of ['a', 'b']) say(id, true);
+  say('a', false);
+  for (const id of ['a', 'b']) say(id, true);
+  assert.deepEqual([replays('a').both, replays('a').waiting, replays('b').hear], [true, true, true]);
+  heard('b');
+  for (const id of ['a', 'b']) assert.deepEqual(replays(id), { ...NONE, mine: true, both: true, theyAsked: true });
+});
+test('replays: nobody waits for somebody who has left', () => {
+  const { game, table, replays, say } = withReplays();
+  for (const id of ['a', 'b']) say(id, true);
+  say('a', false);
+  const [a] = table.players();
+  for (const next of [[a!], [a!, { id: 'c', host: false, here: true }]]) {
+    table.players = () => next;
+    game.playerChanged('b', 'left');
+    assert.equal(replays('a').waiting, false);
+  }
+  assert.equal(replays('c').hear, false);
+});

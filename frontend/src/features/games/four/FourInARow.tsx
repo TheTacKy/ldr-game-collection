@@ -3,6 +3,7 @@ import { keyTaken } from '../../../shared/lib/keys';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { useFourSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { BOARDS, columnForKey, describeColumn, landing } from './board';
 
@@ -29,6 +30,7 @@ export function FourInARow({ shared, camera, onLeave }: GameProps) {
   // Whether the last change took a piece out, so that the one before doesn't fall again.
   const [seen, setSeen] = useState({ moves: 0, back: false });
   if (state && state.moves !== seen.moves) setSeen({ moves: state.moves, back: state.moves < seen.moves });
+  useFourSounds(state, seen.back);
 
   const over = !!state && (!!state.winner || state.full);
   const mine = !!state && state.turn === me && !over && !state.asking && !paused && !shared.lost;
