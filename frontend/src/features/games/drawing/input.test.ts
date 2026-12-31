@@ -2,8 +2,7 @@ import { expect, it } from 'vitest';
 import { keyOf, penStep } from './input';
 
 const NONE = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
-const press = (key: string, more: Partial<typeof NONE> = {}, typing = false) =>
-  keyOf({ key, ...NONE, ...more }, typing);
+const press = (key: string, more: Partial<typeof NONE> = {}, taken = false) => keyOf({ key, ...NONE, ...more }, taken);
 
 it('has a key for the tools used most', () => {
   expect(['b', 'f', 'e', 'u'].map((key) => press(key))).toEqual(['brush', 'fill', 'eraser', 'undo']);

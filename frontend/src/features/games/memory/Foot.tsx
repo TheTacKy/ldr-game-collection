@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { keyTaken } from '../../../shared/lib/keys';
 import type { MemoryState } from './state';
 
 interface Props {
@@ -18,12 +19,12 @@ const thenBoard = (press: () => void) => () => {
 /** Under the board: the hint, or the way to say you've had your look at two wrong cards. */
 export function Foot({ state: { cards, up, turn, seen, hints, hinted }, me, theirName, onHint, onSeen }: Props) {
   const looking = up.length === 2 && !seen.includes(me);
-  // With nothing focused. A focused card or button is pressed by these keys anyway.
+  // Not from a card or button, which these keys press anyway.
   useEffect(() => {
     if (!looking) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (document.activeElement && document.activeElement !== document.body) return;
+      if (keyTaken(e.key, e.target)) return;
       e.preventDefault();
       onSeen();
     };

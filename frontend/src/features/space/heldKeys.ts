@@ -1,10 +1,6 @@
-const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+import { keyTaken } from '../../shared/lib/keys';
 
-/** Text fields use the arrow keys themselves. */
-function isTyping(target: EventTarget | null) {
-  const { tagName, isContentEditable } = (target ?? {}) as Partial<HTMLElement>;
-  return isContentEditable || /^(input|textarea|select)$/i.test(tagName ?? '');
-}
+const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 /** Which arrow keys are down right now. */
 export class HeldKeys {
@@ -17,7 +13,8 @@ export class HeldKeys {
     const on = (type: string, handler: (event: KeyboardEvent) => void) =>
       target.addEventListener(type, handler as (event: Event) => void, { signal });
     on('keydown', (event) => {
-      if (!ARROWS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
+      if (!ARROWS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || keyTaken(event.key, event.target))
+        return;
       event.preventDefault(); // The page would scroll as well.
       const size = this.held.size;
       this.held.add(event.key);

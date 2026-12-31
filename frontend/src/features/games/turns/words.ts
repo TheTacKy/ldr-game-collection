@@ -17,3 +17,5 @@ export function scoreLine(scores: Record<string, number>, me: string, theirName:
   const theirs = Object.keys(scores).find((id) => id !== me);
   return `Your ${span(seconds)}: ${scores[me] ?? 0} · ${theirName}’s ${span(seconds)}: ${(theirs && scores[theirs]) || 0}`;
 }
+/** About the thing that was to be guessed, so that it doesn't read as being about whoever performed it. */
+export const outcome = (got: boolean) => (got ? 'guessed' : 'not guessed');

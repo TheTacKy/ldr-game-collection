@@ -7,7 +7,7 @@ import { PackPicker, type ChoiceState } from '../packs/PackPicker';
 import { MicNote } from './MicNote';
 import { useSpaceBar } from './spaceBar';
 import { clock, useClock } from './useClock';
-import { clueLine, named, scoreLine, span } from './words';
+import { clueLine, named, outcome, scoreLine, span } from './words';
 
 interface Dealt {
   prompt: string;
@@ -290,7 +290,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
                 {memento?.(state, i)}
                 <strong>{nameIn(was, by)}</strong>
                 <span className="game-note">
-                  {by === me ? 'You' : theirName} · {got ? 'got it' : 'missed'}
+                  {by === me ? 'You' : theirName} · {outcome(got)}
                 </span>
               </li>
             ))}

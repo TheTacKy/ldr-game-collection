@@ -8,8 +8,8 @@ export const Media = createContext<{ camera: Camera; mic: Microphone; unheard: s
 const MIC: Record<MicState, string> = {
   off: 'Turn on mic',
   starting: 'Starting…',
-  on: 'Mute',
-  muted: 'Unmute',
+  on: 'Turn off mic',
+  muted: 'Turn on mic',
   blocked: 'Turn on mic',
   missing: 'Turn on mic',
 };

@@ -290,6 +290,14 @@
   display: grid;
   gap: 16px;
 }
+/* The end of a turn-taking game lines up with the buttons and pictures under it. */
+.gallery > .turns-last {
+  justify-content: flex-start;
+  text-align: left;
+}
+.gallery > .actions {
+  align-items: center;
+}
 .gallery-save {
   display: grid;
   place-items: center;

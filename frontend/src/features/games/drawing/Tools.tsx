@@ -125,6 +125,7 @@ export function Tools({ tools, only, plain, untouched, redoable, empty, full, on
               at={width}
               track="linear-gradient(to top left, var(--soft-ink) 49%, transparent 51%)"
               onMove={tools.setWidth}
+              letGo
             />
             <Slider
               name="Solid"
@@ -133,6 +134,7 @@ export function Tools({ tools, only, plain, untouched, redoable, empty, full, on
               at={alpha}
               track={`linear-gradient(to right, transparent, ${color})`}
               onMove={tools.setAlpha}
+              letGo
             />
           </div>
         </>

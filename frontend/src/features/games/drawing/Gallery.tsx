@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import type { GameProps } from '../screens';
+import { outcome } from '../turns/words';
 import { BigPicture } from './BigPicture';
 import { creditOf, Picture } from './Picture';
-import { composeSheet, worthKeeping, type Drawing } from './sheet';
+import { composeSheet, downloadWords, worthKeeping, type Drawing } from './sheet';
 import { useSteady } from './useSteady';
 
 export interface GalleryState {
@@ -31,6 +32,7 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
   /** Which picture is being looked at closely. */
   const [open, setOpen] = useState<number | null>(null);
   const kept = worthKeeping(drawings).length;
+  const download = downloadWords(drawings, fresh);
   // The other person may be gone by the time this is needed.
   const [names] = useState(() => Object.fromEntries((news?.people ?? []).map((p) => [p.id, p.name])));
   const who = (id: string) => (id === me ? 'You' : (names[id] ?? 'The other person'));
@@ -87,11 +89,12 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
             </button>
           )}
           {/* A link, because it should work while the other person is away and everything else waits. */}
-          {sheet && (
+          {sheet && download && (
             <a className="button gallery-save" href={sheet} download="our-drawings.jpg" onClick={() => setSaved(true)}>
-              {kept === 1 ? 'Download the drawing' : `Download all ${kept} drawings`}
+              {download.button}
             </a>
           )}
+          {sheet && download?.note && <p className="game-note">{download.note}</p>}
           {failed && <p role="alert">The picture couldn’t be made. Take a screenshot instead.</p>}
         </div>
         <ol className="gallery-list">
@@ -103,7 +106,7 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
               {drawing.prompt && <strong>{drawing.prompt}</strong>}
               <span className="game-note">
                 {creditOf(drawing, who)}
-                {drawing.got !== undefined && (drawing.got ? ' · got it' : ' · missed')}
+                {drawing.got !== undefined && ` · ${outcome(drawing.got)}`}
               </span>
             </li>
           ))}

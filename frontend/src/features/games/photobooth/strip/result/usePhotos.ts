@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLeaveWarning } from '../../../../../shared/lib/leaveWarning';
 
 export interface Photo {
   blob: Blob;
@@ -29,11 +30,6 @@ export function usePhotos() {
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   // Warn before a reload throws them away.
-  useEffect(() => {
-    if (!photos.length) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', warn);
-    return () => removeEventListener('beforeunload', warn);
-  }, [photos.length]);
+  useLeaveWarning(photos.length > 0);
   return { photos, show, replace };
 }
