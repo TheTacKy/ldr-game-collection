@@ -1,3 +1,6 @@
+.space {
+  cursor: pointer;
+}
 .space-main {
   flex: 1;
   display: grid;
@@ -47,7 +50,6 @@
   aspect-ratio: var(--floor-width) / var(--floor-height);
   background: var(--wash);
   border-radius: 10px;
-  cursor: pointer;
 }
 .section-name {
   position: absolute;
@@ -86,6 +88,7 @@
 .path {
   position: absolute;
   inset: 0;
+  overflow: visible;
   pointer-events: none;
 }
 /* Filled for you and hollow for the other person, with a rim that keeps both clear of whatever is under them. */

@@ -386,9 +386,9 @@ test('positions reach the other person and nonsense is ignored', () => {
   const before = guest.inbox.length;
   for (const [x, y] of [
     [NaN, 0],
-    [-1, 0],
-    [1201, 0],
-    [0, 441],
+    [-101, 0],
+    [1301, 0],
+    [0, 541],
     ['5', 5],
     [undefined, 5],
   ])
@@ -407,7 +407,7 @@ test('where a walk leads goes along with its steps, and is not kept for whoever 
   going({ x: 300, y: 80, extra: 'no' });
   assert.deepEqual(guest.last('walk'), { type: 'walk', id: seat.you, x: 100, y: 100, to: { x: 300, y: 80 } });
   // A step still counts when what it says about the rest doesn't.
-  for (const [i, to] of [undefined, null, 'cards', { x: 300 }, { x: -1, y: 0 }, { x: 0, y: 441 }, [1, 2]].entries()) {
+  for (const [i, to] of [undefined, null, 'cards', { x: 300 }, { x: -101, y: 0 }, { x: 0, y: 541 }, [1, 2]].entries()) {
     going(to, i);
     assert.deepEqual(guest.last('walk'), { type: 'walk', id: seat.you, x: i, y: 100 });
   }

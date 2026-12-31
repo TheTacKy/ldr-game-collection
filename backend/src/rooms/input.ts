@@ -60,11 +60,11 @@ export function readProfile(input: unknown): Profile {
   return { name: readName(name), look: readLook(look) };
 }
 
-type Area = { width: number; height: number };
-/** Somewhere on the floor, or null. */
-function readPoint(input: unknown, { width, height }: Area) {
+type Area = { width: number; height: number; border: number };
+/** Somewhere on the floor or just around it, or null. */
+function readPoint(input: unknown, { width, height, border }: Area) {
   const { x, y } = asObject(input);
-  return within(x, 0, width) && within(y, 0, height) ? { x, y } : null;
+  return within(x, -border, width + border) && within(y, -border, height + border) ? { x, y } : null;
 }
 
 /** A step, or null when it isn't somewhere on the floor. `to` is where it leads, if they are walking to a game. */

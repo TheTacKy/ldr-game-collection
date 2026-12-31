@@ -40,6 +40,8 @@ export interface Spot extends Point {
 export interface Floor {
   width: number;
   height: number;
+  /** How far around the floor people may walk, stretched to the room each screen has. */
+  border: number;
   spots: Spot[];
 }
 

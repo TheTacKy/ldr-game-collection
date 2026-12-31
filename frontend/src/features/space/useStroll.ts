@@ -17,6 +17,8 @@ interface Stroll {
   /** Where they really are by now. */
   where: () => Point;
   subscribe?: (listener: () => void) => () => void;
+  /** Hears where the element was put. */
+  placed: (at: Point) => void;
   path: Path | null;
   /** The floor's width, which its places are measured against. */
   width: number;
@@ -46,6 +48,7 @@ export function useStroll(ref: RefObject<HTMLElement | null>, stroll: Stroll) {
     const put = ({ x, y }: Point) => {
       const share = 100 / latest.current.width; // The floor is a container, so its width is 100cqw.
       element.style.transform = `translate(${(x * share).toFixed(3)}cqw, ${(y * share).toFixed(3)}cqw)`;
+      latest.current.placed({ x, y });
     };
     put(motion.current);
     let frame = 0,
@@ -105,7 +108,7 @@ export function useStroll(ref: RefObject<HTMLElement | null>, stroll: Stroll) {
   // Remote steps arrive through props. Local steps can happen between renders.
   useLayoutEffect(() => {
     wake.current();
-  }, [target.x, target.y, path, stroll.width]);
+  }, [target.x, target.y, path, stroll.width, stroll.placed]);
   useLayoutEffect(() => stroll.subscribe?.(() => wake.current()), [stroll.subscribe]);
 
   return { walking, left, dots, passed: progress.path === path ? progress.count : 0 };

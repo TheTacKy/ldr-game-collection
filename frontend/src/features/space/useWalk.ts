@@ -6,6 +6,7 @@ import { useLatest } from '../../shared/lib/useLatest';
 import { perfEvent } from '../../shared/lib/perf';
 import { frameLoop } from './frameLoop';
 import { HeldKeys } from './heldKeys';
+import { inside, toFloor, toScreen, type Margins } from './margins';
 import { stepBy, stepToward } from './walk';
 
 const SEND_EVERY_MS = 50;
@@ -28,7 +29,7 @@ const step = ({ place, path, moving }: Walk) => ({
  * Your own avatar. It moves at once here, and the other person hears about it. Its place changes with every picture
  * drawn, so it isn't state: whoever draws it asks `here` instead.
  */
-export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor) {
+export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor, margins: Margins) {
   const [path, setPath] = useState<Path | null>(null);
   const walk = useRef<Walk>({ place: null, target: null, path: null, moving: false });
   const wake = useRef<() => void>(() => undefined);
@@ -39,7 +40,7 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
       listeners.current.delete(listener);
     };
   }, []);
-  const floorRef = useLatest(floor);
+  const latest = useLatest({ floor, margins });
 
   // The server says where you start: at the entrance, where you were before a reload, or beside the last game.
   const start = news?.people.find((p) => p.id === me)?.place;
@@ -69,12 +70,17 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
         mine.target = null;
         lead(null);
       }
+      // Steps are taken on this screen, so that everybody walks at an even speed on their own.
+      const { floor, margins } = latest.current,
+        at = toScreen(from, floor, margins),
+        goal = mine.target && toScreen(mine.target, floor, margins);
       const to = keys.down.size
-        ? stepBy(from, keys.down, ms, floorRef.current)
-        : mine.target
-          ? stepToward(from, mine.target, ms)
-          : from;
-      if (to.x === from.x && to.y === from.y) {
+        ? inside(stepBy(at, keys.down, ms), floor, margins)
+        : goal
+          ? stepToward(at, goal, ms)
+          : at;
+      if (to === goal) mine.place = mine.target;
+      if (Math.hypot(to.x - at.x, to.y - at.y) < 0.01) {
         if (!mine.moving) return false;
         mine.moving = false;
         mine.target = null;
@@ -82,7 +88,7 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
         perfEvent('space.walk.idle');
         return false;
       }
-      mine.place = to;
+      if (to !== goal) mine.place = toFloor(to, floor, margins);
       mine.moving = true;
       listeners.current.forEach((listener) => listener());
       if (now - sent >= SEND_EVERY_MS) {
@@ -99,7 +105,7 @@ export function useWalk({ news, me, send, connection }: SharedRoom, floor: Floor
       wake.current = () => undefined;
       keys.close();
     };
-  }, [send, floorRef, lead]);
+  }, [send, latest, lead]);
 
   const walkTo = useCallback(
     (to: Point) => {

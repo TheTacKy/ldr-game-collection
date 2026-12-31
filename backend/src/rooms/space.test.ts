@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GAMES } from '../games/list.js';
+import { readStep } from './input.js';
 import { beside, entrance, FLOOR, spotAt } from './space.js';
 
 test('every game has exactly one spot', () => {
@@ -23,6 +24,21 @@ test('the edge of a spot counts as on it', () => {
   ])
     assert.equal(spotAt(point)?.id, id);
   assert.equal(spotAt({ x: x + w + 1, y }), null);
+});
+test('people can walk around the floor, but no further than its border', () => {
+  const step = (x: unknown, y: unknown) => readStep({ x, y }, FLOOR)?.place ?? null;
+  assert.deepEqual(step(-100, 540), { x: -100, y: 540 });
+  assert.deepEqual(step(1300, -100), { x: 1300, y: -100 });
+  for (const [x, y] of [
+    [-101, 0],
+    [1301, 0],
+    [0, -101],
+    [0, 541],
+    [NaN, 0],
+    ['5', 0],
+  ])
+    assert.equal(step(x, y), null);
+  assert.equal(spotAt({ x: -100, y: 100 }), null);
 });
 test('nobody arrives, or comes back from a game, standing on a spot', () => {
   assert.deepEqual([entrance(0), entrance(1)], [{ x: 560, y: 410 }, { x: 640, y: 410 }]); // prettier-ignore

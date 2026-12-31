@@ -17,6 +17,8 @@ export interface Spot extends Point {
 export interface Floor {
   width: number;
   height: number;
+  /** How far around the floor people may walk. Each screen stretches it to the room it has. */
+  border: number;
   spots: Spot[];
 }
 
@@ -33,6 +35,7 @@ const PLACES: Record<string, Pick<Spot, 'x' | 'y' | 'w' | 'h'>> = {
 export const FLOOR: Floor = {
   width: 1200,
   height: 440,
+  border: 100,
   spots: GAMES.map(({ id, name, section, needsCameras }) => ({
     id,
     name,

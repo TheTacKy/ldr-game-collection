@@ -1,9 +1,7 @@
-import type { Floor, Point, Spot } from '../room/room';
+import type { Point, Spot } from '../room/room';
 
 /** Units a second, so crossing the floor takes about three seconds. */
 export const SPEED = 420;
-
-const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
 /** One step of `ms` milliseconds toward a place, stopping exactly on it. */
 export function stepToward(from: Point, to: Point, ms: number): Point {
@@ -15,12 +13,12 @@ export function stepToward(from: Point, to: Point, ms: number): Point {
 }
 
 /** One step in the direction of the arrow keys that are down. */
-export function stepBy(from: Point, keys: ReadonlySet<string>, ms: number, { width, height }: Floor): Point {
+export function stepBy(from: Point, keys: ReadonlySet<string>, ms: number): Point {
   const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')),
     dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
   if (!dx && !dy) return from;
   const reach = (SPEED * ms) / 1000 / Math.hypot(dx, dy);
-  return { x: clamp(from.x + dx * reach, width), y: clamp(from.y + dy * reach, height) };
+  return { x: from.x + dx * reach, y: from.y + dy * reach };
 }
 
 /** Where to stand on a game: beside the other person, at the right so that its name stays readable. */
