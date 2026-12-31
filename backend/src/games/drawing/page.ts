@@ -41,6 +41,8 @@ export const costOf = (strokes: readonly Stroke[]) =>
   strokes.reduce((sum, s) => sum + (s.tool === 'fill' ? FILL_COST : LINE_COST + s.points.length / 2), 0);
 /** Whether it's a line that follows the pointer. */
 export const isFreehand = (stroke?: Stroke) => stroke?.tool === 'brush' || stroke?.tool === 'eraser';
+/** Whether `more` has a line to go on with. After an undo it hasn't, or what redo brings back might not fit any more. */
+const goesOn = ({ strokes, undone }: Sketch) => !undone.length && isFreehand(strokes.at(-1));
 
 /** Changes the drawing in place, the same way as in the browser. */
 export function apply(sketch: Sketch, message: StrokeMessage) {
@@ -53,7 +55,7 @@ export function apply(sketch: Sketch, message: StrokeMessage) {
       return;
     }
     case 'more':
-      if (isFreehand(strokes.at(-1))) strokes.at(-1)!.points.push(...message.points);
+      if (goesOn(sketch)) strokes.at(-1)!.points.push(...message.points);
       return;
     case 'undo':
       if (strokes.length) undone.push(strokes.pop()!);
@@ -109,7 +111,7 @@ export class Page implements Sketch {
     const points = readPoints(input);
     if (!points) return null;
     const room = MOST_POINTS - costOf(shown(this.strokes));
-    if (type === 'more') return isFreehand(this.strokes.at(-1)) && points.length / 2 <= room ? { type, points } : null;
+    if (type === 'more') return goesOn(this) && points.length / 2 <= room ? { type, points } : null;
     if (!takes(tool, points.length / 2)) return null;
     if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/.test(color)) return null;
     if (!whole(width, 4, 120) || !whole(alpha, 10, 100)) return null;

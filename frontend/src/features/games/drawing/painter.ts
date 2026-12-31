@@ -22,6 +22,7 @@ export class Painter {
   /** The finished strokes, which are the ones in `done`. */
   private picture: CanvasRenderingContext2D;
   private done: Stroke[] = [];
+  /** Pictures to go back to: some of this page, and of the page before it was cleared. */
   private kept: { done: Stroke[]; picture: CanvasRenderingContext2D }[] = [];
   /** Everything: the picture, the stroke still being drawn, and the squiggle. */
   private whole: CanvasRenderingContext2D;
@@ -45,10 +46,13 @@ export class Painter {
     if (given.length !== this.given.length || !startsWith(given, this.given)) {
       this.given = given.map(copyOf);
       this.kept = [];
-      this.goBack();
-    } else if (!startsWith(all, this.done)) {
-      this.kept = this.kept.filter(({ done }) => startsWith(all, done));
-      this.goBack();
+      this.goBack(all);
+    } else if (!startsWith(all, this.done) || this.newest(all)) {
+      // Undoing a clear brings all of that page back at once, so its pictures stay.
+      const cleared = strokes.slice(0, Math.max(0, strokes.length - all.length - 1));
+      if (cleared.length && startsWith(cleared, this.done) && !this.newest(cleared, this.done.length)) this.keep();
+      this.kept = this.kept.filter(({ done }) => startsWith(all, done) || startsWith(cleared, done));
+      this.goBack(all);
     }
     // The last stroke may still change, unless it's a fill.
     const finished = last && last.tool !== 'fill' ? all.length - 1 : all.length;
@@ -74,9 +78,18 @@ export class Painter {
       to.fillRect(0, 0, width, height);
     }
   }
-  /** To the last picture kept, or to the start. */
-  private goBack() {
-    const last = this.kept.at(-1);
+  /** The kept picture that goes furthest with these strokes, if that's at least so far. By default, further than ours. */
+  private newest(strokes: readonly Stroke[], least = this.done.length + 1) {
+    return this.kept.findLast(({ done }) => done.length >= least && startsWith(strokes, done));
+  }
+  private keep() {
+    const picture = this.newPage();
+    this.copy(this.picture, picture);
+    this.kept.push({ done: [...this.done], picture });
+  }
+  /** To the last picture kept of these strokes, or to the start. */
+  private goBack(strokes: readonly Stroke[]) {
+    const last = this.newest(strokes, 0);
     this.copy(last?.picture ?? null, this.picture);
     this.done = [...(last?.done ?? [])];
   }
@@ -85,10 +98,7 @@ export class Painter {
     if (stroke.tool === 'fill') this.fill(stroke);
     else this.ink(this.picture, stroke);
     this.done.push(copyOf(stroke));
-    if (stroke.tool !== 'fill' || this.done.filter((s) => s.tool === 'fill').length % KEEP_EVERY) return;
-    const picture = this.newPage();
-    this.copy(this.picture, picture);
-    this.kept.push({ done: [...this.done], picture });
+    if (stroke.tool === 'fill' && this.done.filter((s) => s.tool === 'fill').length % KEEP_EVERY === 0) this.keep();
   }
 
   private ink(ctx: CanvasRenderingContext2D, { tool, color, width, alpha, points }: Stroke) {
@@ -103,13 +113,15 @@ export class Painter {
     ctx.beginPath();
     // Browsers skip lines without length, so a click has to be drawn as a dot.
     const isDot = points.every((n, i) => n === points[i % 2]);
+    // Nor do they fill a shape without a width or a height, so that's drawn as a line.
+    const shape = x === x2 || y === y2 ? 'line' : tool;
     if (isDot) ctx.arc(x, y, width / 2, 0, ROUND);
-    else if (tool === 'box' || tool === 'solidBox') ctx.rect(x, y, x2 - x, y2 - y);
-    else if (tool === 'oval' || tool === 'solidOval')
+    else if (shape === 'box' || shape === 'solidBox') ctx.rect(x, y, x2 - x, y2 - y);
+    else if (shape === 'oval' || shape === 'solidOval')
       ctx.ellipse((x + x2) / 2, (y + y2) / 2, Math.abs(x2 - x) / 2, Math.abs(y2 - y) / 2, 0, 0, ROUND);
     else trace(ctx, points);
     // All at once, so that a see-through line isn't darker where it crosses itself.
-    if (isDot || tool === 'solidBox' || tool === 'solidOval') ctx.fill();
+    if (isDot || shape === 'solidBox' || shape === 'solidOval') ctx.fill();
     else ctx.stroke();
     ctx.restore();
   }
