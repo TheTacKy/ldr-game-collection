@@ -1,9 +1,10 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { SQUIGGLE } from './strokes';
 import { captionOf, composeSheet, layoutOf, worthKeeping, type Drawing } from './sheet';
 
 const names = (id: string) => ({ a: 'Maya', b: 'Leo' })[id] ?? '';
 const strokes = [{ ...SQUIGGLE, points: [1, 1] }];
+afterEach(() => vi.unstubAllGlobals());
 
 it('fits any number of drawings on one picture that a browser can make', () => {
   for (const count of [1, 2, 3, 8, 9, 40, 200]) {
@@ -40,5 +41,4 @@ it('stops drawing when nobody wants the picture any more', async () => {
   stop.abort();
   await expect(sheet).rejects.toThrow('abort');
   expect(calls).not.toContain('arc');
-  vi.unstubAllGlobals();
 });

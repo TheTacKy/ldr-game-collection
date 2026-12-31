@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../../../shared/lib/useDialog';
+import { paintGently } from './gently';
 import { Painter } from './painter';
-import { creditOf } from './Picture';
-import { frameAt, replayMs } from './replay';
+import { creditOf, keyOf, painted } from './Picture';
+import { replayOf } from './replay';
 import type { Drawing } from './sheet';
 import { PAGE } from './strokes';
 import { useSteady } from './useSteady';
@@ -34,18 +35,25 @@ function Dialog({ drawings, at, who, onShow, onClose }: Props) {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
     const { strokes, from } = drawing;
-    const draw = (share: number) => painter.draw(ctx, frameAt(strokes, share), from?.strokes);
-    if (!watching) return draw(1);
-    const start = performance.now(),
-      ms = replayMs(strokes);
-    let next = 0;
+    if (!watching) {
+      // The small picture has as many pixels, so once it's painted there's nothing left to work out.
+      const ready = painted.get(keyOf(drawing));
+      if (ready) return ctx.drawImage(ready, 0, 0);
+      const stop = new AbortController();
+      paintGently(painter, ctx, strokes, from?.strokes, stop.signal).catch(reportError);
+      return () => stop.abort();
+    }
+    const replay = replayOf(strokes);
+    let next = 0,
+      last = performance.now();
     const step = (now: number) => {
-      const share = Math.min(1, Math.max(0, (now - start) / ms));
-      draw(share);
-      if (share < 1) next = requestAnimationFrame(step);
-      else setWatching(false);
+      const { part, done } = replay(Math.max(0, now - last));
+      last = now;
+      painter.draw(ctx, part, from?.strokes);
+      if (done) setWatching(false);
+      else next = requestAnimationFrame(step);
     };
-    step(start);
+    step(last);
     return () => cancelAnimationFrame(next);
   }, [drawing, watching, painter]);
 

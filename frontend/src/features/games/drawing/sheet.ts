@@ -1,4 +1,5 @@
 import { makeCanvas, toBlob } from '../../../shared/lib/draw';
+import { paintGently } from './gently';
 import { Painter } from './painter';
 import { PAGE, type Stroke } from './strokes';
 
@@ -60,9 +61,6 @@ export async function composeSheet(
   const painter = new Painter();
   ctx.imageSmoothingQuality = 'high';
   for (const [i, drawing] of drawings.entries()) {
-    // Lots of fills take a while, and the page shouldn't freeze.
-    await new Promise((resolve) => setTimeout(resolve));
-    signal?.throwIfAborted();
     const x = gap + (i % columns) * cell,
       y = head + Math.floor(i / columns) * row,
       scale = picture / PAGE.width,
@@ -73,7 +71,8 @@ export async function composeSheet(
     ctx.clip();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    painter.draw(ctx, drawing.strokes, drawing.from?.strokes);
+    await paintGently(painter, ctx, drawing.strokes, drawing.from?.strokes, signal);
+    signal?.throwIfAborted();
     ctx.restore();
     const [title, by] = captionOf(drawing, (id) => names[id] ?? '');
     write(title!, x, y + tall + cell * 0.06, cell * 0.045, picture, true);
