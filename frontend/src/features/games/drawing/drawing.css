@@ -68,7 +68,7 @@
   content: '';
   position: absolute;
   translate: -50% -50%;
-  width: calc(var(--size) / 1600 * 100cqw);
+  width: calc(var(--size) / var(--page-width, 1600) * 100cqw);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--color);
@@ -79,7 +79,7 @@
   content: '';
   position: absolute;
   translate: -50% -50%;
-  width: calc(var(--size) / 1600 * 100cqw + 2px);
+  width: calc(var(--size) / var(--page-width, 1600) * 100cqw + 2px);
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow:

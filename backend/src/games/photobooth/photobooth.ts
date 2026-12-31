@@ -1,4 +1,5 @@
 import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
+import { Doodles } from './doodles.js';
 import { Ideas } from './ideas.js';
 import {
   isFilter,
@@ -57,6 +58,7 @@ export class Photobooth implements Game {
     people: [] as string[],
   };
   private retake: Retake;
+  private doodles = new Doodles();
   private cancel: (() => void) | null = null;
   /** The strip's colour, what is done to its photos, and their own words on it. */
   private frame = 'white';
@@ -94,6 +96,9 @@ export class Photobooth implements Game {
       halves: ideas.halves(this.photosTaken()),
       retake: retake.asked,
       retaken: retake.kept,
+      // What each of them drew on the strip, and the layout it was drawn on.
+      doodles: this.doodles.all,
+      sheet: this.doodles.sheet,
     };
   }
   private photosTaken() {
@@ -213,7 +218,9 @@ export class Photobooth implements Game {
         if (!picked || message.round !== this.set) return;
         this.picked = picked;
         // Also back to the sender: when two people pick at once, both end on the same one.
-        return table.sendAll({ type: 'picks', from, round: this.set, ...picked });
+        table.sendAll({ type: 'picks', from, round: this.set, ...picked });
+        if (this.doodles.move(picked.layout)) this.tellEveryone();
+        return;
       }
       case 'retakeOne': {
         const { index, round } = message;
@@ -228,6 +235,12 @@ export class Photobooth implements Game {
         return this.tellEveryone();
       case 'retakeDone':
         if (message.round === this.round && this.retake.has(from, this.round)) this.tellEveryone();
+        return;
+      default: {
+        if (message.round !== this.set) return;
+        const mark = this.doodles.take(from, message);
+        if (mark) table.sendOthers(from, { ...mark, by: from, round: this.set, layout: this.doodles.sheet });
+      }
     }
   }
   /** Only a whole set, by the two who are in it, and one photo at a time. */
@@ -246,6 +259,7 @@ export class Photobooth implements Game {
     this.fresh = false;
     this.taken = true;
     this.retake.end();
+    this.doodles.start(people, this.strip.layout);
     const { table, strip, ideas } = this;
     const photos = photosFor(strip.layout),
       pace = this.pace(ideas.on);

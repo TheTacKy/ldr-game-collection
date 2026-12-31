@@ -27,6 +27,60 @@
   display: grid;
   gap: 28px;
 }
+/* What's drawn on the strip lies exactly over its picture. */
+.doodles {
+  --page-width: 1000;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  animation: drop 1s var(--ease);
+}
+.doodles > canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.doodles-page {
+  cursor: crosshair;
+  touch-action: none;
+}
+.doodles-page:has(+ .easel-cursor[data-shown='over']) {
+  cursor: none;
+}
+.result-strip:has(.doodles-page) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.result-strip:has([data-inking]) {
+  outline-width: 5px;
+}
+.doodle-tools {
+  display: grid;
+  grid-template: 'tools colors .' auto 'row row row' auto / 44px minmax(0, 264px) minmax(0, 1fr);
+  gap: 14px 20px;
+}
+.doodle-tools .easel-kinds .options {
+  flex-direction: column;
+}
+.doodle-tools .easel-swatches {
+  grid-template-columns: repeat(7, 1fr);
+}
+.doodle-tools .easel-swatches .choice > span {
+  height: 34px;
+}
+.doodle-tools .easel-row {
+  flex-wrap: wrap;
+}
+/* Beside the tools, where it doesn't hide the strip. */
+@media (min-width: 1240px) {
+  .doodle-tools .color-panel {
+    top: 0;
+    bottom: auto;
+    left: calc(100% + 10px);
+    right: auto;
+  }
+}
 .filters .choice > span {
   width: auto;
   height: 44px;
@@ -141,7 +195,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .result-strip img {
+  .result-strip img,
+  .doodles {
     animation: none;
   }
 }

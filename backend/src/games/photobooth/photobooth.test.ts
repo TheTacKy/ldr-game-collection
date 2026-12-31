@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { fakeTable } from '../fakeTable.js';
 import type { Player } from '../game.js';
 import { EVERY_MS, Photobooth, START_DELAY_MS, WITH_IDEAS_MS } from './photobooth.js';
+import { pageFor } from './doodles.js';
 import { HALVES } from './packs/halves.js';
 
 const NOW = 5000;
@@ -530,4 +531,85 @@ test('both share the filter, and nonsense changes nothing', () => {
   game.receive('a', { type: 'filter', filter: 'mono' });
   for (const filter of ['sepia', '', null, 1, ['warm'], '__proto__', {}]) game.receive('a', { type: 'filter', filter });
   assert.equal(state().filter, 'mono');
+});
+
+const LINE = { tool: 'brush', color: '#c8372d', width: 20, alpha: 100, points: [10, 20] };
+/** After a whole set, for drawing on its strip of four. */
+function withStrip() {
+  const at = withPhotos();
+  const mark = (from: string, type: string, more: object = {}) =>
+    at.game.receive(from, { type, round: at.state().set, layout: '1x4', ...(type === 'stroke' && LINE), ...more });
+  const layout = (id: string, from = 'a') =>
+    at.game.receive(from, { type: 'picks', round: at.state().set, picks: [0], layout: id });
+  /** How many marks each of them has. */
+  const counts = () => ['a', 'b'].map((id) => at.state().doodles[id].strokes.length);
+  return { ...at, mark, layout, counts };
+}
+
+test('each person’s marks are their own', () => {
+  const { mark, state, counts, last } = withStrip();
+  mark('a', 'stroke');
+  mark('b', 'stroke', { color: '#1c1e20' });
+  mark('a', 'more', { points: [30, 40] });
+  const { to: _, ...told } = last('b', 'more')!;
+  assert.deepEqual(told, { type: 'more', points: [30, 40], by: 'a', round: 1001, layout: '1x4' });
+  assert.equal(last('a', 'more'), undefined);
+  assert.deepEqual(state().doodles.a.strokes, [{ ...LINE, points: [10, 20, 30, 40] }]);
+  mark('b', 'undo');
+  mark('b', 'undo');
+  assert.deepEqual(counts(), [1, 0]);
+  mark('b', 'redo');
+  mark('a', 'clear');
+  assert.deepEqual([counts(), state().doodles.a.strokes[1].tool], [[2, 1], 'clear']);
+  // The same for both of them, also after a reload.
+  assert.deepEqual(state('a').doodles, state('b').doodles);
+});
+test('marks from an earlier round are ignored', () => {
+  const { mark, both, counts, state } = withStrip();
+  mark('a', 'stroke');
+  both(); // A new set.
+  assert.deepEqual(counts(), [0, 0]);
+  for (const round of [1000, 1001, '1002', null]) mark('a', 'stroke', { round });
+  assert.deepEqual(counts(), [0, 0]);
+  mark('a', 'stroke');
+  assert.deepEqual([counts(), state().set], [[1, 0], 1002]);
+});
+test('a doodle outside the page is refused', () => {
+  const { mark, counts, layout } = withStrip();
+  for (const points of [[1001, 5], [5, 3888], [-1, 5], [5, 5.5], [5], []]) mark('a', 'stroke', { points });
+  for (const tool of ['fill', 'line', 'box', 'clear', null])
+    mark('a', 'stroke', { tool, points: tool === 'line' ? [1, 1, 2, 2] : [1, 1] });
+  assert.deepEqual(counts(), [0, 0]);
+  mark('a', 'stroke', { points: [1000, 3887] });
+  assert.deepEqual(counts(), [1, 0]);
+  layout('3x1');
+  mark('a', 'stroke', { layout: '3x1', points: [5, 435] });
+  assert.deepEqual(counts(), [0, 0]);
+  mark('a', 'stroke', { layout: '3x1', points: [5, 434] });
+  assert.deepEqual(counts(), [1, 0]);
+});
+test('marks stay with other photos or a retake, and go with another layout', () => {
+  const { game, mark, layout, counts, ask, done, state, last } = withStrip();
+  mark('a', 'stroke');
+  mark('b', 'stroke');
+  game.receive('b', { type: 'picks', round: 1001, picks: [5, 1], layout: '1x4' });
+  ['a', 'b'].forEach((id) => ask(id, 1));
+  mark('a', 'stroke');
+  ['a', 'b'].forEach((id) => done(id));
+  assert.deepEqual([counts(), state().set, state().sheet], [[2, 1], 1001, '1x4']);
+  layout('2x2', 'b');
+  assert.deepEqual([counts(), last('a', 'booth')!.sheet], [[0, 0], '2x2']);
+  mark('a', 'stroke'); // Drawn just before the change arrived.
+  assert.deepEqual(counts(), [0, 0]);
+});
+test('the page over a strip is as large as the website thinks', () => {
+  // The same numbers as in stripPicture.test.ts.
+  const heights = { '1x1': 1120, '1x2': 2062, '1x3': 2974, '1x4': 3887, '2x1': 616, '2x2': 1090, '2x3': 1564 };
+  for (const [layout, height] of Object.entries({ ...heights, '3x1': 434, '3x2': 753, '3x3': 1072 }))
+    assert.deepEqual(pageFor(layout), { width: 1000, height });
+});
+test('nobody draws before there are photos', () => {
+  const { game, state } = setUp();
+  game.receive('a', { type: 'stroke', round: 1000, layout: '1x4', ...LINE });
+  assert.deepEqual(state().doodles, {});
 });

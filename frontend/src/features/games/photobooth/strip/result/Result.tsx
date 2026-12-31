@@ -1,9 +1,12 @@
 import { zipSync } from 'fflate';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
+import { useTools } from '../../../drawing/Tools';
 import { stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, type Layout } from '../layouts';
+import type { DoodleBook } from './doodleBook';
+import { Doodles, DoodleTools } from './Doodles';
 import { LineField } from './LineField';
 import type { StyleChange } from '../../messages';
 import { FILTERS, type Filter } from '../filters';
@@ -27,9 +30,16 @@ interface Props {
   /** Missing once there is nobody to retake with. */
   onRetake?: () => void;
   onLeave: () => void;
+  /** What's drawn on the strip, and whether our marks can be sent. */
+  book: DoodleBook;
+  canDraw: boolean;
   reactionBar: ReactNode;
   reactionLayer: ReactNode;
 }
+
+/** What the brush starts with, which shows on the narrowest strip too. */
+const START_WIDTH = 24;
+const STRIP_NAME = 'photobooth-strip.jpg';
 
 function save(url: string, name: string) {
   const link = document.createElement('a');
@@ -46,12 +56,17 @@ function useLastComplete<T extends Pick<Props, 'picks' | 'layout'>>(news: T): T 
   return { ...news, ...last.current };
 }
 
-export function Result({ note, ...news }: Props) {
+export function Result({ note, book, canDraw, ...news }: Props) {
   const { photos, picks, layout, frame, filter, line, lineIsTheirs, caption, onStyle, onBack, onRetake, onLeave } =
     useLastComplete(news);
   const [strip, setStrip] = useState<{ url: string; of: unknown[] } | null>(null);
   const [error, setError] = useState('');
   const ratio = stripRatio(layout, caption);
+  const tools = useTools(START_WIDTH);
+  // While the other one is changing the layout, there's nothing to draw on.
+  const fits = useSyncExternalStore(book.subscribe, () => book.sheet) === layout.id;
+  const [wantsToDraw, setWantsToDraw] = useState<boolean | null>(null);
+  const drawing = !!wantsToDraw && fits;
   const current = !!strip && [photos, picks, layout, frame, caption, filter].every((part, i) => part === strip.of[i]);
 
   useEffect(() => {
@@ -83,6 +98,18 @@ export function Result({ note, ...news }: Props) {
     };
   }, [photos, picks, layout, frame, caption, filter]);
 
+  async function saveStrip() {
+    const doodles = book.on(layout.id);
+    if (!strip || !doodles.length) return strip && save(strip.url, STRIP_NAME);
+    try {
+      const chosen = picks.map((i) => photos[i]!.blob);
+      const url = URL.createObjectURL(await composeStrip(chosen, layout, frame, caption, filter, doodles));
+      save(url, STRIP_NAME);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      setError('The strip couldn’t be downloaded. Try again.');
+    }
+  }
   async function saveAll() {
     try {
       const files: Record<string, Uint8Array> = {};
@@ -98,56 +125,86 @@ export function Result({ note, ...news }: Props) {
     }
   }
 
+  const tooling = (
+    <>
+      <DoodleTools {...{ book, tools }} />
+      <div className="actions">
+        <button type="button" className="button primary" autoFocus onClick={() => setWantsToDraw(false)}>
+          Done drawing
+        </button>
+        <p className="hint">You can both draw at once. Undo and clear only change your own marks.</p>
+      </div>
+    </>
+  );
   return (
     <div className="page result">
       <TopBar title="Photobooth" onBack={onLeave} onUp={onBack} />
       <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
         <div className="result-strip">
           {strip && <img src={strip.url} alt="Your photo strip" />}
+          <Doodles {...{ book, layout, ratio, tools }} active={drawing && canDraw} />
           {news.reactionLayer}
         </div>
         <div className="result-side">
-          <h1>Here’s your photo strip</h1>
-          <fieldset className="options filters">
-            <legend>Filter</legend>
-            {FILTERS.map(({ id, name }) => (
-              <label className="choice" key={id}>
-                <input type="radio" name="filter" checked={filter === id} onChange={() => onStyle({ filter: id })} />
-                <span>{name}</span>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="options">
-            <legend>Frame colour</legend>
-            {FRAMES.map((f) => (
-              <label className="choice" key={f.id} title={f.name}>
-                <input
-                  type="radio"
-                  name="frame"
-                  checked={frame.id === f.id}
-                  onChange={() => onStyle({ frame: f.id })}
-                />
-                <span className="swatch" style={{ background: f.colour }}>
-                  <span className="sr-only">{f.name}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <LineField line={line} theirs={lineIsTheirs} onLine={(line) => onStyle({ line })} />
-          <div className="actions">
-            <button
-              type="button"
-              className="button primary big"
-              disabled={!current}
-              onClick={() => strip && save(strip.url, 'photobooth-strip.jpg')}
-            >
-              Download strip
-            </button>
-            <button type="button" className="button" onClick={onBack}>
-              Change photos
-            </button>
-            {onRetake && <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />}
-          </div>
+          <h1>{drawing ? 'Draw on your strip' : 'Here’s your photo strip'}</h1>
+          {drawing ? (
+            tooling
+          ) : (
+            <>
+              <fieldset className="options filters">
+                <legend>Filter</legend>
+                {FILTERS.map(({ id, name }) => (
+                  <label className="choice" key={id}>
+                    <input
+                      type="radio"
+                      name="filter"
+                      checked={filter === id}
+                      onChange={() => onStyle({ filter: id })}
+                    />
+                    <span>{name}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset className="options">
+                <legend>Frame colour</legend>
+                {FRAMES.map((f) => (
+                  <label className="choice" key={f.id} title={f.name}>
+                    <input
+                      type="radio"
+                      name="frame"
+                      checked={frame.id === f.id}
+                      onChange={() => onStyle({ frame: f.id })}
+                    />
+                    <span className="swatch" style={{ background: f.colour }}>
+                      <span className="sr-only">{f.name}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <LineField line={line} theirs={lineIsTheirs} onLine={(line) => onStyle({ line })} />
+              <div className="actions">
+                <button type="button" className="button primary big" disabled={!current} onClick={saveStrip}>
+                  Download strip
+                </button>
+                {fits && (
+                  <button
+                    type="button"
+                    className="button"
+                    autoFocus={wantsToDraw === false}
+                    onClick={() => setWantsToDraw(true)}
+                  >
+                    Draw on it
+                  </button>
+                )}
+                <button type="button" className="button" onClick={onBack}>
+                  Change photos
+                </button>
+                {onRetake && (
+                  <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />
+                )}
+              </div>
+            </>
+          )}
           {news.reactionBar}
           {note && (
             <p className="hint" role="status">
@@ -159,23 +216,25 @@ export function Result({ note, ...news }: Props) {
               {error}
             </p>
           )}
-          <section className="all-photos">
-            <div className="all-photos-top">
-              <h2>All {inWords(photos.length)} photos</h2>
-              <button type="button" className="button small" onClick={saveAll}>
-                Download all {inWords(photos.length)}
-              </button>
-            </div>
-            <ul style={{ '--count': photos.length } as CSSProperties}>
-              {photos.map((p, i) => (
-                <li key={p.url}>
-                  <a href={p.url} download={`photo-${i + 1}.jpg`} aria-label={`Download photo ${i + 1}`}>
-                    <img src={p.url} alt="" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {!drawing && (
+            <section className="all-photos">
+              <div className="all-photos-top">
+                <h2>All {inWords(photos.length)} photos</h2>
+                <button type="button" className="button small" onClick={saveAll}>
+                  Download all {inWords(photos.length)}
+                </button>
+              </div>
+              <ul style={{ '--count': photos.length } as CSSProperties}>
+                {photos.map((p, i) => (
+                  <li key={p.url}>
+                    <a href={p.url} download={`photo-${i + 1}.jpg`} aria-label={`Download photo ${i + 1}`}>
+                      <img src={p.url} alt="" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </main>
     </div>

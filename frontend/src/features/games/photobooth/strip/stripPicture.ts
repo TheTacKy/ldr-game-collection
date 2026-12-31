@@ -1,4 +1,6 @@
 import { makeCanvas, toBlob } from '../../../../shared/lib/draw';
+import { Painter } from '../../drawing/painter';
+import type { Stroke } from '../../drawing/strokes';
 import { applyFilter, type Filter } from './filters';
 import type { Layout } from './layouts';
 import type { StripChoice } from '../messages';
@@ -43,6 +45,13 @@ export function stripLayout({ across, down }: Layout, lines: number) {
   };
 }
 
+/** The page over a strip to draw on. The server has the same sizes. */
+export function pageOf(layout: Layout) {
+  // Room for all the small print there can be, so that marks stay where they are when a line is added.
+  const { width, height } = stripLayout(layout, 3);
+  return { width: 1000, height: Math.ceil((1000 * height) / width) };
+}
+
 export function formatDate(date: Date) {
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 }
@@ -78,6 +87,8 @@ export async function composeStrip(
   frame: Frame,
   caption: string[],
   filter: Filter,
+  /** What's drawn over it, one layer on top of the other. */
+  doodles: readonly Stroke[][] = [],
 ): Promise<Blob> {
   const layout = stripLayout(shape, caption.length),
     canvas = makeCanvas(layout.width, layout.height);
@@ -108,5 +119,11 @@ export async function composeStrip(
     ctx.direction = directionOf(line);
     ctx.fillText(line, layout.width / 2, y, layout.width - STRIP.margin * 2);
   });
+  if (doodles.length) {
+    const page = pageOf(shape),
+      painter = new Painter(page, null);
+    ctx.scale(layout.width / page.width, layout.width / page.width);
+    for (const strokes of doodles) painter.draw(ctx, strokes);
+  }
   return toBlob(canvas);
 }
