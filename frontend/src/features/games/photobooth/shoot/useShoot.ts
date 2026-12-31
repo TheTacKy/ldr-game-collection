@@ -4,8 +4,6 @@ import type { Start } from '../messages';
 
 const COUNT_FROM = 3;
 const SECOND = 1000;
-/** From one photo to the next: the countdown, then a moment to see the flash. */
-const PERIOD = COUNT_FROM * SECOND + 1200;
 const FLASH_MS = 700;
 
 interface Shoot {
@@ -33,7 +31,7 @@ export function useShoot(start: Start, shoot: Shoot) {
     (async () => {
       const finished: Promise<Blob>[] = [];
       for (let i = 0; i < shootRef.current.photos; i++) {
-        const begins = start.at + i * PERIOD;
+        const begins = start.at + i * start.every;
         for (let n = COUNT_FROM; n > 0; n--) {
           await waitUntil(begins + (COUNT_FROM - n) * SECOND, signal);
           setCount(n);

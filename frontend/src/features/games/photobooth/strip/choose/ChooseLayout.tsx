@@ -7,20 +7,21 @@ import { Strip, stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { layoutOf, LAYOUTS } from '../layouts';
 import type { StripChoice } from '../../messages';
-import { FRAMES, stripCaption } from '../stripPicture';
+import type { Frame } from '../stripPicture';
 
 interface Props {
   title: string;
   strip: StripChoice;
+  frame: Frame;
+  caption: string[];
   onStrip: (strip: StripChoice) => void;
   onUp?: () => void;
   onDown: () => void;
   onLeave: () => void;
 }
 
-export function ChooseLayout({ title, strip, onStrip, onUp, onDown, onLeave }: Props) {
-  const layout = layoutOf(strip.layout),
-    caption = stripCaption(title, strip);
+export function ChooseLayout({ title, strip, frame, caption, onStrip, onUp, onDown, onLeave }: Props) {
+  const layout = layoutOf(strip.layout);
   return (
     <div className="page">
       <TopBar title="Photobooth" onBack={onLeave} onUp={onUp} />
@@ -47,7 +48,7 @@ export function ChooseLayout({ title, strip, onStrip, onUp, onDown, onLeave }: P
             <Strip
               className="pick-strip"
               layout={layout}
-              frame={FRAMES[0]!}
+              frame={frame}
               caption={caption}
               slots={Array.from({ length: layout.slots }, (_, i) => EXAMPLE_SLOTS[i % EXAMPLE_SLOTS.length])}
             />

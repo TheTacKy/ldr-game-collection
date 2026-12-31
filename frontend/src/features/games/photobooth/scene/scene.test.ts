@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APART, arrange, changeScene, EMPTY_SCENE, FULL, keepInside } from './scene';
+import { APART, arrange, changeScene, EMPTY_SCENE, FULL, keepInside, sceneFor, TURNS } from './scene';
 
 describe('arrange', () => {
   it('shows one person as they are', () =>
@@ -37,3 +37,17 @@ describe('arrange', () => {
 });
 it('keepInside never loses anybody', () =>
   expect(keepInside({ x: 5, y: -4, size: 0 })).toEqual({ x: 1, y: 0.3, size: 0.25 }));
+describe('sceneFor', () => {
+  const people = ['a', 'b'];
+  const rooms = (room: string | null, background = 'original') =>
+    [0, 1, 2, 3].map((photo) => arrange(sceneFor({ ...EMPTY_SCENE, background, room }, photo, people), people)[0]!.id);
+  it('takes one photo in each room by turns, host first', () => expect(rooms(TURNS)).toEqual(['a', 'b', 'a', 'b']));
+  it('stays in one room otherwise', () => {
+    expect(rooms('b')).toEqual(['b', 'b', 'b', 'b']);
+    expect(rooms(null)).toEqual(['a', 'a', 'a', 'a']);
+  });
+  it('changes nothing on a plain background', () => {
+    const scene = { ...EMPTY_SCENE, background: '#cdd3d5', room: TURNS };
+    expect(sceneFor(scene, 1, people)).toBe(scene);
+  });
+});

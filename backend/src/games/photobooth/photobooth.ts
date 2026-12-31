@@ -1,9 +1,14 @@
-import type { Game, Table } from '../game.js';
-import { POSES } from './poses.js';
-import { readPicks, readSceneChange, readStrip, type Scene, type StripChoice } from './input.js';
+import { tellEveryone, type Game, type Table } from '../game.js';
+import { Ideas } from './ideas.js';
+import { isFrame, photosFor, readLine, readPicks, readSceneChange, readStrip } from './input.js';
+import type { Scene, StripChoice } from './input.js';
 
 /** Time for every screen to slide to the photo page before the first countdown. */
 export const START_DELAY_MS = 2000;
+/** From one photo to the next: a count of three, then a moment to see the flash. */
+export const EVERY_MS = 4200;
+/** A second more when there's an idea to read, and to get into position for. */
+export const WITH_IDEAS_MS = EVERY_MS + 1000;
 /** More rounds than anybody takes in one visit, so no two visits share a round number. */
 const ROUNDS_PER_VISIT = 1000;
 
@@ -20,28 +25,59 @@ export class Photobooth implements Game {
   private fresh = true;
   /** Whether either of them may have photos to lose. */
   private taken = false;
-  /** The last idea somebody asked for. */
-  private pose: string | null = null;
+  private ideas: Ideas;
+  /** When this round's photos are taken. */
+  private shoot = { at: 0, every: EVERY_MS, photos: 0 };
+  private cancel: (() => void) | null = null;
+  /** The strip's colour, and their own words on it. */
+  private frame = 'white';
+  private line = '';
+  /** Who wrote that, so that nobody's typing is replaced by an older version of itself. */
+  private lineBy: string | null = null;
 
   constructor(private table: Table) {
+    this.ideas = new Ideas(table);
     this.round = table.visit * ROUNDS_PER_VISIT;
   }
 
-  /** The same for both: nothing here is a secret. */
-  stateFor(_id: string) {
-    return this.state();
+  stateFor(id: string) {
+    const { strip, scene, round, picked, fresh, taken, frame, line, lineBy, ideas } = this;
+    return {
+      type: 'booth',
+      strip,
+      scene,
+      round,
+      picked,
+      ready: [...this.ready],
+      fresh,
+      taken,
+      frame,
+      line,
+      lineBy,
+      prompts: ideas.on,
+      choice: ideas.choice.stateFor(id),
+      // The secrets here: the other's cue is only sent once that photo has been taken.
+      halves: ideas.halves(this.photosTaken()),
+    };
   }
-  private state() {
-    const { strip, scene, round, picked, fresh, taken, pose } = this;
-    return { type: 'booth', strip, scene, round, picked, ready: [...this.ready], fresh, taken, pose };
+  private photosTaken() {
+    const { at, every, photos } = this.shoot;
+    return Math.min(photos, Math.max(0, Math.floor((this.table.now() - at) / every)));
   }
 
   playerChanged(id: string, how: 'back' | 'away' | 'left') {
     this.ready.delete(id);
     if (how === 'left') delete this.scene.places[id];
     // Nobody poses alone. Once all the photos are taken, the website keeps them.
-    else if (this.taken) this.table.sendAll({ type: 'stop', round: this.round });
+    else if (this.taken) {
+      this.stopped();
+      this.table.sendAll({ type: 'stop', round: this.round });
+    }
     this.tellEveryone();
+  }
+  /** The photos that were left won't be taken, so what they were about stays secret. */
+  private stopped() {
+    if (this.photosTaken() < this.shoot.photos) this.ideas.forget();
   }
 
   receive(from: string, message: Record<string, unknown>) {
@@ -52,8 +88,10 @@ export class Photobooth implements Game {
       case 'ready':
         // A late "ready" from the round that just started must not count towards the next one.
         if (message.round !== this.round) return;
-        if (message.ready === true) this.ready.add(from);
-        else this.ready.delete(from);
+        if (message.ready !== true) this.ready.delete(from);
+        // Nor may anybody be ready for ideas they haven't seen.
+        else if (message.picked === this.ideas.choice.picked && message.prompts === this.ideas.on) this.ready.add(from);
+        else return;
         this.tellEveryone();
         return this.startIfReady();
       case 'strip': {
@@ -76,12 +114,33 @@ export class Photobooth implements Game {
         if (Object.keys(rest).length) table.send(from, { type: 'scene', change: rest });
         return table.sendOthers(from, { type: 'scene', change });
       }
-      case 'inspire':
-        this.pose = POSES[table.draw('poses', POSES.length)]!;
+      case 'pack': {
+        const { choice } = this.ideas,
+          before = choice.picked;
+        if (!choice.receive(from, message)) return;
+        if (choice.picked !== before) this.ready.clear();
         return this.tellEveryone();
+      }
+      case 'prompts':
+        if (typeof message.on !== 'boolean' || message.on === this.ideas.on) return;
+        this.ideas.on = message.on;
+        this.ready.clear();
+        return this.tellEveryone();
+      case 'frame':
+        if (!isFrame(message.frame)) return;
+        this.frame = message.frame;
+        return this.tellEveryone();
+      case 'line': {
+        const line = readLine(message.line);
+        if (line === null) return;
+        this.line = line;
+        this.lineBy = from;
+        return this.tellEveryone();
+      }
       case 'stop':
-        if (message.round === this.round) table.sendOthers(from, { type: 'stop', round: this.round });
-        return;
+        if (message.round !== this.round) return;
+        this.stopped();
+        return table.sendOthers(from, { type: 'stop', round: this.round });
       case 'picks': {
         const picked = readPicks(message);
         if (!picked || message.round !== this.round) return;
@@ -100,18 +159,21 @@ export class Photobooth implements Game {
     this.fresh = false;
     this.taken = true;
     this.ready.clear();
+    const { table, strip, scene, round, ideas } = this;
+    const photos = photosFor(strip.layout);
+    ideas.deal(photos, people);
+    const every = ideas.on ? WITH_IDEAS_MS : EVERY_MS,
+      at = table.now() + START_DELAY_MS;
+    this.shoot = { at, every, photos };
     this.tellEveryone();
-    this.table.sendAll({
-      type: 'start',
-      round: this.round,
-      at: this.table.now() + START_DELAY_MS,
-      scene: this.scene,
-      strip: this.strip,
-      people,
-    });
+    for (const id of people)
+      table.send(id, { type: 'start', round, at, every, scene, strip, people, ideas: ideas.forPerson(id) });
+    // Once the last one is taken, they can both read every half.
+    this.cancel?.();
+    this.cancel = table.later(START_DELAY_MS + photos * every, () => this.tellEveryone());
   }
 
   private tellEveryone() {
-    this.table.sendAll(this.state());
+    tellEveryone(this.table, this);
   }
 }

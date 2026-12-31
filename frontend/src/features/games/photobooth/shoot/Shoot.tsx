@@ -4,6 +4,7 @@ import { ScenePreview } from '../scene/ScenePreview';
 import { TopBar } from '../../../../shared/ui/TopBar';
 import { makeCanvas } from '../../../../shared/lib/draw';
 import { layoutOf } from '../strip/layouts';
+import { sceneFor } from '../scene/scene';
 import { combine, takePhoto } from './photo';
 import type { Start } from '../messages';
 import type { Camera } from '../../../camera/useCamera';
@@ -45,7 +46,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
         combine(
           photos.set(shared.me, mine),
           start.people,
-          start.scene,
+          sceneFor(start.scene, index, start.people),
           cutout.state === 'ready' ? cutout.ref.current : null,
         ),
       );
@@ -57,6 +58,10 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
     onDone,
     onFail: () => onStop('That photo didn’t save. Try again.'),
   });
+
+  // Right after the flash, so that there's time to read the next idea and move.
+  const next = Math.min(shots.length, total - 1),
+    idea = shots.length < total ? start.ideas[next] : undefined;
 
   // Once the last photo is taken, nothing here can spoil it.
   const spoiled = !finishing && (camera.state !== 'ready' || !!shared.ending);
@@ -81,17 +86,27 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
   return (
     <div className="page booth is-shooting">
       <TopBar title="Photobooth" onBack={onLeave} />
-      <main className="booth-main">
+      <main className={`booth-main${start.ideas.length ? ' has-ideas' : ''}`}>
         <ScenePreview
           canvasRef={canvasRef}
           camera={camera}
           cutout={cutout}
           shared={shared}
-          scene={start.scene}
+          scene={sceneFor(start.scene, next, start.people)}
           people={start.people}
         >
           {count === 0 && !finishing && <div className="flash" />}
         </ScenePreview>
+        {start.ideas.length > 0 && !finishing && (
+          <div className="idea" aria-live="polite">
+            {idea && (
+              <p key={next}>
+                {idea.text}
+                {idea.half && <span>Just for you. The other one has a different idea</span>}
+              </p>
+            )}
+          </div>
+        )}
         <div className="counter" role="timer" aria-live="assertive">
           {finishing ? (
             <p role="status">Putting your photos together…</p>

@@ -30,7 +30,6 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  font-size: var(--caption);
   line-height: 1.2;
 }
 .strip-caption span {

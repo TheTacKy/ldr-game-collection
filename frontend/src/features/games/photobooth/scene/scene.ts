@@ -7,7 +7,7 @@ export interface Place {
 export interface Scene {
   /** A colour, `original` for somebody's real room, or `apart` for a picture each, side by side. */
   background: string;
-  /** Whose room it is. Nobody chosen means the host's. */
+  /** Whose room it is, or TURNS. Nobody chosen means the host's. */
   room: string | null;
   places: Record<string, Place>;
 }
@@ -23,6 +23,8 @@ export interface Layer {
 }
 
 export const ORIGINAL = 'original';
+/** Instead of whose room it is: one photo in each, by turns. */
+export const TURNS = 'turns';
 /** For when a cut-out looks bad, or can't be made at all. */
 export const APART = 'apart';
 export const EMPTY_SCENE: Scene = { background: ORIGINAL, room: null, places: {} };
@@ -48,6 +50,10 @@ function around(index: number, count: number): Place {
 export function roomOwner(scene: Scene, people: readonly string[]) {
   return scene.room && people.includes(scene.room) ? scene.room : people[0];
 }
+
+/** The scene for one photo, which only differs between photos when they take turns. */
+export const sceneFor = (scene: Scene, photo: number, people: readonly string[]): Scene =>
+  scene.background === ORIGINAL && scene.room === TURNS ? { ...scene, room: people[photo % people.length]! } : scene;
 
 /** Everybody in the picture from back to front. `people` is in order of arrival, host first. */
 export function arrange(scene: Scene, people: readonly string[]): Layer[] {

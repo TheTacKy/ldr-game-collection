@@ -31,6 +31,7 @@ export function useSteps({ screen, canGoBack, go, picked }: Options) {
     if (screen) downs[screen]?.();
   };
   useScrollSteps((direction) => {
+    if (document.querySelector('dialog[open]')) return;
     (direction === 'up' ? up : down)?.();
   });
   return { up, down };

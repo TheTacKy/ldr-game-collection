@@ -41,7 +41,7 @@ const TYPES: Record<string, string> = {
   quiz: 'answer mark next again',
   charades: TURNS,
   drawing: `${TURNS} stroke more undo clear`,
-  photobooth: 'ready strip scene inspire stop picks',
+  photobooth: 'ready strip scene pack prompts frame line stop picks',
 };
 
 /** Two people who press everything, out of order, while their connections come and go. */
@@ -110,6 +110,7 @@ function play(id: string, seed: number, steps: number) {
       assert.ok(Math.abs(a! - b!) <= 1 && a! + b! === state.moves);
       assert.equal(state.board.length, 42);
     }
+    if (id === 'photobooth') assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
     if (id === 'quiz') assert.ok(state.phase === 'reveal' || state.answers === null, 'an answer was given away');
   };
   const message = (p: Someone): Record<string, unknown> => {
@@ -134,6 +135,9 @@ function play(id: string, seed: number, steps: number) {
       answer: or(pick([...people.map((x) => x.id), 'Pizza', ' '])),
       right: or(random() < 0.5),
       ready: or(random() < 0.7),
+      prompts: or(s.prompts),
+      frame: or(pick(['white', 'slate'])),
+      line: or('Same time next week'),
       color: or(whole(5)),
       width: or(whole(2)),
       points: or([whole(1600), whole(1000)]),

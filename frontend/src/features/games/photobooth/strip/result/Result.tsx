@@ -4,13 +4,19 @@ import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, type Layout } from '../layouts';
-import { composeStrip, FRAMES } from '../stripPicture';
+import { LineField } from './LineField';
+import { composeStrip, FRAMES, type Frame } from '../stripPicture';
 import type { Photo } from './usePhotos';
 
 interface Props {
   photos: Photo[];
   picks: number[];
   layout: Layout;
+  frame: Frame;
+  /** Their own words, and whether the other person wrote them. */
+  line: string;
+  lineIsTheirs: boolean;
+  onStyle: (change: { frame: string } | { line: string }) => void;
   caption: string[];
   /** Something to know about the room, or nothing. */
   note: string;
@@ -28,16 +34,16 @@ function save(url: string, name: string) {
 }
 
 /** While a friend is still changing the picks, the last whole strip stays, instead of one with holes. */
-function useLastComplete<T extends Pick<Props, 'picks' | 'layout' | 'caption'>>(news: T): T {
-  const { picks, layout, caption } = news;
-  const last = useRef({ picks, layout, caption });
-  if (picks.length === layout.slots) last.current = { picks, layout, caption };
+function useLastComplete<T extends Pick<Props, 'picks' | 'layout'>>(news: T): T {
+  const { picks, layout } = news;
+  const last = useRef({ picks, layout });
+  if (picks.length === layout.slots) last.current = { picks, layout };
   return { ...news, ...last.current };
 }
 
 export function Result({ note, ...news }: Props) {
-  const { photos, picks, layout, caption, onBack, onRetake, onLeave } = useLastComplete(news);
-  const [frame, setFrame] = useState(FRAMES[0]!);
+  const { photos, picks, layout, frame, line, lineIsTheirs, caption, onStyle, onBack, onRetake, onLeave } =
+    useLastComplete(news);
   const [strip, setStrip] = useState<{ url: string; of: unknown[] } | null>(null);
   const [error, setError] = useState('');
   const ratio = stripRatio(layout, caption);
@@ -97,13 +103,19 @@ export function Result({ note, ...news }: Props) {
             <legend>Frame colour</legend>
             {FRAMES.map((f) => (
               <label className="choice" key={f.id} title={f.name}>
-                <input type="radio" name="frame" checked={frame.id === f.id} onChange={() => setFrame(f)} />
+                <input
+                  type="radio"
+                  name="frame"
+                  checked={frame.id === f.id}
+                  onChange={() => onStyle({ frame: f.id })}
+                />
                 <span className="swatch" style={{ background: f.colour }}>
                   <span className="sr-only">{f.name}</span>
                 </span>
               </label>
             ))}
           </fieldset>
+          <LineField line={line} theirs={lineIsTheirs} onLine={(line) => onStyle({ line })} />
           <div className="actions">
             <button
               type="button"
