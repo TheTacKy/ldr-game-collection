@@ -30,6 +30,10 @@
 .reaction-button:active {
   background: var(--wash);
 }
+/* One row under the picking page's strip. */
+.pick-preview .reaction-button {
+  flex-basis: 64px;
+}
 
 /* Over the strip in the photobooth, which needs to hold it in place. */
 .stage,
@@ -43,6 +47,12 @@
   overflow: hidden;
   container-type: size;
   pointer-events: none;
+}
+/* The picking page's strip is in the middle of a wider space: only the strip's own box, sized as it is. */
+.stage > .reaction-layer {
+  margin: auto;
+  width: min(100cqw, calc(100cqh * var(--ratio)), 520px);
+  height: min(100cqh, calc(100cqw / var(--ratio)), calc(520px / var(--ratio)));
 }
 .reaction {
   position: absolute;

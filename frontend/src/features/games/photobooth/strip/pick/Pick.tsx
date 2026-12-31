@@ -82,7 +82,6 @@ export function Pick(props: Props) {
             </button>
             {onRetake && <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />}
           </div>
-          {props.reactionBar}
           {note && (
             <p className="hint" role="status">
               {note}
@@ -108,6 +107,7 @@ export function Pick(props: Props) {
             />
             {props.reactionLayer}
           </div>
+          {props.reactionBar}
         </section>
       </main>
       {reading && <HalvesDialog halves={halves} nameOf={nameOf} onClose={() => setReading(false)} />}
