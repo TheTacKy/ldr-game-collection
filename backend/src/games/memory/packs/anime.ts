@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { partners, type Pair } from '../pairs.js';
+
+export const anime: Pack<Pair> = {
+  id: 'anime',
+  name: 'Anime',
+  about: 'Match who it is with where they’re from',
+  kind: 'extra',
+  items: [
+    partners(['luffy', 'Luffy'], ['one-piece', 'One Piece']),
+    partners(['goku', 'Goku'], ['dragon-ball', 'Dragon Ball']),
+    partners(['pikachu', 'Pikachu'], ['pokemon', 'Pokémon']),
+    partners(['kakashi', 'Kakashi'], ['naruto', 'Naruto']),
+    partners(['ichigo-kurosaki', 'Ichigo Kurosaki'], ['bleach', 'Bleach']),
+    partners(['tanjiro', 'Tanjiro'], ['demon-slayer', 'Demon Slayer']),
+    partners(['satoru-gojo', 'Satoru Gojo'], ['jujutsu-kaisen', 'Jujutsu Kaisen']),
+    partners(['eren-yeager', 'Eren Yeager'], ['attack-on-titan', 'Attack on Titan']),
+    partners(['anya-forger', 'Anya Forger'], ['spy-x-family', 'Spy x Family']),
+    partners(['tobio-kageyama', 'Tobio Kageyama'], ['haikyuu', 'Haikyuu!!']),
+    partners(['light-yagami', 'Light Yagami'], ['death-note', 'Death Note']),
+    partners(['maomao', 'Maomao'], ['the-apothecary-diaries', 'The Apothecary Diaries']),
+    partners(['deku', 'Deku'], ['my-hero-academia', 'My Hero Academia']),
+    partners(['edward-elric', 'Edward Elric'], ['fullmetal-alchemist', 'Fullmetal Alchemist']),
+    partners(['saitama', 'Saitama'], ['one-punch-man', 'One Punch Man']),
+    partners(['killua', 'Killua'], ['hunter-x-hunter', 'Hunter x Hunter']),
+    partners(['pochita', 'Pochita'], ['chainsaw-man', 'Chainsaw Man']),
+    partners(['fern', 'Fern'], ['frieren', 'Frieren']),
+    partners(['catbus', 'Catbus'], ['my-neighbour-totoro', 'My Neighbour Totoro']),
+    partners(['no-face', 'No-Face'], ['spirited-away', 'Spirited Away']),
+    partners(['calcifer', 'Calcifer'], ['howls-moving-castle', 'Howl’s Moving Castle']),
+    partners(['jiji-the-cat', 'Jiji the cat'], ['kikis-delivery-service', 'Kiki’s Delivery Service']),
+    partners(['san-and-the-wolves', 'San and the wolves'], ['princess-mononoke', 'Princess Mononoke']),
+    partners(['taki-and-mitsuha', 'Taki and Mitsuha'], ['your-name', 'Your Name']),
+  ],
+};

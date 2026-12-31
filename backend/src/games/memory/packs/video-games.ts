@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { partners, type Pair } from '../pairs.js';
+
+export const videoGames: Pack<Pair> = {
+  id: 'video-games',
+  name: 'Video games',
+  about: 'Match each game with something in it',
+  kind: 'extra',
+  items: [
+    partners(['minecraft', 'Minecraft'], ['creeper', 'Creeper']),
+    partners(['the-legend-of-zelda', 'The Legend of Zelda'], ['link', 'Link']),
+    partners(['tetris', 'Tetris'], ['falling-blocks', 'Falling blocks']),
+    partners(['pac-man', 'Pac-Man'], ['four-hungry-ghosts', 'Four hungry ghosts']),
+    partners(['sonic-the-hedgehog', 'Sonic the Hedgehog'], ['gold-rings', 'Gold rings']),
+    partners(['animal-crossing', 'Animal Crossing'], ['tom-nook', 'Tom Nook']),
+    partners(['among-us', 'Among Us'], ['impostor', 'Impostor']),
+    partners(['mario-kart', 'Mario Kart'], ['blue-shell', 'Blue shell']),
+    partners(['stardew-valley', 'Stardew Valley'], ['grandpas-old-farm', 'Grandpa’s old farm']),
+    partners(['portal', 'Portal'], ['the-cake-is-a-lie', 'The cake is a lie']),
+    partners(['overcooked', 'Overcooked'], ['kitchen-on-fire', 'Kitchen on fire']),
+    partners(['street-fighter', 'Street Fighter'], ['hadouken', 'Hadouken']),
+    partners(['it-takes-two', 'It Takes Two'], ['book-of-love', 'Book of Love']),
+    partners(['genshin-impact', 'Genshin Impact'], ['paimon', 'Paimon']),
+    partners(['final-fantasy-vii', 'Final Fantasy VII'], ['cloud-strife', 'Cloud Strife']),
+    partners(['the-sims', 'The Sims'], ['speaking-simlish', 'Speaking Simlish']),
+    partners(['fortnite', 'Fortnite'], ['battle-bus', 'Battle Bus']),
+    partners(['league-of-legends', 'League of Legends'], ['teemo', 'Teemo']),
+    partners(['overwatch', 'Overwatch'], ['tracer', 'Tracer']),
+    partners(['dark-souls', 'Dark Souls'], ['you-died', 'You died']),
+    partners(['rocket-league', 'Rocket League'], ['cars-playing-football', 'Cars playing football']),
+    partners(['splatoon', 'Splatoon'], ['inklings', 'Inklings']),
+    partners(['the-witcher', 'The Witcher'], ['geralt', 'Geralt']),
+    partners(['donkey-kong', 'Donkey Kong'], ['rolling-barrels', 'Rolling barrels']),
+  ],
+};

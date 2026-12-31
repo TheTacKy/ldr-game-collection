@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { partners, type Pair } from '../pairs.js';
+
+export const together: Pack<Pair> = {
+  id: 'together',
+  name: 'Better together',
+  about: 'Two cards that belong together',
+  kind: 'everyday',
+  items: [
+    partners(['needle', 'Needle'], ['thread', 'Thread']),
+    partners(['bow', 'Bow'], ['arrow', 'Arrow']),
+    partners(['padlock', 'Padlock'], ['key', 'Key']),
+    partners(['salt', 'Salt'], ['pepper', 'Pepper']),
+    partners(['thunder', 'Thunder'], ['lightning', 'Lightning']),
+    partners(['hammer', 'Hammer'], ['nail', 'Nail']),
+    partners(['bucket', 'Bucket'], ['spade', 'Spade']),
+    partners(['cup', 'Cup'], ['saucer', 'Saucer']),
+    partners(['toothbrush', 'Toothbrush'], ['toothpaste', 'Toothpaste']),
+    partners(['postcard', 'Postcard'], ['stamp', 'Stamp']),
+    partners(['remote-control', 'Remote control'], ['batteries', 'Batteries']),
+    partners(['knife', 'Knife'], ['fork', 'Fork']),
+    partners(['peanut-butter', 'Peanut butter'], ['jam', 'Jam']),
+    partners(['mortar', 'Mortar'], ['pestle', 'Pestle']),
+    partners(['dustpan', 'Dustpan'], ['broom', 'Broom']),
+    partners(['blackboard', 'Blackboard'], ['chalk', 'Chalk']),
+    partners(['quill', 'Quill'], ['ink', 'Ink']),
+    partners(['racket', 'Racket'], ['shuttlecock', 'Shuttlecock']),
+    partners(['drum', 'Drum'], ['drumsticks', 'Drumsticks']),
+    partners(['sherlock-holmes', 'Sherlock Holmes'], ['dr-watson', 'Dr Watson']),
+    partners(['romeo', 'Romeo'], ['juliet', 'Juliet']),
+    partners(['ship', 'Ship'], ['anchor', 'Anchor']),
+    partners(['spider', 'Spider'], ['web', 'Web']),
+    partners(['chopsticks', 'Chopsticks'], ['rice-bowl', 'Rice bowl']),
+  ],
+};

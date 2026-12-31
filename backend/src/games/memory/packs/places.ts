@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { twins, type Pair } from '../pairs.js';
+
+export const places: Pack<Pair> = {
+  id: 'places',
+  name: 'Places to go',
+  about: 'Near, far and open late',
+  kind: 'everyday',
+  items: [
+    twins('night-market', 'Night market'),
+    twins('karaoke-room', 'Karaoke room'),
+    twins('aquarium', 'Aquarium'),
+    twins('hot-spring', 'Hot spring'),
+    twins('bookshop', 'Bookshop'),
+    twins('theme-park', 'Theme park'),
+    twins('beach', 'Beach'),
+    twins('arcade', 'Arcade'),
+    twins('museum', 'Museum'),
+    twins('bamboo-forest', 'Bamboo forest'),
+    twins('cat-cafe', 'Cat café'),
+    twins('lighthouse', 'Lighthouse'),
+    twins('campsite', 'Campsite'),
+    twins('ski-slope', 'Ski slope'),
+    twins('botanical-garden', 'Botanical garden'),
+    twins('rice-terraces', 'Rice terraces'),
+    twins('mountain-temple', 'Mountain temple'),
+    twins('castle', 'Castle'),
+    twins('convenience-store', 'Convenience store'),
+    twins('waterfall', 'Waterfall'),
+    twins('sleeper-train', 'Sleeper train'),
+    twins('desert', 'Desert'),
+    twins('planetarium', 'Planetarium'),
+    twins('ice-rink', 'Ice rink'),
+  ],
+};

@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { partners, type Pair } from '../pairs.js';
+
+export const korea: Pack<Pair> = {
+  id: 'korea',
+  name: 'K-pop and K-dramas',
+  about: 'Groups and their fans, dramas and their plots',
+  kind: 'extra',
+  items: [
+    partners(['bts', 'BTS'], ['army-fans', 'ARMY fans']),
+    partners(['blackpink', 'BLACKPINK'], ['blink-fans', 'BLINK fans']),
+    partners(['twice', 'TWICE'], ['once-fans', 'ONCE fans']),
+    partners(['stray-kids', 'Stray Kids'], ['stay-fans', 'STAY fans']),
+    partners(['seventeen', 'SEVENTEEN'], ['carat-fans', 'CARAT fans']),
+    partners(['ateez', 'ATEEZ'], ['atiny-fans', 'ATINY fans']),
+    partners(['itzy', 'ITZY'], ['midzy-fans', 'MIDZY fans']),
+    partners(['red-velvet', 'Red Velvet'], ['reveluv-fans', 'ReVeluv fans']),
+    partners(['enhypen', 'ENHYPEN'], ['engene-fans', 'ENGENE fans']),
+    partners(['le-sserafim', 'LE SSERAFIM'], ['fearnot-fans', 'FEARNOT fans']),
+    partners(['shinee', 'SHINee'], ['shawol-fans', 'Shawol fans']),
+    partners(['girls-generation', 'Girls’ Generation'], ['sone-fans', 'SONE fans']),
+    partners(['squid-game', 'Squid Game'], ['red-light-green-light', 'Red light, green light']),
+    partners(['crash-landing-on-you', 'Crash Landing on You'], ['paraglider-crash', 'Paraglider crash']),
+    partners(['extraordinary-attorney-woo', 'Extraordinary Attorney Woo'], ['whales-everywhere', 'Whales everywhere']),
+    partners(['goblin', 'Goblin'], ['sword-in-his-chest', 'Sword in his chest']),
+    partners(['itaewon-class', 'Itaewon Class'], ['danbam-pub', 'DanBam pub']),
+    partners(['business-proposal', 'Business Proposal'], ['blind-date-mix-up', 'Blind date mix-up']),
+    partners(['hometown-cha-cha-cha', 'Hometown Cha-Cha-Cha'], ['seaside-dentist', 'Seaside dentist']),
+    partners(['twenty-five-twenty-one', 'Twenty-Five Twenty-One'], ['fencing-team', 'Fencing team']),
+    partners(['true-beauty', 'True Beauty'], ['make-up-magic', 'Make-up magic']),
+    partners(['vincenzo', 'Vincenzo'], ['mafia-lawyer', 'Mafia lawyer']),
+    partners(['boys-over-flowers', 'Boys Over Flowers'], ['the-f4', 'The F4']),
+    partners(['my-love-from-the-star', 'My Love from the Star'], ['400-year-old-alien', '400-year-old alien']),
+  ],
+};
