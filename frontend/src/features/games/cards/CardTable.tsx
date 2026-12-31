@@ -9,13 +9,13 @@ interface Props {
 }
 
 /** The two cards to pick from, or the ones they kept. Both see them, and only one person can pick. */
-export function CardTable({ state: { cards, kept }, mine, theirName, say }: Props) {
+export function CardTable({ state: { cards, kept, canUnskip }, mine, theirName, say }: Props) {
   const [pile, setPile] = useState(false);
   const faces = (list: Card[], type: string) =>
-    list.map(({ text, pack }, i) => {
+    list.map(({ text, pack, wild }, i) => {
       const face = (
         <>
-          <span className="card-pack">{pack}</span>
+          <span className={wild ? 'card-pack is-wild' : 'card-pack'}>{pack}</span>
           <strong>{text}</strong>
         </>
       );
@@ -48,6 +48,11 @@ export function CardTable({ state: { cards, kept }, mine, theirName, say }: Prop
         {mine && !pile && (
           <button type="button" className="button" onClick={() => say('skip')}>
             Two new cards
+          </button>
+        )}
+        {canUnskip && !pile && (
+          <button type="button" className="button" onClick={() => say('unskip')}>
+            Undo skip
           </button>
         )}
         <button type="button" className="button" onClick={() => say('change')}>

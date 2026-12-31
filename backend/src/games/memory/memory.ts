@@ -39,6 +39,12 @@ export class MemoryMatch implements Game {
   private up: number[] = [];
   /** The pair that was just found. */
   private last: number[] = [];
+  /** Who has had their look at two cards that don't match. */
+  private seen: string[] = [];
+  /** The cards a hint lights up, until the next one is turned. */
+  private hinted: number[] = [];
+  /** Who has had their hint in this game. */
+  private helped = new Set<string>();
   private turn: string;
   private misses = 0;
   /** The card each person keeps at the end. */
@@ -70,6 +76,9 @@ export class MemoryMatch implements Game {
       last,
       turn,
       misses,
+      seen: this.seen,
+      hints: Object.fromEntries(this.table.players().map((p) => [p.id, this.helped.has(p.id) ? 0 : 1])),
+      hinted: this.hinted,
       mine: kept.get(id) ?? null,
       theyKept: [...kept.keys()].some((k) => k !== id),
       kept: over ? this.table.players().map((p) => ({ id: p.id, face: face(cards[kept.get(p.id)!]!) })) : [],
@@ -86,7 +95,9 @@ export class MemoryMatch implements Game {
 
   /**
    * `pack` ticks one and `set` changes the size or the way. `begin` starts with what they saw, also after a game.
-   * `turn` and `keep` name a card, and `change` goes back to the choices. All but the first two come with `step`.
+   * `turn` and `keep` name a card,
+   * `seen` puts two wrong cards back once you both have, `hint` asks for help, and `change` goes back to the
+   * choices. All but the first two come with `step`.
    */
   receive(from: string, message: Record<string, unknown>) {
     if (isPaused(this.table) || !this.take(from, message)) return;
@@ -109,6 +120,8 @@ export class MemoryMatch implements Game {
       this.deal();
     } else if (type === 'change' && phase === 'over') this.clear('choose');
     else if (type === 'turn' && phase === 'play') return this.turnOver(from, message.card);
+    else if (type === 'seen' && phase === 'play') return this.look(from);
+    else if (type === 'hint' && phase === 'play') return this.hint(from);
     else if (type === 'keep' && phase === 'keep') return this.keep(from, message.card);
     else return false;
     return true;
@@ -116,6 +129,7 @@ export class MemoryMatch implements Game {
 
   private clear(phase: 'choose' | 'play') {
     Object.assign(this, { phase, cards: [], up: [], last: [], misses: 0, kept: new Map() });
+    Object.assign(this, { seen: [], hinted: [], helped: new Set() });
     this.step++;
   }
 
@@ -141,6 +155,7 @@ export class MemoryMatch implements Game {
     if (from !== this.turn || up.length > 1 || place === null || cards[place]!.by || up.includes(place)) return false;
     up.push(place);
     this.last = [];
+    this.hinted = [];
     if (up.length === 1) {
       if (way === 'together') this.swap();
       return true;
@@ -157,6 +172,29 @@ export class MemoryMatch implements Game {
     this.up = [];
     this.step++;
     if (cards.every((c) => c.by)) this.phase = 'keep';
+    return true;
+  }
+
+  /** Once both have said they've seen two wrong cards, there's no need to wait. */
+  private look(from: string): boolean {
+    if (this.up.length < 2 || this.seen.includes(from)) return false;
+    this.seen.push(from);
+    if (this.table.players().every((p) => this.seen.includes(p.id))) this.hide();
+    return true;
+  }
+
+  /** Lights the other half of the card that's up, and one more, in the order they lie so that neither stands out. */
+  private hint(from: string): boolean {
+    const { up, cards } = this;
+    if (from !== this.turn || up.length !== 1 || this.helped.has(from)) return false;
+    const down = [...cards.keys()].filter((i) => i !== up[0] && !cards[i]!.by);
+    const partner = down.find((i) => cards[i]!.pair === cards[up[0]!]!.pair)!;
+    const others = down.filter((i) => i !== partner);
+    // With only the partner left face down, there's nothing to choose between.
+    if (!others.length) return false;
+    const other = others[Math.floor(this.table.random() * others.length)]!;
+    this.hinted = [partner, other].sort((a, b) => a - b);
+    this.helped.add(from);
     return true;
   }
 
@@ -187,11 +225,17 @@ export class MemoryMatch implements Game {
   private hideSoon() {
     if (this.up.length < 2 || this.hiding || isPaused(this.table)) return;
     this.hiding = this.table.later(LOOK_MS, () => {
-      this.hiding = null;
-      this.up = [];
-      this.step++;
-      if (this.way === 'turns') this.swap();
+      this.hide();
       tellEveryone(this.table, this);
     });
+  }
+
+  private hide() {
+    this.hiding?.();
+    this.hiding = null;
+    this.up = [];
+    this.seen = [];
+    this.step++;
+    if (this.way === 'turns') this.swap();
   }
 }

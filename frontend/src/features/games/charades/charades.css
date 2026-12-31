@@ -41,7 +41,8 @@
   text-align: center;
   text-wrap: balance;
 }
-.replay-choice .game-note {
+/* Small for whoever acts too, whose other notes are large. */
+.game .game-people .replay-choice .game-note {
   font-size: 0.875rem;
   font-weight: 400;
   color: var(--soft-ink);
@@ -79,10 +80,28 @@
   font-size: 0.9375rem;
   text-decoration: none;
 }
-/* The question and a mic that's off both need room under the cameras. */
-.game-people:has(.mic-note):has(.replay-choice .game-note) .person-video {
-  width: 78%;
-  justify-self: center;
+/* The cameras give up the height that everything under them needs. */
+@media (min-width: 761px) {
+  .game-people:has(.replay-choice) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    height: calc(100dvh - 92px);
+
+    > * {
+      flex: none;
+    }
+    > .reaction-bar {
+      width: 100%;
+    }
+    > .person-video {
+      flex: 0 1 calc(clamp(200px, 22vw, 340px) / 1.6);
+      min-height: 0;
+      width: auto;
+      max-width: 100%;
+    }
+  }
 }
 /* With clips, the list scrolls instead of the page. */
 .turns-over:has(.replay) {

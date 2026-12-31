@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { MediaControls } from '../../features/camera/MediaControls';
 import { ChangeLookButton } from '../../features/dress/RoomLook';
 import { StepButton } from './StepButton';
+import { Volume } from './Volume';
 
 export const APP_NAME = 'LDR Game Collection';
 
@@ -23,6 +24,7 @@ export function TopBar({ title = APP_NAME, onUp, onLeave, onBack, children }: Pr
       {children}
       <ChangeLookButton />
       <MediaControls />
+      <Volume />
       {onLeave && (
         <button type="button" className="button small" onClick={onLeave}>
           Leave

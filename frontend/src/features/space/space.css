@@ -12,7 +12,7 @@
 .space-top,
 .floor {
   /* As wide as fits, without the floor being pushed off the bottom of a laptop's screen. */
-  width: min(100%, calc((100dvh - 284px) * 1200 / 440));
+  width: min(100%, calc((100dvh - 320px) * 1200 / 440));
   min-width: min(100%, 720px);
 }
 .space-top {
@@ -24,7 +24,7 @@
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: 8px;
+  gap: 6px;
   padding-left: 8px;
 }
 .space-status {
@@ -146,4 +146,13 @@
     grid-column: 1 / -1;
     padding: 0;
   }
+}
+.note-text {
+  display: grid;
+  gap: 16px;
+  max-height: 50dvh;
+  overflow-y: auto;
+  font-size: 1.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

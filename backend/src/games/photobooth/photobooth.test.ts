@@ -15,8 +15,8 @@ function setUp({ visit = 1, random }: { visit?: number; random?: () => number } 
   const game = new Photobooth(table);
   const state = (id = 'a') => game.stateFor(id) as Record<string, any>;
   const ready = (id: string, round = visit * 1000) => {
-    const { choice, prompts } = state(id);
-    game.receive(id, { type: 'ready', ready: true, round, picked: choice.picked, prompts });
+    const { choice, prompts, timer } = state(id);
+    game.receive(id, { type: 'ready', ready: true, round, picked: choice.picked, prompts, timer });
   };
   const both = () => ['a', 'b'].forEach((id) => ready(id, state().round));
   const tick = (id: string, on = true, from = 'a') => game.receive(from, { type: 'pack', id, on });
@@ -175,12 +175,19 @@ test('nobody is ready for ideas they haven’t seen', () => {
   ready('a');
   tick('anime', true, 'b');
   assert.deepEqual(state().ready, []);
-  game.receive('a', { type: 'ready', ready: true, round: 1000, picked, prompts: true });
+  game.receive('a', { type: 'ready', ready: true, round: 1000, picked, prompts: true, timer: 3 });
   assert.deepEqual(state().ready, []);
   ready('a');
   game.receive('b', { type: 'prompts', on: false });
   assert.deepEqual(state().ready, []);
-  game.receive('a', { type: 'ready', ready: true, round: 1000, picked: state().choice.picked, prompts: true });
+  game.receive('a', {
+    type: 'ready',
+    ready: true,
+    round: 1000,
+    picked: state().choice.picked,
+    prompts: true,
+    timer: 3,
+  });
   assert.deepEqual(state().ready, []);
   assert.equal(last('a', 'start'), undefined);
 });
@@ -246,6 +253,20 @@ test('cues stay readable after the photos, also when somebody drops out then', (
   here(game, 'b', false);
   assert.equal(state().halves.length, 6);
 });
+test('a drop just after the last photo keeps the ideas with the set', () => {
+  const { game, tick, both, pass, state, here, last } = setUp();
+  tick('halves');
+  tick('mix', false);
+  both();
+  const { at, every, count } = last('a', 'start')!;
+  pass(at - NOW + 5 * every + count * 1000 + 500);
+  here(game, 'b', false);
+  here(game, 'b', true);
+  pass(60_000);
+  assert.equal(state().halves.length, 6);
+  for (const id of ['a', 'b']) game.receive(id, { type: 'retakeOne', round: 1001, index: 2 });
+  assert.equal(last('a', 'start')!.ideas.length, 1);
+});
 test('both share the frame and a line of their own, and the last change wins', () => {
   const { game, last, state } = setUp();
   assert.deepEqual([state().frame, state().line, state().lineBy], ['white', '', null]);
@@ -277,4 +298,225 @@ test('the photos can take turns between their two rooms', () => {
   const { game, state } = setUp();
   game.receive('b', { type: 'scene', change: { background: 'original', room: 'turns' } });
   assert.equal(state().scene.room, 'turns');
+});
+
+/** Two people who have just taken a whole set, and may ask to take one of its photos again. */
+function withPhotos({
+  random,
+  prepare,
+}: { random?: () => number; prepare?: (at: ReturnType<typeof setUp>) => void } = {}) {
+  const at = setUp({ random });
+  prepare?.(at);
+  at.both();
+  at.pass(60_000);
+  const { game, state, sent } = at;
+  const ask = (from: string, index: unknown, round: unknown = state().round) =>
+    game.receive(from, { type: 'retakeOne', round, index });
+  const no = (from: string, index: unknown = state().retake?.index, round: unknown = state().round) =>
+    game.receive(from, { type: 'retakeNo', round, index });
+  const done = (from: string, round: unknown = state().round) => game.receive(from, { type: 'retakeDone', round });
+  const starts = () => sent.filter((m) => m.to === 'a' && m.type === 'start').length;
+  return { ...at, ask, no, done, starts };
+}
+
+test('the timer sets the time between photos', () => {
+  for (const [seconds, plain, withIdeas] of [
+    [3, 4200, 5200],
+    [5, 6200, 7200],
+    [10, 11200, 12200],
+  ] as const)
+    for (const on of [true, false]) {
+      const { game, last, both, state, pass } = setUp();
+      game.receive('b', { type: 'timer', seconds });
+      game.receive('a', { type: 'prompts', on });
+      assert.equal(state().timer, seconds);
+      both();
+      const { count, every, only, at } = last('b', 'start')!;
+      assert.deepEqual([count, every, only, at], [seconds, on ? withIdeas : plain, null, NOW + START_DELAY_MS]);
+      pass(START_DELAY_MS);
+    }
+});
+test('changing the timer clears who is ready, and nonsense changes nothing', () => {
+  const { game, ready, state, last } = setUp();
+  ready('a');
+  for (const seconds of [3, 4, 0, -5, '5', null, [5], {}]) game.receive('b', { type: 'timer', seconds });
+  assert.deepEqual([state().timer, state().ready], [3, ['a']]);
+  game.receive('b', { type: 'timer', seconds: 5 });
+  assert.deepEqual([state().timer, state().ready, last('a', 'booth')!.timer], [5, [], 5]);
+  // Pressed just before the change arrived.
+  const { choice, prompts, round } = state();
+  game.receive('a', { type: 'ready', ready: true, round, picked: choice.picked, prompts, timer: 3 });
+  assert.deepEqual(state().ready, []);
+});
+test('one retake needs both', () => {
+  const { ask, starts, state, last } = withPhotos();
+  ask('a', 2);
+  ask('a', 2); // A double click.
+  assert.deepEqual(
+    [state().retake, last('b', 'booth')!.retake, starts()],
+    [{ index: 2, by: 'a' }, { index: 2, by: 'a' }, 1],
+  );
+  ask('b', 3); // Pressed at the same time, for another one.
+  assert.deepEqual([state().retake, starts()], [{ index: 2, by: 'a' }, 1]);
+  ask('b', 2);
+  assert.deepEqual([state().retake, starts()], [null, 2]);
+});
+test('either of them can say no', () => {
+  for (const who of ['a', 'b']) {
+    const { ask, no, state, starts } = withPhotos();
+    ask('a', 2);
+    no(who);
+    assert.equal(state().retake, null);
+    ask('b', 2);
+    assert.deepEqual([state().retake, starts()], [{ index: 2, by: 'b' }, 1]);
+  }
+});
+test('a late no doesn’t refuse a newer request', () => {
+  const { ask, no, state } = withPhotos();
+  ask('a', 2);
+  no('a');
+  ask('a', 4);
+  for (const index of [2, null, '4']) no('b', index);
+  assert.deepEqual(state().retake, { index: 4, by: 'a' });
+});
+test('start says which photo', () => {
+  const { game, ask, last } = withPhotos();
+  const before = last('a', 'start')!;
+  game.receive('b', { type: 'timer', seconds: 10 });
+  game.receive('b', { type: 'scene', change: { background: '#cdd3d5', place: { id: 'a', x: 0.1, y: 1, size: 1 } } });
+  ask('a', 4);
+  ask('b', 4);
+  const { only, round, count, at, scene, strip, people, ideas, every } = last('a', 'start')!;
+  assert.deepEqual([only, round, count, every], [4, 1002, 10, 12200]);
+  assert.equal(at, NOW + 60_000 + START_DELAY_MS);
+  // As it was then, whatever has been changed since.
+  assert.deepEqual([scene, strip, people], [before.scene, before.strip, before.people]);
+  assert.deepEqual(ideas, [before.ideas[4]]);
+});
+test('a retake without ideas has none, and each still gets their own half', () => {
+  const plain = withPhotos({ prepare: ({ game }) => game.receive('a', { type: 'prompts', on: false }) });
+  ['a', 'b'].forEach((id) => plain.ask(id, 0));
+  assert.deepEqual([plain.last('a', 'start')!.ideas, plain.last('a', 'start')!.every], [[], EVERY_MS]);
+
+  const { ask, last, state } = withPhotos({
+    prepare({ tick }) {
+      tick('halves');
+      tick('mix', false);
+    },
+  });
+  const { cues } = state().halves[1];
+  ['a', 'b'].forEach((id) => ask(id, 1));
+  for (const id of ['a', 'b']) assert.deepEqual(last(id, 'start')!.ideas, [{ text: cues[id], half: true }]);
+  assert.equal(state().halves.length, 6);
+});
+test('picks stay', () => {
+  const { game, ask, done, state, last } = withPhotos();
+  const pick = (from: string, picks: number[]) =>
+    game.receive(from, { type: 'picks', round: 1001, picks, layout: '1x4' });
+  pick('a', [3, 1]);
+  game.receive('a', { type: 'frame', frame: 'slate' });
+  game.receive('b', { type: 'line', line: 'Us' });
+  ask('a', 3);
+  ask('b', 3);
+  assert.deepEqual([state().set, state().round], [1001, 1002]);
+  pick('b', [3, 1, 0]); // Sent just before the photo began.
+  assert.deepEqual(last('b', 'picks')!.round, 1001);
+  done('a');
+  done('b');
+  const { picked, frame, line, set } = state();
+  assert.deepEqual([picked, frame, line, set], [{ picks: [3, 1, 0], layout: '1x4' }, 'slate', 'Us', 1001]);
+});
+test('the new photo counts only once both have it', () => {
+  const { ask, done, state, last } = withPhotos();
+  ask('a', 3);
+  ask('b', 3);
+  done('a');
+  done('a');
+  done('b', 1001);
+  assert.equal(state().retaken, null);
+  done('b');
+  assert.deepEqual([state().retaken, last('a', 'booth')!.retaken, last('b', 'booth')!.retaken], [1002, 1002, 1002]);
+});
+test('a retake that is stopped, or that somebody drops out of, leaves the old photo', () => {
+  const ways: ((at: ReturnType<typeof withPhotos>) => void)[] = [
+    ({ game }) => game.receive('b', { type: 'stop', round: 1002 }),
+    ({ game, here }) => here(game, 'b', false),
+    ({ game }) => game.playerChanged('b', 'back'), // In a second tab, or before the server noticed.
+    ({ game }) => game.playerChanged('b', 'left'),
+    ({ pass }) => pass(60_000), // One device never answers.
+  ];
+  for (const stop of ways) {
+    const at = withPhotos();
+    ['a', 'b'].forEach((id) => at.ask(id, 3));
+    at.done('a');
+    stop(at);
+    assert.deepEqual(at.last('a', 'stop'), { to: 'a', type: 'stop', round: 1002 });
+    at.done('b'); // Too late.
+    assert.equal(at.state().retaken, null);
+  }
+});
+test('once both have the new photo, dropping out doesn’t undo it', () => {
+  const { game, sent, ask, done, here, state, pass } = withPhotos();
+  ['a', 'b'].forEach((id) => ask(id, 3));
+  ['a', 'b'].forEach((id) => done(id));
+  here(game, 'b', false);
+  here(game, 'b', true);
+  pass(60_000);
+  assert.equal(
+    sent.some((m) => m.type === 'stop'),
+    false,
+  );
+  assert.equal(state().retaken, 1002);
+  // And another can follow.
+  ['a', 'b'].forEach((id) => ask(id, 0));
+  assert.equal(state().round, 1003);
+});
+test('a late no or a bad index is ignored', () => {
+  const { ask, no, state, starts, sent } = withPhotos();
+  const before = sent.length;
+  for (const index of [-1, 6, 1.5, '2', null, undefined, NaN, [1], {}]) ask('a', index);
+  for (const round of [1000, 1002, '1001', null]) ask('a', 2, round);
+  no('a');
+  assert.deepEqual([state().retake, sent.length], [null, before]);
+  ask('a', 2);
+  ask('b', 2);
+  no('b', 1001);
+  assert.deepEqual([starts(), sent.some((m) => m.type === 'stop')], [2, false]);
+  no('b'); // This one is under way, so there is nothing left to say no to.
+  ask('a', 2);
+  assert.deepEqual([state().retake, sent.some((m) => m.type === 'stop')], [null, false]);
+});
+test('only a whole set can have one taken again', () => {
+  const { game, both, state, pass } = setUp();
+  const press = () => game.receive('a', { type: 'retakeOne', round: state().round, index: 0 });
+  press();
+  assert.equal(state().retake, null);
+  both();
+  pass(START_DELAY_MS + 10_000);
+  press(); // While the rest are being taken.
+  assert.equal(state().retake, null);
+  game.receive('b', { type: 'stop', round: 1001 });
+  pass(60_000);
+  press();
+  assert.equal(state().retake, null);
+});
+test('a pending retake survives a reload', () => {
+  const { game, ask, no, here, state, starts } = withPhotos();
+  ask('a', 2);
+  here(game, 'b', false);
+  assert.deepEqual(state('b').retake, { index: 2, by: 'a' });
+  // Nothing moves on while somebody is away.
+  ask('b', 2);
+  no('b');
+  assert.deepEqual([state('b').retake, starts()], [{ index: 2, by: 'a' }, 1]);
+  here(game, 'b', true);
+  assert.deepEqual(state('b').retake, { index: 2, by: 'a' });
+  ask('b', 2);
+  assert.equal(starts(), 2);
+});
+test('taking them all again forgets a pending retake', () => {
+  const { ask, both, state } = withPhotos();
+  ask('a', 2);
+  both();
+  assert.deepEqual([state().retake, state().set], [null, 1002]);
 });

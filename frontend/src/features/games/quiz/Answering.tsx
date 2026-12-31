@@ -1,18 +1,31 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import type { SharedRoom } from '../../room/useRoom';
 import type { QuizState, Say } from './state';
+import { useTyping } from './useTyping';
 
 /** The same limit as on the server. */
 const LONGEST = 100;
+/** The other person is told that somebody is typing at most this often. */
+const TELL_EVERY = 2000;
 interface Props {
   state: QuizState;
   say: Say;
   me: string;
   other: { id: string; name: string } | undefined;
+  listen: SharedRoom['listen'];
 }
 
 /** Where somebody answers, or guesses. Taps can be changed by tapping another, and the rest with a button. */
-export function Answering({ state, say, me, other }: Props) {
-  const { kind, choices, mine, answered, subject, skipped } = state;
+export function Answering({ state, say, me, other, listen }: Props) {
+  const { kind, choices, mine, answered, subject, skipped, turn } = state;
+  const theyHaveAnswered = !!other && answered.includes(other.id);
+  const typing = useTyping(listen, turn, theyHaveAnswered);
+  const told = useRef(0);
+  const tellTyping = () => {
+    if (Date.now() - told.current < TELL_EVERY) return;
+    told.current = Date.now();
+    say('typing');
+  };
   const [changing, setChanging] = useState(false);
   const theirName = other?.name ?? 'The other person';
   const answer = (value: string | number) => {
@@ -47,7 +60,9 @@ export function Answering({ state, say, me, other }: Props) {
           ))}
         </div>
       )}
-      {!taps.length && (mine === null || changing) && <Form label={label} state={state} onAnswer={answer} />}
+      {!taps.length && (mine === null || changing) && (
+        <Form label={label} state={state} onAnswer={answer} onType={tellTyping} />
+      )}
       {!taps.length && mine !== null && !changing && (
         <p className="quiz-mine">
           {subject === me ? 'You said' : 'You guessed'} <bdi>{mine}</bdi>
@@ -58,17 +73,28 @@ export function Answering({ state, say, me, other }: Props) {
       )}
       <div className="quiz-foot">
         <p className="game-note" role="status">
-          {mine !== null
-            ? `Waiting for ${theirName}…`
-            : other && answered.includes(other.id)
-              ? `${theirName} has answered`
-              : skipped
-                ? 'Skipped. How about this one?'
-                : subject === null
-                  ? 'You’ll see each other’s pick once you’ve both chosen'
-                  : subject === me
-                    ? `${theirName} is guessing what you’ll say`
-                    : `${theirName} is answering this for real`}
+          {typing ? (
+            <>
+              <span className="quiz-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              {theirName} is typing…
+            </>
+          ) : mine !== null ? (
+            `Waiting for ${theirName}…`
+          ) : theyHaveAnswered ? (
+            `${theirName} has answered`
+          ) : skipped ? (
+            'Skipped. How about this one?'
+          ) : subject === null ? (
+            'You’ll see each other’s pick once you’ve both chosen'
+          ) : subject === me ? (
+            `${theirName} is guessing what you’ll say`
+          ) : (
+            `${theirName} is answering this for real`
+          )}
         </p>
         <button type="button" className="button small" onClick={() => say('skip')}>
           Skip this one
@@ -82,8 +108,10 @@ interface FormProps {
   label: string;
   state: QuizState;
   onAnswer: (answer: string | number) => void;
+  /** Only for typed answers. */
+  onType: () => void;
 }
-function WriteForm({ label, state, onAnswer }: FormProps) {
+function WriteForm({ label, state, onAnswer, onType }: FormProps) {
   const [text, setText] = useState(state.mine ?? '');
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -100,7 +128,10 @@ function WriteForm({ label, state, onAnswer }: FormProps) {
           dir="auto"
           maxLength={LONGEST}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            onType();
+          }}
         />
       </div>
       <button type="submit" className="button primary" disabled={!text.trim()}>

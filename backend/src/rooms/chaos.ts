@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GAMES, type Section } from '../games/list.js';
 import { STARTERS } from './look.js';
-import { AWAY_MS, Room, type Line } from './room.js';
+import { AWAY_MS, REACTIONS, Room, type Line } from './room.js';
 
 /** The same "random" numbers every time, so that a failure can be repeated. */
 function seeded(seed: number) {
@@ -32,17 +32,19 @@ const JUNK = [
   [[]],
   true,
 ];
+const NOTE = 'Only for you';
 const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'solidOval'];
 /** What each game's buttons send. */
 const TURNS = 'pack begin start swap hint got oops pass encore again';
 const TYPES: Record<string, string> = {
-  cards: 'pack begin take side next keep skip bring change last finish resume',
-  four: 'drop again',
-  memory: 'pack set begin turn turn turn turn keep change',
-  quiz: 'pack begin answer answer answer mark next again change skip',
+  cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note writing writing',
+  four: 'drop again size askBack answerBack',
+  memory: 'pack set begin turn turn turn turn seen hint keep change',
+  quiz: 'pack begin answer answer answer typing mark next again change skip',
   charades: `${TURNS} replays`,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
-  photobooth: 'ready strip scene pack prompts frame line stop picks',
+  photobooth:
+    'ready ready strip scene pack prompts timer frame line stop picks retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone',
 };
 const WAYS: Record<string, string[]> = {
   memory: ['turns', 'together'],
@@ -77,7 +79,13 @@ function play(id: string, seed: number, steps: number) {
       send(message: any) {
         const size = JSON.stringify(message).length;
         assert.ok(size < 1024 * 1024, `${size} characters is too much to send`);
-        if (message.type === 'room') p.visit = message.game?.visit ?? 0;
+        if (message.type === 'react') assert.ok(REACTIONS.includes(message.kind), 'a bad reaction was passed on');
+        if (message.type === 'room') {
+          p.visit = message.game?.visit ?? 0;
+          assert.ok(!message.game || !message.notes.length, 'a note came before they were back');
+        } else assert.ok(!JSON.stringify(message).includes(NOTE), 'a note was given away');
+        if (message.message?.type === 'typing')
+          assert.deepEqual(Object.keys(message.message), ['type', 'turn'], 'typing said more than that');
         if (message.type !== 'play' || !['state', 'booth'].includes(message.message.type)) return;
         p.state = structuredClone(message.message);
         check(p);
@@ -113,21 +121,32 @@ function play(id: string, seed: number, steps: number) {
         assert.ok(known(card.by));
       });
       assert.ok(state.up.every((card: unknown) => Number.isInteger(card)));
+      assert.ok(state.seen.every(known) && (state.up.length === 2 || !state.seen.length));
+      assert.ok([0, 2].includes(state.hinted.length) && state.hinted.every((i: number) => !state.cards[i].face));
       assert.ok(state.phase === 'over' || !state.kept.length, 'a kept card was given away');
     }
     if (id === 'cards') {
       assert.ok(known(state.picker) && state.saved <= 10);
       assert.ok(state.mine !== null || state.theirs === null, 'a side was given away');
+      assert.ok(state.cards.filter((card: any) => card.wild).length <= 1, 'two wildcards at once');
+      assert.ok(state.theirWriting === false || (state.phase === 'over' && !state.theirNote), 'nobody is writing');
+      assert.ok(state.dug === null || (known(state.dug) && state.dug !== state.picker));
     }
     if (id === 'four') {
       const [a, b] = people.map((p) => state.board.filter((owner: string) => owner === p.id).length);
       assert.ok(Math.abs(a! - b!) <= 1 && a! + b! === state.moves);
-      assert.equal(state.board.length, 42);
+      assert.equal(state.board.length, state.columns * state.rows);
+      assert.ok(known(state.asking) && !(state.asking && state.canAsk));
     }
-    if (id === 'photobooth') assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
+    if (id === 'photobooth') {
+      assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
+      assert.ok(!state.retake || (state.taken && known(state.retake.by) && Number.isInteger(state.retake.index)));
+      assert.ok(state.set <= state.round && [3, 5, 10].includes(state.timer));
+    }
     if (id === 'quiz') {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
       assert.ok(mayLook || state.answers === null, 'an answer was given away');
+      assert.ok(state.phase === 'over' || !state.both.length, 'the list at the end came early');
     }
     if (id === 'drawing' && state.strokes)
       for (const s of [...state.strokes, ...state.undone])
@@ -150,7 +169,7 @@ function play(id: string, seed: number, steps: number) {
       type: or(pick(TYPES[id]!.split(' '))),
       way: or(pick(WAYS[id] ?? [null])),
       size: or(pick(['quick', 'evening', 'long', s.size])),
-      seconds: or(pick([undefined, 30, 60, 90])),
+      seconds: or(pick(id === 'photobooth' ? [3, 5, 10] : [undefined, 30, 60, 90])),
       step: or(s.step),
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
@@ -158,18 +177,21 @@ function play(id: string, seed: number, steps: number) {
       pick: or(whole(2)),
       turn: or(s.turn),
       move: or(s.moves),
-      index: or(s.index),
+      // Often the photo that the other one asked for, or a retake would hardly ever begin.
+      index: or(id === 'photobooth' ? (s.retake?.index ?? whole(12)) : s.index),
       number: or(s.number),
       round: or(s.round),
-      column: or(whole(7)),
+      column: or(whole(s.columns ?? 7)),
       card: or(pick(hidden.length ? hidden : [...Array(40).keys()])),
       length: or(pick(['quick', 'usual', 'long'])),
       answer: or(pick([...people.map((x) => x.id), 'Pizza', ' ', s.min, ...(s.choices ?? [])])),
       right: or(random() < 0.5),
       ready: or(random() < 0.7),
       prompts: or(s.prompts),
+      timer: or(s.timer),
       frame: or(pick(['white', 'slate'])),
       line: or('Same time next week'),
+      text: or(NOTE),
       tool: or(pick(TOOLS)),
       color: or(pick(['#1c1e20', '#c8372d'])),
       width: or(4 + whole(117)),
@@ -179,6 +201,8 @@ function play(id: string, seed: number, steps: number) {
       layout: or('1x4'),
       strip: or({ layout: '2x2' }),
       change: or({ background: 'apart', place: { id: pick(people).id, x: random(), y: random(), size: 1 } }),
+      // Only for Four in a row, so that the other games get the same numbers as before.
+      ...(id === 'four' && { board: or(whole(5)), yes: or(random() < 0.5) }),
     };
   };
   const pass = (ms: number) => {
@@ -207,8 +231,11 @@ function play(id: string, seed: number, steps: number) {
     } else if (!p.line) connect(p);
     else if (dice < 0.05)
       connect(p); // Opened in a second tab.
-    else if (dice < 0.15) pass(random() * 4000);
+    // A whole set of photos takes half a minute, and has to be over before one is taken again.
+    else if (dice < 0.15) pass(random() * (id === 'photobooth' ? 40_000 : 4000));
     else if (dice < 0.151) pass(AWAY_MS * 4);
+    else if (dice < 0.17)
+      room.receive(p.person, p.line, { type: 'react', kind: pick<unknown>(random() < 0.7 ? REACTIONS : JUNK) });
     else {
       const sent = { type: 'play', visit: p.visit, message: message(p) };
       try {
@@ -220,10 +247,12 @@ function play(id: string, seed: number, steps: number) {
     if (p.state.phase) seen.add(p.state.phase);
     if (p.state.winner) seen.add('won');
     if (p.state.round % 1000 > 0) seen.add('photos');
+    if (p.state.retaken) seen.add('retaken');
   }
   // However it went, both can still go back to the space.
   for (const p of people) if (!p.line) connect(p);
   room.receive(people[0]!.person, people[0]!.line!, { type: 'back', visit: people[0]!.visit });
+  for (const p of people) for (const type of ['opened', 'opened']) room.receive(p.person, p.line!, { type });
   assert.doesNotThrow(() => pass(AWAY_MS * 10));
   return seen;
 }
@@ -242,6 +271,7 @@ export function tryEverything(section: Section) {
       // Otherwise this would only be testing the first page.
       const far: Record<string, string> = { four: 'won', photobooth: 'photos' };
       assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
+      if (id === 'photobooth') assert.ok(seen.has('retaken'), 'never took one photo again');
       if (id === 'drawing') assert.ok(seen.has('squiggle') && seen.has('show'), 'never drew at the same time');
     });
 }

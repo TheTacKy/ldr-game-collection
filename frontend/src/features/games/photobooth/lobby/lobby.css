@@ -21,6 +21,15 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+/* Small laptops: a long title still leaves everything on one screen. */
+@media (max-height: 760px) {
+  .controls {
+    gap: 12px;
+  }
+  .room-title {
+    font-size: 2.5rem;
+  }
+}
 .inspiration {
   display: flex;
   align-items: center;
@@ -31,6 +40,24 @@
 }
 .inspiration .button {
   flex: none;
+}
+.timer {
+  align-items: center;
+  font-weight: 650;
+}
+.timer > span {
+  margin-right: 6px;
+}
+.timer .choice > span {
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: 44px;
+  padding: 0 16px;
+}
+.timer .choice input:checked + span {
+  background: var(--ink);
+  color: #fff;
 }
 .lobby-actions {
   display: grid;

@@ -195,3 +195,124 @@ test('they can play again as it was with new cards, or change something first', 
   press('a', 'begin', { step }); // Pressed before the change arrived.
   assert.equal(state().phase, 'choose');
 });
+/** Two cards up that don’t match. */
+function wrong(options = {}) {
+  const made = setUp(options);
+  made.turn(0);
+  made.turn(2);
+  return made;
+}
+test('both seen turns them back at once', () => {
+  const { state, press, pass, other } = wrong();
+  const first = state().turn;
+  press('a', 'seen');
+  press('b', 'seen');
+  assert.deepEqual([state().up, state().seen, state().turn], [[], [], other(first)]);
+  pass(LOOK_MS * 2); // The timer was called off, so the turn doesn’t come straight back.
+  assert.equal(state().turn, other(first));
+});
+test('one is not enough', () => {
+  const { state, press, pass } = wrong();
+  press('a', 'seen');
+  press('a', 'seen'); // A double click counts once.
+  assert.deepEqual([state().up, state().seen], [[0, 2], ['a']]);
+  pass(LOOK_MS);
+  assert.deepEqual([state().up, state().seen], [[], []]);
+});
+test('a late “got it” can’t count for the next two cards, and there is nothing to see with one up', () => {
+  const { state, press, turn, pass } = wrong();
+  const { step } = state();
+  pass(LOOK_MS);
+  turn(0);
+  press('a', 'seen');
+  assert.deepEqual(state().seen, []);
+  turn(2);
+  press('a', 'seen', { step });
+  press('b', 'seen', { step });
+  assert.deepEqual([state().up, state().seen], [[0, 2], []]);
+});
+test('who has seen them is kept while somebody is away', () => {
+  const { game, state, press, pass, here } = wrong();
+  press('a', 'seen');
+  here(game, 'b', false);
+  press('b', 'seen'); // Not while it’s paused.
+  assert.deepEqual([state().up, state('b').seen], [[0, 2], ['a']]);
+  here(game, 'b', true);
+  pass(LOOK_MS);
+  assert.deepEqual(state().up, []);
+});
+test('a hint holds the partner and one other', () => {
+  for (const way of ['turns', 'together']) {
+    const { state, turn, press } = setUp({ way });
+    turn(5);
+    const me = state().turn;
+    press(me, 'hint');
+    const { hinted, cards, hints } = state();
+    assert.equal(hinted.length, 2);
+    assert.ok(hinted.includes(4) && !hinted.includes(5));
+    assert.deepEqual(
+      hinted,
+      [...hinted].sort((x: number, y: number) => x - y),
+    ); // The order says nothing.
+    assert.ok(hinted.every((i: number) => !cards[i].face && !cards[i].by));
+    assert.equal(hints[me], 0);
+    assert.deepEqual(state('b').hinted, hinted); // Both see it, also after a reload.
+    turn(7);
+    assert.deepEqual(state().hinted, []);
+  }
+});
+test('one hint each', () => {
+  const { state, turn, press, pass, other } = setUp();
+  const first = state().turn;
+  for (const who of [first, other(first)]) {
+    turn(0);
+    press(who, 'hint');
+    assert.equal(state().hinted.length, 2);
+    press(who, 'hint');
+    turn(2);
+    pass(LOOK_MS);
+  }
+  turn(0);
+  press(first, 'hint');
+  assert.deepEqual([state().hinted, state().hints], [[], { a: 0, b: 0 }]);
+});
+test('no hint without a card up', () => {
+  const { state, press, turn, findAll, other } = setUp({ size: 'quick' });
+  const me = state().turn;
+  press(me, 'hint');
+  turn(0);
+  press(other(me), 'hint'); // Not their go.
+  assert.deepEqual([state().hinted, state().hints], [[], { a: 1, b: 1 }]);
+  turn(2);
+  press(me, 'hint'); // Two up.
+  assert.deepEqual([state().hinted, state().hints], [[], { a: 1, b: 1 }]);
+});
+test('no hint when only one card is left face down', () => {
+  const { state, turn, press } = setUp({ size: 'quick' });
+  for (let card = 0; card < 15; card++) turn(card);
+  press(state().turn, 'hint');
+  assert.deepEqual([state().hinted, state().hints], [[], { a: 1, b: 1 }]);
+});
+test('new cards bring new hints', () => {
+  const { state, turn, press, findAll } = setUp({ size: 'quick' });
+  turn(0);
+  press(state().turn, 'hint');
+  turn(1);
+  findAll();
+  press('a', 'keep', { card: 0 });
+  press('b', 'keep', { card: 0 });
+  press('a', 'begin');
+  assert.deepEqual([state().hints, state().hinted, state().seen], [{ a: 1, b: 1 }, [], []]);
+});
+test('nothing about unturned faces is sent', () => {
+  const { sent, state, turn, press } = setUp({ pack: 'together' });
+  turn(5);
+  press(state().turn, 'hint');
+  turn(7);
+  press('a', 'seen');
+  for (const message of sent) {
+    const shown = message.cards.filter((c: any) => c.face).length;
+    assert.equal(shown, message.up.length);
+  }
+  assert.equal(NAMES.filter((n) => JSON.stringify(state('b')).includes(`"${n}"`)).length, 2);
+});

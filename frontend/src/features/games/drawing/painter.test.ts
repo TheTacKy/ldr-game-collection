@@ -125,3 +125,42 @@ it('shows nothing from before the last clear', () => {
   setUp()([stroke({ points: [7, 3] }), stroke({ tool: 'clear', points: [] }), stroke({ points: [1, 2] })]);
   expect(all().filter(([name]) => name === 'arc')).toEqual([['arc', 1, 2, 5, 0, Math.PI * 2]]);
 });
+it('a shape without a width or a height shows as a line', () => {
+  for (const tool of ['box', 'oval', 'solidBox', 'solidOval'] as const)
+    for (const points of [
+      [2, 1, 6, 1],
+      [2, 1, 2, 3],
+    ]) {
+      made = [];
+      setUp()([stroke({ tool, points })]);
+      expect(all()).toContainEqual(['lineTo', points[2], points[3]]);
+      expect([count('stroke'), count('fill')]).toEqual([1, 0]);
+    }
+});
+it('undoing and redoing a clear repeats no fills', () => {
+  const draw = setUp();
+  const clear = stroke({ tool: 'clear', points: [] });
+  const page = [...Array.from({ length: 25 }, () => fill()), stroke({ points: [7, 3] })];
+  draw(page);
+  for (let i = 0; i < 3; i++) {
+    draw([...page, clear]);
+    draw([...page, clear, stroke({})]);
+    draw([...page, clear, fill()]);
+    draw([...page, clear]);
+    draw(page);
+  }
+  expect(count('putImageData')).toBe(25 + 3);
+  // The line after the fills is there again too.
+  expect(all().filter(([name, x]) => name === 'arc' && x === 7).length).toBeGreaterThan(3);
+  // And going further back repeats only the last few.
+  draw(page.slice(0, 24));
+  expect(count('putImageData')).toBe(25 + 3 + 4);
+});
+it('keeps no picture of a cleared page once the squiggle under it changes', () => {
+  const draw = setUp();
+  const page = [fill(), fill()];
+  draw(page);
+  draw([...page, stroke({ tool: 'clear', points: [] })]);
+  draw(page, [stroke({})]);
+  expect(count('putImageData')).toBe(4);
+});

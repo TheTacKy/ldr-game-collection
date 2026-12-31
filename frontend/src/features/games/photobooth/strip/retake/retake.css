@@ -1,0 +1,6 @@
+/* On the left, clear of the camera button, which they may need before they can say yes. */
+.retake-toast {
+  left: var(--pad);
+  translate: none;
+  width: min(520px, calc(100vw - 2 * var(--pad)));
+}

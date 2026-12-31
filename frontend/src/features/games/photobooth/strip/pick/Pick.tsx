@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { HalvesDialog } from '../../ideas/HalvesDialog';
 import type { Half } from '../../messages';
@@ -26,12 +26,16 @@ interface Props {
   onDone: () => void;
   /** Missing once there is nobody to retake with. */
   onRetake?: () => void;
+  /** Asks to take one again. Missing while that can't be done, or once has been asked. */
+  onRetakeOne?: (photo: number) => void;
   onLeave: () => void;
+  reactionBar: ReactNode;
+  reactionLayer: ReactNode;
 }
 
 export function Pick(props: Props) {
   const { photos, picks, layout, frame, caption, note, halves, nameOf } = props;
-  const { onLayout, onPick, onDone, onRetake, onLeave } = props;
+  const { onLayout, onPick, onDone, onRetake, onRetakeOne, onLeave } = props;
   const [reading, setReading] = useState(false);
   const left = layout.slots - picks.length;
   return (
@@ -70,6 +74,17 @@ export function Pick(props: Props) {
                       </span>
                     )}
                   </button>
+                  {onRetake && (
+                    <button
+                      type="button"
+                      className="retake-one"
+                      aria-label={`Retake this one, photo ${i + 1}`}
+                      disabled={!onRetakeOne}
+                      onClick={() => onRetakeOne?.(i)}
+                    >
+                      Retake this one
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -103,7 +118,9 @@ export function Pick(props: Props) {
                 );
               })}
             />
+            {props.reactionLayer}
           </div>
+          {props.reactionBar}
         </section>
       </main>
       {reading && <HalvesDialog halves={halves} nameOf={nameOf} onClose={() => setReading(false)} />}

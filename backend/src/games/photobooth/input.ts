@@ -30,6 +30,7 @@ const TURNS = 'turns';
 const SPARE = 2;
 const FRAMES = ['white', 'mist', 'stone', 'slate', 'charcoal'];
 const LINE_MAX = 40;
+const TIMERS = [3, 5, 10];
 
 const isLayout = (value: unknown): value is string => typeof value === 'string' && /^[1-3]x[1-4]$/.test(value);
 
@@ -38,6 +39,11 @@ export const photosFor = (layout: string) => {
   return across! * down! + SPARE;
 };
 export const isFrame = (value: unknown): value is string => typeof value === 'string' && FRAMES.includes(value);
+
+export const isTimer = (value: unknown): value is number => TIMERS.includes(value as number);
+/** The place of something in a list of `count`. */
+export const isIndex = (value: unknown, count: number): value is number =>
+  Number.isInteger(value) && within(value, 0, count - 1);
 
 /** Their own words for the strip, on one line. Null if it isn't something to put there. */
 export function readLine(input: unknown): string | null {

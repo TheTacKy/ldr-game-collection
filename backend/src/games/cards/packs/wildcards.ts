@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+
+/** Things to do together over video. Not a pack to tick: one turns up now and then, whatever they play with. */
+export const wildcards: Pack = {
+  id: 'wildcards',
+  name: 'Wildcard',
+  about: 'Something to do together',
+  kind: 'everyday',
+  items: [
+    'Lift your drinks to your cameras, count to three, and toast the nicest bit of this week.',
+    'Both draw your next meal together on any scrap of paper. Thirty seconds, then hold them up.',
+    'Take turns to add one sentence to a story about the two of you on a train. Stop after six.',
+    'Hum a song until the other one gets it. Then swap.',
+    'Give each other a slow tour of whatever is on your desk, in the voice of a nature film.',
+    'Each make half a heart with one hand, and try to join them up on the screen.',
+    'Count to ten together, one number each in turn. If you talk over each other, start again.',
+    'Invent a small wave that only the two of you know. Practise it twice.',
+    'Put a date in both your calendars, right now, for something tiny. A film, a call or a snack.',
+    'Both say any word on the count of three. Keep going until you say the same one.',
+    'Each write down one thing you like about this call, then hold them up at the same time.',
+    'Be quiet together for twenty seconds. Then compare what you could hear.',
+    'Name the café you’ll run together one day, and agree on the one thing it does best.',
+    'Teach each other a word or phrase that you use and the other one never does.',
+    'Copy each other like a mirror. Swap who leads after a few moves.',
+    'Pick a song you both like, and press play on the count of three.',
+    'Close your eyes and point to where you think the other one is. Then check on a map.',
+    'Plan one perfect hour of your next visit, ten minutes at a time, taking turns.',
+    'Each send the other a photo with nobody in it, and say why you kept it.',
+    'Stretch together for thirty seconds. Whoever picked this card is the teacher.',
+    'Agree on a colour. The first to hold up something that matches picks the next one. Play three rounds.',
+    'Each write a three-line postcard from a holiday you haven’t had yet, then read them out.',
+    'Say goodnight the way you’d like to hear it after a long day. You can use it again later.',
+    'Each choose one snack that the other has to try before your next call.',
+  ],
+};

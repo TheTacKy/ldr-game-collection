@@ -465,3 +465,110 @@ test('no game starts while somebody is changing their look', () => {
   guest.receive({ type: 'dressing', on: false });
   assert.ok(host.last('room')!.soon);
 });
+
+/** A pair on the final page of the question cards, where the guest has just left a note. */
+function noted() {
+  const all = pair();
+  all.room.startGame('cards');
+  const { visit } = all.host.last('room')!.game;
+  const say = (from: typeof all.host, message: object) => from.receive({ type: 'play', visit, message });
+  const turn = () => {
+    all.host.receive({ type: 'state', visit });
+    return all.host.last('play')!.message;
+  };
+  say(all.host, { type: 'begin', picked: turn().choice.picked });
+  say(all.host, { type: 'last', turn: turn().turn });
+  say(all.host, { type: 'finish', turn: turn().turn });
+  say(all.guest, { type: 'note', text: 'Night,\nKoala' });
+  return { ...all, back: () => all.host.receive({ type: 'back', visit }) };
+}
+const NOTE = [{ from: 'Leo', text: 'Night,\nKoala' }];
+const heard = ({ inbox }: ReturnType<typeof connect>) => JSON.stringify(inbox).includes('Koala');
+
+test('a note arrives once both are back, and once only', () => {
+  const { seat, host, guest, back, room } = noted();
+  assert.equal(host.last('play')!.message.theirNote, true);
+  assert.deepEqual(host.last('room')!.notes, []);
+  assert.ok(!heard(host));
+  back();
+  assert.deepEqual(host.last('room')!.notes, NOTE);
+  assert.deepEqual(guest.last('room')!.notes, []);
+  guest.receive({ type: 'opened' }); // Not theirs to open.
+  host.disconnect();
+  const again = connect(seat);
+  assert.deepEqual(again.last('room')!.notes, NOTE); // A reload before it was read.
+  again.receive({ type: 'opened' });
+  again.receive({ type: 'opened' });
+  assert.deepEqual(again.last('room')!.notes, []);
+  room.startGame('cards');
+  again.receive({ type: 'back', visit: again.last('room')!.game.visit });
+  assert.deepEqual(again.last('room')!.notes, []);
+  assert.ok(!heard(guest));
+});
+test('a note waits while either connection is lost', () => {
+  const { other, host, guest, back } = noted();
+  guest.disconnect();
+  back();
+  assert.deepEqual(host.last('room')!.notes, []);
+  host.receive({ type: 'opened' }); // Nothing has been shown yet.
+  connect(other);
+  assert.deepEqual(host.last('room')!.notes, NOTE);
+});
+test('a note never reaches anybody else', () => {
+  const { seat, other, host, back } = noted();
+  rooms.leave(other.code, other.key);
+  connect(rooms.join(seat.code, leo));
+  assert.ok(!heard(host)); // They were never both back.
+  const second = noted();
+  second.host.receive({
+    type: 'play',
+    visit: second.host.last('room')!.game.visit,
+    message: { type: 'note', text: 'Hi' },
+  });
+  second.back();
+  rooms.leave(second.other.code, second.other.key);
+  const newcomer = connect(rooms.join(second.seat.code, leo));
+  assert.deepEqual(newcomer.last('room')!.notes, []);
+  assert.deepEqual(second.host.last('room')!.notes, NOTE); // Already delivered, so it can still be read.
+  back();
+});
+
+const reactions = (inbox: Message[]) => inbox.filter((m) => m.type === 'react');
+
+test('a reaction reaches both', () => {
+  const { seat, host, guest } = pair();
+  host.receive({ type: 'react', kind: 'hearts', from: 'somebody else' });
+  const sent = [{ type: 'react', from: seat.you, kind: 'hearts' }];
+  assert.deepEqual(reactions(host.inbox), sent);
+  assert.deepEqual(reactions(guest.inbox), sent);
+});
+test('the sixth in three seconds is dropped', () => {
+  const { host, guest } = pair();
+  for (let i = 0; i < 6; i++) host.receive({ type: 'react', kind: 'like' });
+  assert.equal(reactions(guest.inbox).length, 5);
+  guest.receive({ type: 'react', kind: 'like' }); // Each has a count of their own.
+  assert.equal(reactions(guest.inbox).length, 6);
+  pass(2999);
+  host.receive({ type: 'react', kind: 'like' });
+  assert.equal(reactions(guest.inbox).length, 6);
+  pass(1); // The ignored ones didn't count, so there is room again.
+  host.receive({ type: 'react', kind: 'like' });
+  assert.equal(reactions(guest.inbox).length, 7);
+});
+test('an unknown kind is ignored', () => {
+  const { host, guest } = pair();
+  for (const kind of ['boo', '', 'length', '__proto__', 1, null, undefined, ['hearts']])
+    host.receive({ type: 'react', kind });
+  assert.equal(reactions(guest.inbox).length, 0);
+  // Nor do they use up any of the five.
+  for (const kind of ['hearts', 'balloons', 'confetti', 'fireworks', 'rain']) host.receive({ type: 'react', kind });
+  assert.equal(reactions(guest.inbox).length, 5);
+});
+test('works in the space and in a game', () => {
+  const { host, guest, room } = pair();
+  host.receive({ type: 'react', kind: 'rain' });
+  room.startGame('photobooth');
+  guest.receive({ type: 'react', kind: 'rain' });
+  assert.equal(reactions(host.inbox).length, 2);
+  assert.equal(host.last('room')!.game.id, 'photobooth');
+});

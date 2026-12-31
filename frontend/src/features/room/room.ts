@@ -69,6 +69,8 @@ export interface News {
   soon: { game: string; at: number } | null;
   /** The game being played. `visit` tells it apart from earlier ones. */
   game: { id: string; visit: number } | null;
+  /** What the other person has left for us to read, by name. */
+  notes: { from: string; text: string }[];
 }
 
 interface Entered extends Profile {

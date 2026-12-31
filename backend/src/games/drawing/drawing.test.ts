@@ -136,6 +136,24 @@ test('redo puts back what undo took, until something new is drawn', () => {
   draw(artist, { type: 'clear' });
   assert.deepEqual(state().undone, []);
 });
+test('a line can’t go on after an undo, so what comes back always fits', () => {
+  const { sent, state, artist, draw, stroke } = taking();
+  const long = Array(400).fill(1);
+  stroke([1, 1]);
+  stroke([2, 2]);
+  for (let i = 0; i < 30; i++) draw(artist, { type: 'more', points: long });
+  const { strokes } = state();
+  draw(artist, { type: 'undo' });
+  sent.length = 0;
+  for (let i = 0; i < 30; i++) draw(artist, { type: 'more', points: long });
+  assert.deepEqual([sent.length, state().strokes], [0, [dot(1, 1)]]);
+  draw(artist, { type: 'redo' });
+  assert.deepEqual(state().strokes, strokes);
+  draw(artist, { type: 'undo' });
+  stroke([3, 3]);
+  draw(artist, { type: 'more', points: [4, 4] });
+  assert.deepEqual(state().strokes, [dot(1, 1), dot(3, 3, 4, 4)]);
+});
 test('a second clear forgets the page before the first', () => {
   const { state, artist, draw, stroke } = taking();
   stroke([1, 1]);

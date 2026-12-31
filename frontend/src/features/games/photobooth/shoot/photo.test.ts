@@ -47,3 +47,22 @@ it('leaves out a photo larger than any camera here takes', async () => {
   );
   expect(made.pop()).toEqual({ ids: ['me'], size: 900 });
 });
+it('for a retake, somebody missing is a failure, so that the old photo stays', async () => {
+  const both = ['me', 'friend'];
+  for (const theirs of [undefined, new Blob(['?'])]) {
+    const photos = new Map([['me', photo(900)]]);
+    if (theirs) photos.set('friend', theirs);
+    await expect(combine(photos, both, scene, cutout, true)).rejects.toThrow();
+  }
+  await combine(
+    new Map([
+      ['me', photo(900)],
+      ['friend', photo(800)],
+    ]),
+    both,
+    scene,
+    cutout,
+    true,
+  );
+  expect(made.pop()).toEqual({ ids: both, size: 900 });
+});
