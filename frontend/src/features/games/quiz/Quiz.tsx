@@ -1,170 +1,89 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { PackPicker } from '../packs/PackPicker';
 import type { GameProps } from '../screens';
+import { Answering } from './Answering';
+import { Answers } from './Answers';
+import { Ending } from './Ending';
+import type { QuizState, Say } from './state';
+import './quiz.css';
 
-const LONGEST_ANSWER = 80;
-const ABOUT_EACH = 4;
-interface State {
-  phase: 'answer' | 'reveal' | 'over';
-  index: number;
-  total: number;
-  kind: 'guess' | 'likely' | null;
-  text: string;
-  /** Who the question is about. */
-  subject: string | null;
-  mine: string | null;
-  answers: Record<string, string> | null;
-  /** Whether the guess was right, once the person it's about has said. */
-  right: boolean | null;
-  score: Record<string, number>;
-}
-
-function AnswerForm({ label, onAnswer }: { label: string; onAnswer: (answer: string) => void }) {
-  const [answer, setAnswer] = useState('');
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (answer.trim()) onAnswer(answer.trim());
-  };
-  return (
-    <form className="quiz-form" onSubmit={submit}>
-      <div className="field">
-        <label htmlFor="quiz-answer">{label}</label>
-        <input
-          id="quiz-answer"
-          autoFocus
-          autoComplete="off"
-          maxLength={LONGEST_ANSWER}
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-        />
-      </div>
-      <button type="submit" className="button primary" disabled={!answer.trim()}>
-        Lock it in
-      </button>
-    </form>
-  );
-}
+const LENGTHS = [
+  { id: 'quick', name: 'Quick', about: '6 questions, no typing' },
+  { id: 'usual', name: 'Usual', about: '10 questions' },
+  { id: 'long', name: 'Long', about: '16 questions' },
+];
 
 export function Quiz({ shared, camera, onLeave }: GameProps) {
-  const state = useGame<State>(shared);
-  const { me, news } = shared;
-  const people = news?.people ?? [];
-  const { other, who, theirName } = playersOf(people, me);
+  const state = useGame<QuizState>(shared);
+  const { me, news, play } = shared;
+  const { other, theirName } = playersOf(news?.people ?? [], me);
+  const question = useRef<HTMLHeadingElement>(null);
+  // The button that was pressed has gone, so the keyboard goes on from the question.
+  useEffect(() => {
+    if (document.activeElement === document.body) question.current?.focus();
+  }, [state?.turn, state?.phase]);
+
   const frame = { shared, camera, onLeave, title: 'How well do you know me' };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 
-  const { phase, index, total, kind, text, subject, mine, answers, right, score } = state;
-  const play = (type: string, more = {}) => shared.play({ type, index, ...more });
-  const aboutMe = subject === me;
+  const { phase, choice, turn, index, total, kind, text, subject, pack, mine } = state;
+  const say: Say = (type, more) => play({ type, turn, ...more });
+  const asking = phase !== 'choose' && phase !== 'over';
   const status =
-    phase === 'over'
-      ? 'That’s all ten'
-      : kind === 'likely'
-        ? 'Who’s more likely to…'
-        : aboutMe
-          ? 'This one’s about you'
-          : `This one’s about ${theirName}`;
-  const settled = kind === 'likely' || right !== null;
-  const same = answers && other && answers[me] === answers[other.id];
+    phase === 'choose'
+      ? 'How long have you got?'
+      : phase === 'over'
+        ? 'That’s all of them'
+        : kind === 'likely'
+          ? 'Who’s more likely to…'
+          : `This one’s about ${subject === me ? 'you' : theirName}`;
   return (
     <GameFrame
       {...frame}
       status={status}
-      busy={phase !== 'over' && (index > 0 || !!mine)}
+      busy={asking && (index > 0 || phase !== 'answer' || mine !== null)}
       aside={
-        phase !== 'over' && (
+        asking && (
           <p className="game-note">
-            Question {index + 1} of {total}
+            {pack} · {index + 1} of {total}
           </p>
         )
       }
     >
-      <div className="game-card">
-        {phase === 'over' ? (
-          <>
-            <p className="game-question">
-              You guessed {score[me] ?? 0} of {ABOUT_EACH} about {theirName}, and {theirName} guessed{' '}
-              {score[other?.id ?? ''] ?? 0} of {ABOUT_EACH} about you.
-            </p>
-            <button type="button" className="button primary big" onClick={() => play('again')}>
-              Play again
-            </button>
-          </>
-        ) : (
-          <p className="game-question">{kind === 'likely' ? `…${text}?` : text}</p>
-        )}
-        {phase === 'answer' && mine !== null && (
-          <p role="status">
-            {kind === 'likely' ? `You picked ${mine === me ? 'yourself' : theirName}` : `You said “${mine}”`}. Waiting
-            for {theirName}…
-          </p>
-        )}
-        {phase === 'answer' && mine === null && kind === 'guess' && (
-          <AnswerForm
-            key={index}
-            label={aboutMe ? 'Your real answer' : `What will ${theirName} say?`}
-            onAnswer={(answer) => play('answer', { answer })}
-          />
-        )}
-        {phase === 'answer' && mine === null && kind === 'likely' && (
-          <div className="actions">
-            {people.map((p) => (
-              <button key={p.id} type="button" className="button big" onClick={() => play('answer', { answer: p.id })}>
-                {p.id === me ? 'Me' : p.name}
+      {phase === 'choose' && (
+        <PackPicker choice={choice} play={play}>
+          <div className="quiz-lengths">
+            {LENGTHS.map(({ id, name, about }) => (
+              <button
+                key={id}
+                type="button"
+                className="button big"
+                onClick={() => play({ type: 'begin', length: id, picked: choice.picked })}
+              >
+                <strong>{name}</strong>
+                <span>{about}</span>
               </button>
             ))}
           </div>
-        )}
-        {answers && kind === 'guess' && (
-          <dl className="quiz-answers">
-            {[subject!, ...Object.keys(answers).filter((id) => id !== subject)].map((id) => (
-              <div key={id}>
-                <dt>
-                  {who(id)} {id === subject ? 'said' : 'guessed'}
-                </dt>
-                <dd>{answers[id]}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {answers && kind === 'likely' && (
-          <p className="quiz-result" role="status">
-            {same
-              ? `You both picked ${answers[me] === me ? 'you' : theirName}`
-              : answers[me] === me
-                ? 'You each picked yourselves'
-                : 'You each picked the other'}
-          </p>
-        )}
-        {answers && !settled && aboutMe && (
-          <div className="quiz-mark">
-            <p>Did {theirName} get it?</p>
-            <div className="actions">
-              <button type="button" className="button primary" onClick={() => play('mark', { right: true })}>
-                Yes, that counts
-              </button>
-              <button type="button" className="button" onClick={() => play('mark', { right: false })}>
-                Not this time
-              </button>
-            </div>
-          </div>
-        )}
-        {answers && !settled && !aboutMe && <p role="status">{theirName} is deciding whether that counts…</p>}
-        {answers && settled && (
-          <>
-            {kind === 'guess' && (
-              <p className="quiz-result" role="status">
-                {right ? 'That counts!' : 'Not this time'}
-              </p>
-            )}
-            <button type="button" className="button primary" onClick={() => play('next')}>
-              {index + 1 === total ? 'See how you did' : 'Next question'}
-            </button>
-          </>
-        )}
-      </div>
+          <p className="game-note">One of you answers for real while the other guesses. Then you swap.</p>
+        </PackPicker>
+      )}
+      {asking && (
+        <div className="game-card quiz-card">
+          <h2 className="game-question" ref={question} tabIndex={-1}>
+            {kind === 'likely' ? `…${text}?` : text}
+          </h2>
+          {phase === 'answer' ? (
+            <Answering key={turn} state={state} say={say} me={me} other={other} />
+          ) : (
+            <Answers state={state} say={say} me={me} theirName={theirName} />
+          )}
+        </div>
+      )}
+      {phase === 'over' && <Ending state={state} say={say} me={me} theirName={theirName} />}
     </GameFrame>
   );
 }

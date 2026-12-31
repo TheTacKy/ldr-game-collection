@@ -38,7 +38,7 @@ const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish resume',
   four: 'drop again',
   memory: 'choose turn again',
-  quiz: 'answer mark next again',
+  quiz: 'pack begin answer answer answer mark next again change skip',
   charades: TURNS,
   drawing: `${TURNS} stroke more undo clear`,
   photobooth: 'ready strip scene pack prompts frame line stop picks',
@@ -111,7 +111,10 @@ function play(id: string, seed: number, steps: number) {
       assert.equal(state.board.length, 42);
     }
     if (id === 'photobooth') assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
-    if (id === 'quiz') assert.ok(state.phase === 'reveal' || state.answers === null, 'an answer was given away');
+    if (id === 'quiz') {
+      const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
+      assert.ok(mayLook || state.answers === null, 'an answer was given away');
+    }
   };
   const message = (p: Someone): Record<string, unknown> => {
     const s = p.state ?? {};
@@ -132,7 +135,8 @@ function play(id: string, seed: number, steps: number) {
       round: or(s.round),
       column: or(whole(7)),
       card: or(whole(24)),
-      answer: or(pick([...people.map((x) => x.id), 'Pizza', ' '])),
+      length: or(pick(['quick', 'usual', 'long'])),
+      answer: or(pick([...people.map((x) => x.id), 'Pizza', ' ', s.min, ...(s.choices ?? [])])),
       right: or(random() < 0.5),
       ready: or(random() < 0.7),
       prompts: or(s.prompts),

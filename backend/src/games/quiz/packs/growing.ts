@@ -1,0 +1,92 @@
+import { likely, number, pick, write, type QuizPack } from '../question.js';
+
+export const growing: QuizPack = {
+  id: 'growing',
+  name: 'Growing up',
+  about: 'School days, family habits, first snacks',
+  kind: 'everyday',
+  items: [
+    write('What was your nickname as a child?', 'Does anybody still use it?'),
+    write('What did you want to be when you grew up?', 'What happened to that plan?'),
+    write('Which snack did you hope to find in your lunchbox?', 'What would you have swapped for it?'),
+    write('Which dish tastes like your childhood?', 'Who made it, and could you?'),
+    write('Which toy did you take everywhere?', 'Where is it now?'),
+    write('What did you get told off for the most?', 'Did you ever actually stop?'),
+    write('Which show did you run home from school for?', 'Can you still hum the tune?'),
+    write('What were you oddly proud of as a child?', 'Can you still do it?'),
+    write('What was your favourite playground game?', 'What were the rules where you grew up?'),
+    write('Which house rule did you think every family had?', 'When did you find out they didn’t?'),
+    write('What did you believe for far too long?', 'Who told you the truth?'),
+    pick(
+      'What were you like in class?',
+      ['Hand always up', 'Whispering at the back', 'Looking out of the window', 'Drawing in the margins'],
+      'What would your teachers say about you?',
+    ),
+    pick(
+      'What happened to shoes at your front door?',
+      ['Off, always', 'On, nobody minded', 'Off, and into slippers', 'Off, then tripped over'],
+      'What else did guests have to know?',
+    ),
+    pick(
+      'Which lesson did you look forward to?',
+      ['Art or music', 'Sport', 'Science or maths', 'Lunch'],
+      'Was it the subject, or the teacher?',
+    ),
+    pick(
+      'What were weekend mornings like?',
+      ['Cartoons', 'Chores to loud music', 'A long family breakfast', 'Lessons and practice'],
+      'What would you bring back?',
+    ),
+    pick(
+      'You opened the nice biscuit tin. What was inside?',
+      ['Actual biscuits', 'A sewing kit', 'Somebody’s leftovers', 'We had no such tin'],
+      'What else in your house wasn’t what it said?',
+    ),
+    pick(
+      'Which one are you in old family photos?',
+      ['The perfect smile', 'Eyes closed', 'Pulling a face', 'Hiding at the edge'],
+      'Which photo should I ask your family for?',
+    ),
+    pick(
+      'What did you do on long car journeys?',
+      ['Slept', 'Asked “are we there yet?”', 'Chose the music', 'Guarded the snacks'],
+      'Where were you usually going?',
+    ),
+    pick(
+      'How did your family say “I love you”?',
+      ['In those words', 'With a plate of cut fruit', 'With “have you eaten?”', 'By teasing you'],
+      'How do you say it now?',
+    ),
+    pick(
+      'What did you collect?',
+      ['Cards or stickers', 'Shells and stones', 'Fancy pens and erasers', 'Soft toys'],
+      'Which one was the pride of it all?',
+    ),
+    pick(
+      'Who got you out of trouble?',
+      ['A grandparent', 'A brother or sister', 'A friend', 'I talked my way out'],
+      'What did they save you from?',
+    ),
+    pick(
+      'When did your homework get done?',
+      ['Straight away', 'On the way to school', 'The night before', 'With a lot of “help”'],
+      'Which one never got done at all?',
+    ),
+    pick(
+      'Where were you at big family parties?',
+      ['Running with the cousins', 'Under the table', 'Next to the food', 'Being asked to perform'],
+      'What was your party piece?',
+    ),
+    number('How well behaved were you, from 0 to 10?', 0, 10, 'Would your family give the same number?'),
+    number('How many pets lived at home, counting every fish?', 0, 30, 'Which one had the best name?'),
+    number('How many posters were on your bedroom wall?', 0, 30, 'Who had the best spot?'),
+    number('How old were you when you first cooked for yourself?', 3, 25, 'Was it any good?'),
+    likely('have talked their way out of homework', 'What was the excuse?'),
+    likely('have cut their own fringe', 'Are there photos?'),
+    likely('have run away from home, as far as the gate', 'What did you pack?'),
+    likely('have had an imaginary friend', 'What were they called?'),
+    likely('have tasted the playdough', 'How was it?'),
+    likely('have been sent out for laughing', 'What was so funny?'),
+    likely('have played a tree in the school play', 'What was your finest role?'),
+  ],
+};
