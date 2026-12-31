@@ -15,11 +15,14 @@ interface Props extends Pick<GameProps, 'shared' | 'camera' | 'onLeave'> {
   underCameras?: ReactNode;
   /** There's something to lose by going back, so ask first. */
   busy: boolean;
+  /** What else would be lost, as a sentence in that question. */
+  atStake?: string;
   children: ReactNode;
 }
 
 /** Around every game except the photobooth: both people, what's happening, and the way back. */
-export function GameFrame({ shared, camera, onLeave, title, status, aside, underCameras, busy, children }: Props) {
+export function GameFrame(props: Props) {
+  const { shared, camera, onLeave, title, status, aside, underCameras, busy, atStake, children } = props;
   const [asking, setAsking] = useState(false);
   const stay = useCallback(() => setAsking(false), []);
   const { paused, other } = playersOf(shared.news?.people ?? [], shared.me);
@@ -50,7 +53,7 @@ export function GameFrame({ shared, camera, onLeave, title, status, aside, under
       {asking && (
         <LeaveToast
           title="Go back to the space?"
-          text="You’ll both go back, and this game will end."
+          text={`You’ll both go back, and this game will end.${atStake ? ` ${atStake}` : ''}`}
           action="Go back"
           onStay={stay}
           onLeave={onLeave}

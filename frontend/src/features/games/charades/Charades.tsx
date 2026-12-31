@@ -1,13 +1,27 @@
 import { PersonTile } from '../../room/PersonTile';
+import { playersOf } from '../frame/players';
+import { useGame } from '../frame/useGame';
 import type { GameProps } from '../screens';
 import { TurnsGame } from '../turns/TurnsGame';
+import { ReplayChoice, ReplayClip } from './ReplayViews';
+import { useReplays, type CharadesState } from './useReplays';
 
 /** Whoever is acting is shown large, and so is their prompt, because they're standing. */
 export function Charades(props: GameProps) {
-  const { shared, camera } = props;
+  const { shared, camera, onLeave } = props;
+  const state = useGame<CharadesState>(shared);
+  const replays = useReplays(shared, camera, state);
+  const { clips } = replays;
+  const { theirName, paused } = playersOf(shared.news?.people ?? [], shared.me);
+  // The clips go straight away, even if the server can't be told yet.
+  const leave = () => {
+    replays.clear();
+    onLeave();
+  };
   return (
     <TurnsGame
       {...props}
+      onLeave={leave}
       name="Charades"
       verb={{ you: 'act', they: 'acts' }}
       how="One acts without speaking, and the other guesses out loud."
@@ -22,6 +36,16 @@ export function Charades(props: GameProps) {
         },
       ]}
       spaceBar
+      underCameras={
+        state && (
+          <ReplayChoice {...{ replays, theirName }} paused={paused || shared.lost} over={state.phase === 'over'} />
+        )
+      }
+      atStake={clips.length ? 'Replays you haven’t downloaded will be deleted.' : undefined}
+      memento={(_, index) => {
+        const clip = clips.find((c) => c.index === index);
+        return clip && <ReplayClip clip={clip} />;
+      }}
       stage={(_, mine) => (
         <div className="charades-stage" data-mine={mine || undefined}>
           <PersonTile shared={shared} camera={camera} who={mine ? 'me' : 'other'} />

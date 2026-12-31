@@ -40,7 +40,7 @@ const TYPES: Record<string, string> = {
   four: 'drop again',
   memory: 'pack set begin turn turn turn turn keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
-  charades: TURNS,
+  charades: `${TURNS} replays`,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth: 'ready strip scene pack prompts frame line stop picks',
 };
@@ -101,6 +101,10 @@ function play(id: string, seed: number, steps: number) {
         state.score,
       );
       assert.ok(state.phase === 'play' || state.endsAt === null, 'the clock runs between prompts');
+    }
+    if (id === 'charades') {
+      const { mine, both, theyAsked } = state.replays;
+      assert.equal(both, mine && theyAsked, 'replays without a yes from both');
     }
     if (id === 'memory') {
       state.cards.forEach((card: any, i: number) => {

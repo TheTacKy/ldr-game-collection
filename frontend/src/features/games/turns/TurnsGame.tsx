@@ -67,13 +67,17 @@ interface Props<State> extends GameProps {
   stage: (state: State, mine: boolean, paused: boolean) => ReactNode;
   /** Something to look back at with each prompt at the end. */
   memento?: (state: State, index: number) => ReactNode;
+  /** Shown under the cameras. */
+  underCameras?: ReactNode;
+  /** What would be lost with the game, even once it's over, as a sentence. */
+  atStake?: string;
   /** The space bar means “got it”, for a performer who isn't sitting at the keyboard. */
   spaceBar?: boolean;
 }
 
 /** One has a secret prompt and the other guesses out loud. They add up one score together. */
 export function TurnsGame<State extends TurnsState>(props: Props<State>) {
-  const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar } = props;
+  const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar, atStake } = props;
   const state = useGame<State>(shared);
   /** The lengths picked here, by way. Whoever presses a way decides. */
   const [lengths, setLengths] = useState<Record<string, number>>({});
@@ -121,8 +125,14 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
     <GameFrame
       {...frame}
       status={status}
-      busy={phase === 'play' || (phase === 'ready' && done > 0)}
-      underCameras={phase === 'play' && <MicNote shared={shared} />}
+      busy={phase === 'play' || (phase === 'ready' && done > 0) || !!atStake}
+      atStake={atStake}
+      underCameras={
+        <>
+          {phase === 'play' && <MicNote shared={shared} />}
+          {props.underCameras}
+        </>
+      }
       aside={
         (phase === 'play' || (phase === 'ready' && !each)) && (
           <p className="turns-count">
