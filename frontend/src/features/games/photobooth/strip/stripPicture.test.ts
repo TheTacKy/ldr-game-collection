@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LAYOUTS } from './layouts';
-import { stripLayout, STRIP, stripCaption } from './stripPicture';
+import { directionOf, fitSize, FRAMES, stripLayout, STRIP, stripCaption } from './stripPicture';
 
 describe('layouts', () => {
   it('has unique ids and always offers spare photos', () => {
@@ -24,6 +24,39 @@ describe('small print', () => {
     expect(stripCaption('Beach day', { title: true, date: false })).toEqual(['Beach day']);
     expect(stripCaption('Beach day', { title: false, date: true })).toEqual([date]);
     expect(stripCaption('Beach day', { title: false, date: false })).toEqual([]);
+  });
+  it('starts with their own words, if there are any', () => {
+    expect(stripCaption('Beach day', { title: true, date: false }, 'Same time next week')).toEqual([
+      'Same time next week',
+      'Beach day',
+    ]);
+  });
+  it('has room for three lines, without changing strips that have fewer', () => {
+    const footer = (lines: number) => stripLayout(LAYOUTS[0]!, lines).footer;
+    expect([footer(1), footer(2)]).toEqual([STRIP.footer, STRIP.footer]);
+    expect(footer(3) - 3 * STRIP.caption * STRIP.lineHeight).toBeGreaterThan(40);
+  });
+  it('gets smaller instead of leaving the strip', () => {
+    expect(fitSize(400, 840)).toBe(STRIP.caption);
+    expect(fitSize(1680, 840)).toBe(STRIP.caption / 2);
+  });
+  it('is written in the direction of its first letter', () => {
+    expect(directionOf('Same time next week')).toBe('ltr');
+    expect(directionOf('… نفس الموعد!')).toBe('rtl');
+    expect(directionOf('🍜 שבוע הבא with ramen')).toBe('rtl');
+    expect(directionOf('Ramen שבוע הבא')).toBe('ltr');
+    expect(directionOf('🍜!')).toBe('ltr');
+  });
+  it('is easy to read on every frame', () => {
+    const light = (hex: string) =>
+      [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+        const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+        return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    for (const { colour, ink } of FRAMES) {
+      const [dark, bright] = [light(colour), light(ink)].sort((a, b) => a - b);
+      expect((bright! + 0.05) / (dark! + 0.05)).toBeGreaterThan(4.5);
+    }
   });
   it('leaves an even border when there is none', () => {
     const { slots, height } = stripLayout(LAYOUTS[0]!, 0),

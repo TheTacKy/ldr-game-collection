@@ -1,18 +1,24 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
+import { HalvesDialog } from '../../ideas/HalvesDialog';
+import type { Half } from '../../messages';
 import { LayoutPicker } from '../LayoutPicker';
 import { Strip, stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, LAYOUTS, type Layout } from '../layouts';
 import { togglePick } from './picks';
-import { FRAMES } from '../stripPicture';
+import type { Frame } from '../stripPicture';
 import type { Photo } from '../result/usePhotos';
 
 interface Props {
   photos: Photo[];
   picks: number[];
   layout: Layout;
+  frame: Frame;
   caption: string[];
+  /** What they were each acting out, where that differed. */
+  halves: Half[];
+  nameOf: (id: string) => string;
   /** Something to know about the room, or nothing. */
   note: string;
   onLayout: (layout: Layout) => void;
@@ -23,14 +29,24 @@ interface Props {
   onLeave: () => void;
 }
 
-export function Pick({ photos, picks, layout, caption, note, onLayout, onPick, onDone, onRetake, onLeave }: Props) {
+export function Pick(props: Props) {
+  const { photos, picks, layout, frame, caption, note, halves, nameOf } = props;
+  const { onLayout, onPick, onDone, onRetake, onLeave } = props;
+  const [reading, setReading] = useState(false);
   const left = layout.slots - picks.length;
   return (
     <div className="page pick">
       <TopBar title="Photobooth" onBack={onLeave} />
       <main className="pick-main">
         <section className="pick-choose" aria-labelledby="pick-title">
-          <h1 id="pick-title">Pick {inWords(layout.slots)}</h1>
+          <div className="pick-top">
+            <h1 id="pick-title">Pick {inWords(layout.slots)}</h1>
+            {halves.length > 0 && (
+              <button type="button" className="button" onClick={() => setReading(true)}>
+                See both ideas
+              </button>
+            )}
+          </div>
           <ul
             className="contact"
             style={{ '--columns': photos.length > 6 ? 4 : 3 } as CSSProperties}
@@ -76,7 +92,7 @@ export function Pick({ photos, picks, layout, caption, note, onLayout, onPick, o
             <Strip
               className="pick-strip"
               layout={layout}
-              frame={FRAMES[0]!}
+              frame={frame}
               caption={caption}
               slots={Array.from({ length: layout.slots }, (_, i) => {
                 const photo = photos[picks[i] ?? -1];
@@ -90,6 +106,7 @@ export function Pick({ photos, picks, layout, caption, note, onLayout, onPick, o
           </div>
         </section>
       </main>
+      {reading && <HalvesDialog halves={halves} nameOf={nameOf} onClose={() => setReading(false)} />}
     </div>
   );
 }

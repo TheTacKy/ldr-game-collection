@@ -1,4 +1,4 @@
-import { APART, ORIGINAL, roomOwner, type Scene, type SceneChange } from './scene';
+import { APART, ORIGINAL, roomOwner, TURNS, type Scene, type SceneChange } from './scene';
 
 const BACKGROUNDS = [
   { name: 'White', colour: '#f7f7f6' },
@@ -25,7 +25,8 @@ interface Props {
 }
 
 export function BackgroundPicker({ scene, people, nameOf, disabled, canCut, onChange }: Props) {
-  const original = scene.background === ORIGINAL;
+  const original = scene.background === ORIGINAL,
+    turns = scene.room === TURNS;
   return (
     <div className="backgrounds">
       <fieldset className="options" disabled={disabled}>
@@ -78,12 +79,22 @@ export function BackgroundPicker({ scene, people, nameOf, disabled, canCut, onCh
               <input
                 type="radio"
                 name="whose"
-                checked={roomOwner(scene, people) === id}
+                checked={!turns && roomOwner(scene, people) === id}
                 onChange={() => onChange({ room: id })}
               />
               <span>{nameOf(id)}</span>
             </label>
           ))}
+          <label className="choice" title="One photo in each room, by turns">
+            <input
+              type="radio"
+              name="whose"
+              checked={turns}
+              disabled={!canCut}
+              onChange={() => onChange({ room: TURNS })}
+            />
+            <span>Take turns</span>
+          </label>
         </fieldset>
       )}
     </div>

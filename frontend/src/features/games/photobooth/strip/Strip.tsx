@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Layout } from './layouts';
-import { STRIP, stripLayout, type Frame } from './stripPicture';
+import { directionOf, sizeFor, STRIP, stripLayout, type Frame } from './stripPicture';
 
 /** A strip drawn in the page, with the same proportions as the saved picture. */
 export function Strip({
@@ -25,7 +25,6 @@ export function Strip({
     '--margin': share(STRIP.margin),
     '--gap': share(STRIP.gap),
     '--footer': share(footer),
-    '--caption': share(STRIP.caption),
   } as CSSProperties;
   return (
     <div className={`strip ${className}`} style={style}>
@@ -37,7 +36,9 @@ export function Strip({
         ))}
         <p className="strip-caption">
           {caption.map((line, i) => (
-            <span key={i}>{line}</span>
+            <span key={i} dir={directionOf(line)} style={{ fontSize: share(sizeFor(line, width)) }}>
+              {line}
+            </span>
           ))}
         </p>
       </div>

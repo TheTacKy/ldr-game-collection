@@ -3,6 +3,7 @@ import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { TopBar } from '../../../shared/ui/TopBar';
 import { slide, type Direction } from '../../../shared/lib/slide';
 import { useLatest } from '../../../shared/lib/useLatest';
+import { nameOf } from '../../room/people';
 import type { GameProps } from '../screens';
 import { Lobby } from './lobby/Lobby';
 import type { Picks, Start, StripChoice } from './messages';
@@ -14,7 +15,7 @@ import { Pick } from './strip/pick/Pick';
 import { usePicks } from './strip/pick/usePicks';
 import { Result } from './strip/result/Result';
 import { usePhotos } from './strip/result/usePhotos';
-import { stripCaption } from './strip/stripPicture';
+import { FRAMES, stripCaption } from './strip/stripPicture';
 import { useBooth } from './useBooth';
 import { useSteps, type Screen } from './useSteps';
 
@@ -76,7 +77,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
     if (receive(theirs, !!from && from === shared.me)) setStrip((s) => ({ ...s, layout }));
   };
 
-  const { booth, scene, changeScene } = useBooth(shared, {
+  const { booth, scene, changeScene, style, changeStyle } = useBooth(shared, {
     onBooth: ({ strip: theirs, round, picked, fresh }) => {
       const { screen: at } = now.current;
       // Opened or reloaded: everybody takes the strip from the server. After that, the host decides.
@@ -107,9 +108,9 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
 
   const sayReady = useCallback(
     (ready: boolean) => {
-      play({ type: 'ready', ready, round: booth?.round });
+      play({ type: 'ready', ready, round: booth?.round, picked: booth?.choice.picked, prompts: booth?.prompts });
     },
-    [play, booth?.round],
+    [play, booth?.round, booth?.choice.picked, booth?.prompts],
   );
   const stopShoot = useCallback(
     (why = '') => {
@@ -149,7 +150,8 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
     () => picks.filter((p) => p < photos.length).slice(0, layout.slots),
     [picks, photos, layout],
   );
-  const caption = useMemo(() => stripCaption(title, strip), [title, strip, photos]);
+  const caption = useMemo(() => stripCaption(title, strip, style.line), [title, strip, style.line, photos]);
+  const frame = FRAMES.find((f) => f.id === style.frame) ?? FRAMES[0]!;
 
   const { up, down } = useSteps({
     screen,
@@ -174,7 +176,11 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       : '';
   // Retaking needs both of them.
   const onRetake = over ? undefined : retake;
-  const strips = { photos, picks: shownPicks, layout, caption, note, onRetake, onLeave };
+  const nameFor = (id: string) => {
+    const person = news?.people.find((p) => p.id === id);
+    return person ? nameOf(person, shared.me) : 'The other one';
+  };
+  const strips = { photos, picks: shownPicks, layout, frame, caption, note, onRetake, onLeave };
   const live = { shared, camera, cutout, onLeave };
   return (
     <>
@@ -184,18 +190,25 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         </div>
       )}
       {screen === 'layout' && (
-        <ChooseLayout title={title} strip={strip} onStrip={setStrip} onUp={up} onDown={down} onLeave={onLeave} />
+        <ChooseLayout
+          title={title}
+          strip={strip}
+          frame={frame}
+          caption={caption}
+          onStrip={setStrip}
+          onUp={up}
+          onDown={down}
+          onLeave={onLeave}
+        />
       )}
       {screen === 'lobby' && (
         <Lobby
           {...live}
           title={title}
-          ready={booth?.ready ?? []}
+          booth={booth}
           scene={scene}
           onScene={changeScene}
           notice={notice}
-          pose={booth?.pose ?? null}
-          onInspire={() => play({ type: 'inspire' })}
           onReady={sayReady}
           onUp={up}
         />
@@ -206,12 +219,22 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {screen === 'pick' && (
         <Pick
           {...strips}
+          halves={booth?.halves ?? []}
+          nameOf={nameFor}
           onLayout={({ id }) => choose(picks, id)}
           onPick={(next) => choose(next, strip.layout)}
           onDone={() => go('down', 'result')}
         />
       )}
-      {screen === 'result' && <Result {...strips} onBack={() => go('up', 'pick')} />}
+      {screen === 'result' && (
+        <Result
+          {...strips}
+          line={style.line}
+          lineIsTheirs={style.lineBy !== shared.me}
+          onStyle={changeStyle}
+          onBack={() => go('up', 'pick')}
+        />
+      )}
       {asking && (
         <LeaveToast
           title="Go back to the space?"

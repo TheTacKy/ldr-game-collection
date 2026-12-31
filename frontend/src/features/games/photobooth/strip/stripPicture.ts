@@ -20,10 +20,14 @@ export const FRAMES: readonly Frame[] = [
 export const STRIP = { gap: 36, margin: 60, footer: 150, caption: 44, lineHeight: 1.2 } as const;
 const PHOTO_SIZE: Record<number, number> = { 1: 840, 2: 720, 3: 600 };
 
+/** Up to two lines fit in the ordinary footer. */
+const footerFor = (lines: number) =>
+  lines ? STRIP.footer + Math.max(0, lines - 2) * STRIP.caption * STRIP.lineHeight : STRIP.margin;
+
 /** `lines` is how much small print there is. Without any, the bottom is an ordinary margin. */
 export function stripLayout({ across, down }: Layout, lines: number) {
   const { gap, margin } = STRIP,
-    footer = lines ? STRIP.footer : margin;
+    footer = Math.round(footerFor(lines));
   const photo = across * down === 1 ? 1080 : PHOTO_SIZE[across]!;
   const slots = Array.from({ length: across * down }, (_, i) => ({
     x: margin + (i % across) * (photo + gap),
@@ -42,9 +46,29 @@ export function formatDate(date: Date) {
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** The small print under the photos: the room's title and the date, if they're wanted. */
-export function stripCaption(title: string | undefined, include: Pick<StripChoice, 'title' | 'date'>): string[] {
-  return [include.title && title, include.date && formatDate(new Date())].filter((line) => !!line) as string[];
+/** The small print under the photos: their own words, then the room's title and the date, if they're wanted. */
+export function stripCaption(
+  title: string | undefined,
+  include: Pick<StripChoice, 'title' | 'date'>,
+  line = '',
+): string[] {
+  return [line, include.title && title, include.date && formatDate(new Date())].filter((line) => !!line) as string[];
+}
+
+/** How big to write something that is `width` wide at the ordinary size. */
+export const fitSize = (width: number, room: number) => Math.min(STRIP.caption, (STRIP.caption * room) / width);
+const fontOf = (size: number) => `500 ${size}px "Schibsted Grotesk Variable", sans-serif`;
+let ruler: CanvasRenderingContext2D | null = null;
+/** How big to write a line so that it stays between the margins. */
+export function sizeFor(line: string, stripWidth: number) {
+  ruler ??= makeCanvas(1).getContext('2d')!;
+  ruler.font = fontOf(STRIP.caption);
+  return fitSize(ruler.measureText(line).width, stripWidth - STRIP.margin * 2);
+}
+/** Which way to write a line: the way of its first letter. */
+export function directionOf(line: string): 'ltr' | 'rtl' {
+  const letter = /\p{L}/u.exec(line)?.[0] ?? '';
+  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(letter) ? 'rtl' : 'ltr';
 }
 
 export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, caption: string[]): Promise<Blob> {
@@ -62,15 +86,15 @@ export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, 
       image.close();
     }
   });
-  const font = `500 ${STRIP.caption}px "Schibsted Grotesk Variable"`;
-  await document.fonts.load(font).catch(() => undefined);
-  ctx.font = `${font}, sans-serif`;
+  await document.fonts.load(fontOf(STRIP.caption)).catch(() => undefined);
   ctx.fillStyle = frame.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const middle = layout.height - layout.footer / 2;
   caption.forEach((line, i) => {
     const y = middle + (i - (caption.length - 1) / 2) * STRIP.caption * STRIP.lineHeight;
+    ctx.font = fontOf(sizeFor(line, layout.width));
+    ctx.direction = directionOf(line);
     ctx.fillText(line, layout.width / 2, y, layout.width - STRIP.margin * 2);
   });
   return toBlob(canvas);

@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { IdeasDialog } from '../ideas/IdeasDialog';
+import { ideaSummary } from '../ideas/summary';
+import type { Booth } from '../messages';
 import { BackgroundPicker } from '../scene/BackgroundPicker';
 import { Movers } from '../scene/Movers';
 import { People } from './People';
@@ -12,38 +15,22 @@ import type { SharedRoom } from '../../../room/useRoom';
 
 interface Props {
   title: string;
-  /** Who is ready. */
-  ready: string[];
+  booth: Booth | null;
   shared: SharedRoom;
   camera: Camera;
   cutout: CutoutHandle;
   scene: Scene;
   onScene: (change: SceneChange) => void;
   notice: string;
-  /** An idea for how to stand, once somebody has asked. */
-  pose: string | null;
-  onInspire: () => void;
   onReady: (ready: boolean) => void;
   onUp?: () => void;
   onLeave: () => void;
 }
 
-export function Lobby({
-  title,
-  ready: whoIsReady,
-  shared,
-  camera,
-  cutout,
-  scene,
-  onScene,
-  notice,
-  pose,
-  onInspire,
-  onReady,
-  onUp,
-  onLeave,
-}: Props) {
+export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, notice, onReady, onUp, onLeave }: Props) {
   const { news, people, me, links } = shared;
+  const whoIsReady = booth?.ready ?? [];
+  const [choosing, setChoosing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layers = arrange(scene, people),
     on = camera.state === 'ready';
@@ -96,10 +83,14 @@ export function Lobby({
             onChange={onScene}
           />
           <div className="inspiration">
-            <button type="button" className="button small" onClick={onInspire}>
-              {pose ? 'Another idea' : 'Inspiration'}
-            </button>
-            <p aria-live="polite">{pose}</p>
+            {booth && (
+              <>
+                <button type="button" className="button small" onClick={() => setChoosing(true)}>
+                  Photo ideas
+                </button>
+                <p aria-live="polite">{ideaSummary(booth.prompts, booth.choice)}</p>
+              </>
+            )}
           </div>
           <p className="hint" role="status">
             {hint}
@@ -117,6 +108,14 @@ export function Lobby({
           </div>
         </div>
       </main>
+      {booth && choosing && (
+        <IdeasDialog
+          choice={booth.choice}
+          prompts={booth.prompts}
+          play={shared.play}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
   );
 }

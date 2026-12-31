@@ -1,3 +1,4 @@
+import type { ChoiceState } from '../packs/PackPicker';
 import type { Scene, SceneChange } from './scene/scene';
 
 /** What goes on the strip: its layout, and the small print under the photos. */
@@ -18,16 +19,41 @@ export interface Booth {
   fresh: boolean;
   /** Photos have begun, so somebody may have some to lose. */
   taken: boolean;
-  /** A pose to try, once somebody has asked for one. */
-  pose: string | null;
+  /** The id of the strip's colour. */
+  frame: string;
+  /** Their own words on the strip, and who wrote them. */
+  line: string;
+  lineBy: string | null;
+  /** Whether they want an idea for every photo. */
+  prompts: boolean;
+  /** Which packs those come from. */
+  choice: ChoiceState;
+  /** Both cues of the photos that had a different one each, once they've been taken. */
+  halves: Half[];
+}
+export type StripStyle = Pick<Booth, 'frame' | 'line' | 'lineBy'>;
+export interface Half {
+  photo: number;
+  /** By person. */
+  cues: Record<string, string>;
+}
+/** What to act out in one photo. */
+export interface Idea {
+  text: string;
+  /** The other person has a different one, which this device isn't told yet. */
+  half: boolean;
 }
 /** Everything needed to take one set of photos in step with everybody else. */
 export interface Start {
   round: number;
   at: number;
+  /** From one photo to the next, in milliseconds. */
+  every: number;
   scene: Scene;
   strip: StripChoice;
   people: string[];
+  /** One for each photo, or none at all. */
+  ideas: Idea[];
 }
 export interface Picks {
   from: string;
