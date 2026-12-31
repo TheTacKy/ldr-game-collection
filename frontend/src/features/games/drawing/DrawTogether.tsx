@@ -1,5 +1,6 @@
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
+import { useTogetherSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { clock, useClock } from '../turns/useClock';
 import { Easel } from './Easel';
@@ -42,6 +43,7 @@ export function DrawTogether({
   const seconds = useClock(shared, state);
   const drawing = phase === 'draw' || phase === 'squiggle',
     waiting = pressed.includes(me);
+  useTogetherSounds(state, seconds);
   const status =
     phase === 'ready'
       ? NAMES[way]

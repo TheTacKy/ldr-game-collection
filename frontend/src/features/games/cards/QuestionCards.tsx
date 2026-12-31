@@ -3,6 +3,7 @@ import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { useCardsSounds } from '../gameSounds';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
 import type { GameProps } from '../screens';
 import { CardTable } from './CardTable';
@@ -53,6 +54,7 @@ const MOST_KEPT = 10;
 /** One picks a card and answers first, then the other, and they swap for the next one. */
 export function QuestionCards({ shared, camera, onLeave }: GameProps) {
   const state = useGame<CardsState>(shared);
+  useCardsSounds(state);
   const { me, play, news } = shared;
   const [hearts, setHearts] = useState(loadSaved);
   const [listing, setListing] = useState(false);
