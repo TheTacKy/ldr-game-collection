@@ -1,4 +1,5 @@
 import type { ChoiceState } from '../packs/PackPicker';
+import type { Filter } from './strip/filters';
 import type { Scene, SceneChange } from './scene/scene';
 
 /** What goes on the strip: its layout, and the small print under the photos. */
@@ -25,6 +26,8 @@ export interface Booth {
   taken: boolean;
   /** The id of the strip's colour. */
   frame: string;
+  /** What is done to the photos on the strip. */
+  filter: Filter;
   /** Their own words on the strip, and who wrote them. */
   line: string;
   lineBy: string | null;
@@ -39,7 +42,9 @@ export interface Booth {
   /** The round of the last photo taken again that both of them have. */
   retaken: number | null;
 }
-export type StripStyle = Pick<Booth, 'frame' | 'line' | 'lineBy'>;
+export type StripStyle = Pick<Booth, 'frame' | 'filter' | 'line' | 'lineBy'>;
+/** One change to it. */
+export type StyleChange = { frame: string } | { filter: Filter } | { line: string };
 export interface Half {
   photo: number;
   /** By person. */

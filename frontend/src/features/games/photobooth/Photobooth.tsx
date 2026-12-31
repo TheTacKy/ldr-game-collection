@@ -294,6 +294,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {screen === 'result' && (
         <Result
           {...strips}
+          filter={style.filter}
           line={style.line}
           lineIsTheirs={style.lineBy !== shared.me}
           onStyle={changeStyle}

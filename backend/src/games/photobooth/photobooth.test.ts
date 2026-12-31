@@ -497,3 +497,14 @@ test('taking them all again forgets a pending retake', () => {
   both();
   assert.deepEqual([state().retake, state().set], [null, 1002]);
 });
+test('both share the filter, and nonsense changes nothing', () => {
+  const { game, last, state } = setUp();
+  assert.equal(state().filter, 'none');
+  for (const filter of ['mono', 'warm', 'vintage', 'pastel', 'none']) {
+    game.receive('b', { type: 'filter', filter });
+    assert.deepEqual([last('a', 'booth')!.filter, last('b', 'booth')!.filter], [filter, filter]);
+  }
+  game.receive('a', { type: 'filter', filter: 'mono' });
+  for (const filter of ['sepia', '', null, 1, ['warm'], '__proto__', {}]) game.receive('a', { type: 'filter', filter });
+  assert.equal(state().filter, 'mono');
+});

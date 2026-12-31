@@ -43,7 +43,7 @@ const TYPES: Record<string, string> = {
   charades: TURNS,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth:
-    'ready ready strip scene pack prompts timer frame line stop picks retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone',
+    'ready ready strip scene pack prompts timer frame filter line stop picks retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone',
 };
 const WAYS: Record<string, string[]> = {
   memory: ['turns', 'together'],
@@ -128,6 +128,7 @@ function play(id: string, seed: number, steps: number) {
       assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
       assert.ok(!state.retake || (state.taken && known(state.retake.by) && Number.isInteger(state.retake.index)));
       assert.ok(state.set <= state.round && [3, 5, 10].includes(state.timer));
+      assert.ok(['none', 'mono', 'pastel'].includes(state.filter));
     }
     if (id === 'quiz') {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
@@ -185,6 +186,7 @@ function play(id: string, seed: number, steps: number) {
       layout: or('1x4'),
       strip: or({ layout: '2x2' }),
       change: or({ background: 'apart', place: { id: pick(people).id, x: random(), y: random(), size: 1 } }),
+      ...(id === 'photobooth' && { filter: or(pick(['none', 'mono', 'pastel'])) }),
       // Only for Four in a row, so that the other games get the same numbers as before.
       ...(id === 'four' && { board: or(whole(5)), yes: or(random() < 0.5) }),
     };

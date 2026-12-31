@@ -5,6 +5,8 @@ import { stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, type Layout } from '../layouts';
 import { LineField } from './LineField';
+import type { StyleChange } from '../../messages';
+import { FILTERS, type Filter } from '../filters';
 import { composeStrip, FRAMES, type Frame } from '../stripPicture';
 import type { Photo } from './usePhotos';
 
@@ -13,10 +15,11 @@ interface Props {
   picks: number[];
   layout: Layout;
   frame: Frame;
+  filter: Filter;
   /** Their own words, and whether the other person wrote them. */
   line: string;
   lineIsTheirs: boolean;
-  onStyle: (change: { frame: string } | { line: string }) => void;
+  onStyle: (change: StyleChange) => void;
   caption: string[];
   /** Something to know about the room, or nothing. */
   note: string;
@@ -42,12 +45,12 @@ function useLastComplete<T extends Pick<Props, 'picks' | 'layout'>>(news: T): T 
 }
 
 export function Result({ note, ...news }: Props) {
-  const { photos, picks, layout, frame, line, lineIsTheirs, caption, onStyle, onBack, onRetake, onLeave } =
+  const { photos, picks, layout, frame, filter, line, lineIsTheirs, caption, onStyle, onBack, onRetake, onLeave } =
     useLastComplete(news);
   const [strip, setStrip] = useState<{ url: string; of: unknown[] } | null>(null);
   const [error, setError] = useState('');
   const ratio = stripRatio(layout, caption);
-  const current = !!strip && [photos, picks, layout, frame, caption].every((part, i) => part === strip.of[i]);
+  const current = !!strip && [photos, picks, layout, frame, caption, filter].every((part, i) => part === strip.of[i]);
 
   useEffect(() => {
     let live = true,
@@ -57,11 +60,12 @@ export function Result({ note, ...news }: Props) {
       layout,
       frame,
       caption,
+      filter,
     ).then(
       (blob) => {
         if (live) {
           url = URL.createObjectURL(blob);
-          setStrip({ url, of: [photos, picks, layout, frame, caption] });
+          setStrip({ url, of: [photos, picks, layout, frame, caption, filter] });
           setError('');
         }
       },
@@ -75,7 +79,7 @@ export function Result({ note, ...news }: Props) {
       live = false;
       if (url) setTimeout(() => URL.revokeObjectURL(url), 10_000);
     };
-  }, [photos, picks, layout, frame, caption]);
+  }, [photos, picks, layout, frame, caption, filter]);
 
   async function saveAll() {
     try {
@@ -99,6 +103,15 @@ export function Result({ note, ...news }: Props) {
         <div className="result-strip">{strip && <img src={strip.url} alt="Your photo strip" />}</div>
         <div className="result-side">
           <h1>Here’s your photo strip</h1>
+          <fieldset className="options filters">
+            <legend>Filter</legend>
+            {FILTERS.map(({ id, name }) => (
+              <label className="choice" key={id}>
+                <input type="radio" name="filter" checked={filter === id} onChange={() => onStyle({ filter: id })} />
+                <span>{name}</span>
+              </label>
+            ))}
+          </fieldset>
           <fieldset className="options">
             <legend>Frame colour</legend>
             {FRAMES.map((f) => (

@@ -29,6 +29,7 @@ const TURNS = 'turns';
 /** Two more than fit on the strip, so there is something to choose between. */
 const SPARE = 2;
 const FRAMES = ['white', 'mist', 'stone', 'slate', 'charcoal'];
+const FILTERS = ['none', 'mono', 'warm', 'vintage', 'pastel'];
 const LINE_MAX = 40;
 const TIMERS = [3, 5, 10];
 
@@ -39,6 +40,8 @@ export const photosFor = (layout: string) => {
   return across! * down! + SPARE;
 };
 export const isFrame = (value: unknown): value is string => typeof value === 'string' && FRAMES.includes(value);
+
+export const isFilter = (value: unknown): value is string => typeof value === 'string' && FILTERS.includes(value);
 
 export const isTimer = (value: unknown): value is number => TIMERS.includes(value as number);
 /** The place of something in a list of `count`. */

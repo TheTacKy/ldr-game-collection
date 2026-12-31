@@ -1,4 +1,5 @@
 import { makeCanvas, toBlob } from '../../../../shared/lib/draw';
+import { applyFilter, type Filter } from './filters';
 import type { Layout } from './layouts';
 import type { StripChoice } from '../messages';
 
@@ -71,7 +72,13 @@ export function directionOf(line: string): 'ltr' | 'rtl' {
   return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(letter) ? 'rtl' : 'ltr';
 }
 
-export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, caption: string[]): Promise<Blob> {
+export async function composeStrip(
+  photos: Blob[],
+  shape: Layout,
+  frame: Frame,
+  caption: string[],
+  filter: Filter,
+): Promise<Blob> {
   const layout = stripLayout(shape, caption.length),
     canvas = makeCanvas(layout.width, layout.height);
   const ctx = canvas.getContext('2d');
@@ -84,6 +91,10 @@ export async function composeStrip(photos: Blob[], shape: Layout, frame: Frame, 
     if (image) {
       ctx.drawImage(image, slot.x, slot.y, slot.size, slot.size);
       image.close();
+      if (filter === 'none') return;
+      const photo = ctx.getImageData(slot.x, slot.y, slot.size, slot.size);
+      applyFilter(photo.data, filter);
+      ctx.putImageData(photo, slot.x, slot.y);
     }
   });
   await document.fonts.load(fontOf(STRIP.caption)).catch(() => undefined);

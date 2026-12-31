@@ -27,6 +27,11 @@
   display: grid;
   gap: 28px;
 }
+.filters .choice > span {
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+}
 .line-field > div {
   display: flex;
   gap: 12px;

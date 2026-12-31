@@ -1,6 +1,16 @@
 import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
 import { Ideas } from './ideas.js';
-import { isFrame, isIndex, isTimer, photosFor, readLine, readPicks, readSceneChange, readStrip } from './input.js';
+import {
+  isFilter,
+  isFrame,
+  isIndex,
+  isTimer,
+  photosFor,
+  readLine,
+  readPicks,
+  readSceneChange,
+  readStrip,
+} from './input.js';
 import type { Scene, StripChoice } from './input.js';
 import { Retake } from './retake.js';
 
@@ -48,8 +58,9 @@ export class Photobooth implements Game {
   };
   private retake: Retake;
   private cancel: (() => void) | null = null;
-  /** The strip's colour, and their own words on it. */
+  /** The strip's colour, what is done to its photos, and their own words on it. */
   private frame = 'white';
+  private filter = 'none';
   private line = '';
   /** Who wrote that, so that nobody's typing is replaced by an older version of itself. */
   private lineBy: string | null = null;
@@ -74,6 +85,7 @@ export class Photobooth implements Game {
       fresh,
       taken,
       frame,
+      filter: this.filter,
       line,
       lineBy,
       prompts: ideas.on,
@@ -177,6 +189,10 @@ export class Photobooth implements Game {
       case 'frame':
         if (!isFrame(message.frame)) return;
         this.frame = message.frame;
+        return this.tellEveryone();
+      case 'filter':
+        if (!isFilter(message.filter)) return;
+        this.filter = message.filter;
         return this.tellEveryone();
       case 'line': {
         const line = readLine(message.line);
