@@ -286,3 +286,33 @@ test('the usual length is used when none is asked for', () => {
   const { state } = setUp('casual');
   assert.equal(state().seconds, CASUAL.ms / 1000);
 });
+test('time running out leaves the last got to be taken back', () => {
+  for (const way of ['speed', 'each'] as const) {
+    const { state, start, act, say, pass } = setUp(way);
+    start();
+    const { performer } = state();
+    act('got');
+    if (way === 'speed') act('got'); // Back to the first one’s partner.
+    const { performer: by, prompt } = state().last;
+    const { turn } = state();
+    pass(SPEED.ms);
+    assert.deepEqual([state(by).canOops, state(by).oopsPrompt], [true, prompt]);
+    assert.equal(state(by === 'a' ? 'b' : 'a').oopsPrompt, null);
+    assert.equal(by === performer, way === 'each');
+    const before = state().score;
+    say(by, 'oops', { turn }); // Pressed as the time ran out.
+    assert.equal(state().score, before);
+    say(by, 'oops');
+    assert.equal(state().score, before - 1);
+    assert.equal(state(by).canOops, false);
+  }
+});
+test('a pass still ends the chance, also once the time has run out', () => {
+  const { state, start, act, pass } = setUp('each');
+  start();
+  const { performer } = state();
+  act('got');
+  act('pass');
+  pass(EACH.ms);
+  assert.equal(state(performer).canOops, false);
+});

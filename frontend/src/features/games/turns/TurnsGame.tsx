@@ -40,6 +40,8 @@ export interface TurnsState {
   last: Done | null;
   /** Whether this person performed the last one and may say it wasn’t guessed after all. */
   canOops: boolean;
+  /** What that one was. It isn’t the last where the time ran out on another since. */
+  oopsPrompt: string | null;
   history: Done[];
   total: number | null;
   done: number;
@@ -95,6 +97,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
   const myName = news?.people.find((p) => p.id === me)?.name ?? '';
   const nameIn = (prompt: string, by: string) => named(prompt, by === me ? theirName : myName);
   const canOops = state.canOops && last;
+  const oopsName = canOops ? nameIn(state.oopsPrompt!, me) : '';
   // A clicked button lets go of the keyboard, or the space bar would press it again.
   const sayAndLetGo = (type: string) => (e: MouseEvent<HTMLButtonElement>) => {
     if (spaceBar && e.detail) e.currentTarget.blur();
@@ -185,7 +188,14 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
               <p className="game-question">
                 {last.got ? 'Yes! It was' : each ? 'Time! It was' : 'It was'} “{nameIn(last.prompt, last.performer)}”
               </p>
-              {canOops && oopsButton}
+              {canOops && last.got && oopsButton}
+            </div>
+          )}
+          {/* The time ran out on another since. */}
+          {canOops && !last.got && (
+            <div className="turns-last">
+              <p>Yes! It was “{oopsName}”</p>
+              {oopsButton}
             </div>
           )}
           {each && last && (
@@ -231,8 +241,17 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
             <p className="game-note" role="status">
               {clueLine(pack ?? '', hint, mine ? theirName : null)}
               {/* Where the next one comes at once, this is the only place to see what they gave up on. */}
-              {(canOops || (state.clock !== 'prompt' && !hint && last && !last.got && last.performer !== me)) && (
-                <> · Last one: “{nameIn(last!.prompt, last!.performer)}”</>
+              {canOops ? (
+                <>
+                  {' '}
+                  · {last.got ? 'Last one' : 'Guessed'}: “{oopsName}”
+                </>
+              ) : (
+                state.clock !== 'prompt' &&
+                !hint &&
+                last &&
+                !last.got &&
+                last.performer !== me && <> · Last one: “{nameIn(last.prompt, last.performer)}”</>
               )}
             </p>
             {canOops && oopsButton}
@@ -261,7 +280,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
           {each && <p>{scoreLine(scores, me, theirName, length)}</p>}
           {canOops && (
             <div className="turns-last">
-              <p className="game-question">Yes! It was “{nameIn(last.prompt, me)}”</p>
+              <p className="game-question">Yes! It was “{oopsName}”</p>
               {oopsButton}
             </div>
           )}

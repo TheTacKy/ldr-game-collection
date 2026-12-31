@@ -95,7 +95,8 @@ function play(id: string, seed: number, steps: number) {
       if (state.performer !== me)
         assert.deepEqual([state.prompt, state.offer], [null, []], 'whoever guesses was told the answer');
       assert.ok(state.left >= 0);
-      if (state.canOops) assert.ok(state.last.got && state.last.performer === me, 'the wrong person may take it back');
+      assert.equal(state.oopsPrompt !== null, state.canOops);
+      if (state.canOops) assert.ok(state.scores[me] > 0, 'the wrong person may take it back');
       assert.equal(
         people.reduce((sum, p) => sum + state.scores[p.id], 0),
         state.score,

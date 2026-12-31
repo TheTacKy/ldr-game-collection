@@ -23,9 +23,9 @@ const sizeOfAll = ({ strokes, from }: Drawing) => sizeOf(strokes) + sizeOf(from?
 export class Album {
   all: readonly Drawing[] = [];
 
-  /** The newest one wasn't guessed after all. */
-  missed() {
-    this.all = [...this.all.slice(0, -1), { ...this.all.at(-1)!, got: false }];
+  /** One wasn't guessed after all: the newest is 1 `ago`. */
+  missed(ago: number) {
+    this.all = this.all.with(-ago, { ...this.all.at(-ago)!, got: false });
   }
 
   add(drawing: Drawing) {
