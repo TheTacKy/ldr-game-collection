@@ -50,6 +50,8 @@ export class PromptTurns implements Game {
   /** Goes up whenever there's something else to press for, so that a late press can't count for the next one. */
   private turn = 0;
   private history: Done[] = [];
+  /** Where in the history the one that can be taken back is: the latest that wasn't cut short by the end of a go. */
+  private latest = -1;
   /** Prompts to play, where that's fixed. */
   private total: number | null = null;
   /** How many have had their go, where each person has a clock. */
@@ -97,6 +99,7 @@ export class PromptTurns implements Game {
       ),
       last: history.at(-1) ?? null,
       canOops: this.canOops(id),
+      oopsPrompt: this.canOops(id) ? history[this.latest]!.prompt : null,
       history: phase === 'over' ? history : [],
       total: this.total,
       done: history.length,
@@ -138,7 +141,7 @@ export class PromptTurns implements Game {
       return true;
     }
     if (phase === 'over') {
-      if (type === 'again') Object.assign(this, { phase: 'choose', way: null, total: null, history: [] });
+      if (type === 'again') Object.assign(this, { phase: 'choose', way: null, total: null, history: [], latest: -1 });
       else if (type === 'encore' && this.way!.clock === 'prompt') {
         this.total! += ENCORE;
         this.getReady();
@@ -165,8 +168,8 @@ export class PromptTurns implements Game {
   protected onPrompt() {}
   /** A prompt is over, and goes into the history. */
   protected onDone() {}
-  /** The last one wasn't guessed after all. */
-  protected onTakenBack() {}
+  /** One wasn't guessed after all: the newest is 1 `ago`, the one before it 2. */
+  protected onTakenBack(_ago: number) {}
   protected isPlaying(from: string, turn: unknown) {
     return this.phase === 'play' && from === this.performer && turn === this.turn;
   }
@@ -175,14 +178,14 @@ export class PromptTurns implements Game {
   }
 
   private canOops(id: string) {
-    const last = this.history.at(-1);
-    return !!last?.got && last.performer === id;
+    const done = this.history[this.latest];
+    return !!done?.got && done.performer === id;
   }
   /** Only the record changes: the clock and what's next go on as they are. */
   private takeBack(from: string) {
     if (!this.canOops(from)) return false;
-    this.history.push({ ...this.history.pop()!, got: false });
-    this.onTakenBack();
+    this.history[this.latest] = { ...this.history[this.latest]!, got: false };
+    this.onTakenBack(this.history.length - this.latest);
     return true;
   }
 
@@ -208,6 +211,8 @@ export class PromptTurns implements Game {
     this.history.push({ ...this.now, performer: this.performer, got });
     this.onDone();
     const { clock } = this.way!;
+    // A “got it” pressed just before a go ran out can still be taken back.
+    if (!timeUp || clock === 'prompt') this.latest = this.history.length - 1;
     if (clock !== 'person' || timeUp)
       this.performer = this.table.players().find((p) => p.id !== this.performer)?.id ?? this.performer;
     if (clock !== 'prompt' && !timeUp) return this.play(this.deal(1)[0]!);

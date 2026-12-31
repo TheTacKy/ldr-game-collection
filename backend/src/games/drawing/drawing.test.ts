@@ -421,3 +421,10 @@ test('a got can be taken back from the gallery', () => {
   send(performer, { type: 'oops' });
   assert.deepEqual([state().score, state().drawings.at(-1).got, state().drawings.at(-2).got], [7, false, true]);
 });
+test('after the time runs out, the album takes back the drawing that was got', () => {
+  const { state, artist, draw, pass } = taking();
+  draw(artist, { type: 'got' });
+  pass(SPEED.ms);
+  draw(artist, { type: 'oops' });
+  assert.deepEqual([state().score, state().drawings[0].got, state().drawings[1].got], [0, false, false]);
+});
