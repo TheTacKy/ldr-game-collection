@@ -121,9 +121,11 @@ export async function composeStrip(
   });
   if (doodles.length) {
     const page = pageOf(shape),
-      painter = new Painter(page, null);
-    ctx.scale(layout.width / page.width, layout.width / page.width);
+      scale = layout.width / page.width,
+      painter = new Painter(page, null, scale);
+    ctx.scale(scale, scale);
     for (const strokes of doodles) painter.draw(ctx, strokes);
+    painter.letGo();
   }
   return toBlob(canvas);
 }

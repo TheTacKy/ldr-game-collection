@@ -96,6 +96,16 @@ it('ends the line before undoing it, and says nothing when there’s nothing to 
   book.revise('clear');
   expect(book.hasMarks).toBe(false);
 });
+it('changes nothing between a new connection and the server’s answer', () => {
+  hear({ me: { strokes: [line(1, 1)], undone: [line(2, 2)] }, leo: drawn() });
+  book.reconnect();
+  for (const type of ['undo', 'redo', 'clear'] as const) book.revise(type);
+  expect(play).not.toHaveBeenCalled();
+  expect(book.mine.strokes).toEqual([line(1, 1)]);
+  hear({ me: drawn(line(1, 1)), leo: drawn() });
+  book.revise('undo');
+  expect([sent().map((m) => m.type), book.mine.strokes]).toEqual([['undo'], []]);
+});
 it('says whose marks changed', () => {
   const heard = vi.fn();
   hear();

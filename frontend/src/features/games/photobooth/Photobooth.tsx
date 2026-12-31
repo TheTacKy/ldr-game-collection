@@ -156,6 +156,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   /** The layout they want instead, while asking whether what's drawn may go. */
   const [otherLayout, setOtherLayout] = useState<string | null>(null);
   const keepLayout = useCallback(() => setOtherLayout(null), []);
+  useEffect(keepLayout, [screen, keepLayout]);
   const chooseLayout = (id: string) => {
     if (id !== book.sheet) book.turnTo(id);
     choose(picks, id);

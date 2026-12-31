@@ -118,6 +118,7 @@ export class DoodleBook {
   /** A line still being drawn ends first, or the rest of it would join the one before. */
   revise(type: Revision) {
     this.end();
+    if (!this.isSynced) return;
     const { strokes, undone } = this.mine;
     if ((type === 'undo' ? strokes : type === 'redo' ? undone : shown(strokes)).length) this.change({ type });
   }

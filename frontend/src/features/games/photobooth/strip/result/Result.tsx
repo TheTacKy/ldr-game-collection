@@ -7,8 +7,11 @@ import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, type Layout } from '../layouts';
 import { Clip } from './Clip';
 import type { DoodleBook } from './doodleBook';
-import { Doodles, DoodleTools } from './Doodles';
+import { Doodles, DoodleTools, SmallDoodles } from './Doodles';
 import { LineField } from './LineField';
+import { StripMap } from './StripMap';
+import { useIsTall, useShare } from './useShare';
+import { seen } from './view';
 import type { StyleChange } from '../../messages';
 import { FILTERS, type Filter } from '../filters';
 import { composeStrip, FRAMES, type Frame } from '../stripPicture';
@@ -70,6 +73,14 @@ export function Result({ note, book, canDraw, clip, ...news }: Props) {
   const fits = useSyncExternalStore(book.subscribe, () => book.sheet) === layout.id;
   const [wantsToDraw, setWantsToDraw] = useState<boolean | null>(null);
   const drawing = !!wantsToDraw && fits;
+  // Too narrow to draw on as a whole, so it's larger, and seen a part at a time. Each of them can look somewhere else.
+  const isTall = useIsTall(ratio) && drawing;
+  const frameRef = useRef<HTMLDivElement>(null),
+    sheetRef = useRef<HTMLDivElement>(null);
+  const share = useShare(frameRef, sheetRef);
+  const [wantedTop, setTop] = useState(0);
+  const top = isTall ? seen(wantedTop, share) : 0;
+  const saving = useRef(false);
   const current = !!strip && [photos, picks, layout, frame, caption, filter].every((part, i) => part === strip.of[i]);
 
   useEffect(() => {
@@ -103,7 +114,9 @@ export function Result({ note, book, canDraw, clip, ...news }: Props) {
 
   async function saveStrip() {
     const doodles = book.on(layout.id);
-    if (!strip || !doodles.length) return strip && save(strip.url, STRIP_NAME);
+    if (!strip || saving.current) return;
+    if (!doodles.length) return save(strip.url, STRIP_NAME);
+    saving.current = true;
     try {
       const chosen = picks.map((i) => photos[i]!.blob);
       const url = URL.createObjectURL(await composeStrip(chosen, layout, frame, caption, filter, doodles));
@@ -111,6 +124,8 @@ export function Result({ note, book, canDraw, clip, ...news }: Props) {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
       setError('The strip couldn’t be downloaded. Try again.');
+    } finally {
+      saving.current = false;
     }
   }
   async function saveAll() {
@@ -142,10 +157,25 @@ export function Result({ note, book, canDraw, clip, ...news }: Props) {
   return (
     <div className="page result">
       <TopBar title="Photobooth" onBack={onLeave} onUp={onBack} />
-      <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
-        <div className="result-strip">
-          {strip && <img src={strip.url} alt="Your photo strip" />}
-          <Doodles {...{ book, layout, ratio, tools }} active={drawing && canDraw} />
+      <main
+        className={`result-main${drawing ? ' is-drawing' : ratio < 0.45 ? ' is-narrow' : ''}${isTall ? ' is-tall' : ''}`}
+        style={{ '--ratio': ratio } as CSSProperties}
+      >
+        {isTall && (
+          <StripMap {...{ top, share }} onMove={setTop}>
+            {strip && <img src={strip.url} alt="" draggable={false} />}
+            <SmallDoodles {...{ book, layout, ratio }} />
+          </StripMap>
+        )}
+        <div className="result-strip" ref={frameRef}>
+          <div
+            className="result-sheet"
+            ref={sheetRef}
+            style={{ transform: top ? `translateY(${-top * 100}%)` : undefined }}
+          >
+            {strip && <img src={strip.url} alt="Your photo strip" />}
+            <Doodles {...{ book, layout, ratio, tools }} frame={frameRef} active={drawing && canDraw} />
+          </div>
           {news.reactionLayer}
         </div>
         <div className={`result-side${clip && !drawing ? ' has-clip' : ''}`}>

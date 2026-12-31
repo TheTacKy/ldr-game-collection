@@ -14,7 +14,11 @@
     0 1px 2px rgb(28 30 32 / 0.14),
     0 18px 40px -12px rgb(28 30 32 / 0.28);
 }
-.result-strip img {
+.result-sheet {
+  position: relative;
+  aspect-ratio: var(--ratio);
+}
+.result-sheet > img {
   height: 100%;
   animation: drop 1s var(--ease);
 }
@@ -72,14 +76,72 @@
 .doodle-tools .easel-row {
   flex-wrap: wrap;
 }
-/* Beside the tools, where it doesn't hide the strip. */
-@media (min-width: 1240px) {
-  .doodle-tools .color-panel {
-    top: 0;
-    bottom: auto;
-    left: calc(100% + 10px);
-    right: auto;
-  }
+/* Over the sliders, where it doesn't hide the strip. */
+.doodle-tools .color-panel {
+  top: calc(100% + 8px);
+  bottom: auto;
+  left: 0;
+  right: auto;
+}
+/* While drawing, the strip gets all the room there is beside the tools. */
+.result-main.is-drawing {
+  /* The bar at the top, and a little around the strip. useShare.ts has the same. */
+  --room: calc(100dvh - 96px);
+  --side: min(var(--pad), 40px);
+  --across: calc(100vw - 2 * var(--side) - 400px - 28px);
+  gap: 28px;
+  padding: 10px var(--side) 10px;
+  grid-template-columns: auto 400px;
+}
+.is-drawing .result-strip {
+  width: min(var(--across), calc(var(--room) * var(--ratio)));
+  overflow: clip;
+}
+.is-drawing .result-side {
+  gap: 14px;
+}
+.is-drawing h1 {
+  font-size: 2rem;
+}
+/* As small as their words, so that all of them stay on one row. */
+.is-drawing .reaction-button {
+  flex-basis: auto;
+}
+.result-main.is-drawing.is-tall {
+  --across: calc(100vw - 2 * var(--side) - 400px - 120px - 56px);
+  grid-template-columns: 120px auto 400px;
+}
+.is-drawing.is-tall .result-strip {
+  width: min(var(--across), calc(var(--room) * 0.77));
+  height: var(--room);
+  aspect-ratio: auto;
+}
+.strip-map {
+  position: relative;
+  aspect-ratio: var(--ratio);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 1px 4px rgb(28 30 32 / 0.3);
+}
+.strip-map:active {
+  cursor: grabbing;
+}
+.strip-map > img,
+.strip-map > canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+/* Around the part in sight, to be seen on any colour. */
+.strip-map > i {
+  position: absolute;
+  inset-inline: -4px;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1.5px #fff,
+    inset 0 0 0 1.5px #fff;
 }
 .filters .choice > span {
   width: auto;
@@ -202,6 +264,22 @@
   .result-main {
     grid-template-columns: minmax(0, 1fr);
   }
+  .result-main.is-drawing,
+  .result-main.is-drawing.is-tall {
+    --room: 56dvh;
+    --across: calc(100vw - 2 * var(--side));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .result-main.is-drawing.is-tall {
+    --across: calc(100vw - 2 * var(--side) - 64px - 28px);
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .is-drawing.is-tall .result-strip {
+    width: var(--across);
+  }
+  .is-drawing .result-side {
+    grid-column: 1 / -1;
+  }
   .result-strip {
     width: min(100%, calc(46dvh * var(--ratio)));
     justify-self: center;
@@ -233,7 +311,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .result-strip img,
+  .result-sheet > img,
   .doodles {
     animation: none;
   }
