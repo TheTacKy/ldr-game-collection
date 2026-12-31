@@ -59,7 +59,8 @@ export function Board({ state, me, nameOf, seatOf, onPick, onSeen }: Props) {
               // Not `disabled`, so that keyboard focus stays where it is between turns.
               aria-disabled={!can}
               onFocus={() => setAt(i)}
-              onClick={() => can && onPick(i)}
+              // Nor here, or the double click that puts two wrong cards back would turn one for the next go.
+              onClick={(e) => can && e.detail < 2 && onPick(i)}
             >
               <Sides face={face} />
               {by && way === 'turns' && <span className="memory-mark" data-seat={seatOf(by)} />}
