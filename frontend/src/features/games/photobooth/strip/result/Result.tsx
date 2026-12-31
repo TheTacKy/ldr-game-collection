@@ -160,8 +160,13 @@ export function Result({ note, ...news }: Props) {
             </p>
           )}
           <section className="all-photos">
-            <h2>All {inWords(photos.length)} photos</h2>
-            <ul>
+            <div className="all-photos-top">
+              <h2>All {inWords(photos.length)} photos</h2>
+              <button type="button" className="button small" onClick={saveAll}>
+                Download all {inWords(photos.length)}
+              </button>
+            </div>
+            <ul style={{ '--count': photos.length } as CSSProperties}>
               {photos.map((p, i) => (
                 <li key={p.url}>
                   <a href={p.url} download={`photo-${i + 1}.jpg`} aria-label={`Download photo ${i + 1}`}>
@@ -170,9 +175,6 @@ export function Result({ note, ...news }: Props) {
                 </li>
               ))}
             </ul>
-            <button type="button" className="button" onClick={saveAll}>
-              Download all {inWords(photos.length)}
-            </button>
           </section>
         </div>
       </main>
