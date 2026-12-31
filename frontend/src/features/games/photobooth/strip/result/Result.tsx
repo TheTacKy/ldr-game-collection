@@ -1,5 +1,5 @@
 import { zipSync } from 'fflate';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
@@ -24,6 +24,8 @@ interface Props {
   /** Missing once there is nobody to retake with. */
   onRetake?: () => void;
   onLeave: () => void;
+  reactionBar: ReactNode;
+  reactionLayer: ReactNode;
 }
 
 function save(url: string, name: string) {
@@ -96,7 +98,10 @@ export function Result({ note, ...news }: Props) {
     <div className="page result">
       <TopBar title="Photobooth" onBack={onLeave} onUp={onBack} />
       <main className={`result-main${ratio < 0.45 ? ' is-narrow' : ''}`} style={{ '--ratio': ratio } as CSSProperties}>
-        <div className="result-strip">{strip && <img src={strip.url} alt="Your photo strip" />}</div>
+        <div className="result-strip">
+          {strip && <img src={strip.url} alt="Your photo strip" />}
+          {news.reactionLayer}
+        </div>
         <div className="result-side">
           <h1>Here’s your photo strip</h1>
           <fieldset className="options">
@@ -130,6 +135,7 @@ export function Result({ note, ...news }: Props) {
             </button>
             {onRetake && <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />}
           </div>
+          {news.reactionBar}
           {note && (
             <p className="hint" role="status">
               {note}

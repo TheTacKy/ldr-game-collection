@@ -19,6 +19,11 @@ export const COUNTDOWN_MS = 3000;
 export type Later = (ms: number, run: () => void) => () => void;
 /** Two people, for now. They stay a list, so that more can join one day. */
 export const SEATS = 2;
+/** What one person can float over their own picture, at any time in the room. */
+export const REACTIONS = ['hearts', 'like', 'balloons', 'confetti', 'fireworks', 'rain'];
+/** Each person may send this many in this long. The rest are ignored. */
+const REACTIONS_AT_ONCE = 5,
+  REACTIONS_MS = 3000;
 
 /** One person's open connection. */
 export interface Line {
@@ -40,6 +45,8 @@ interface Person extends Profile {
   at: string | null;
   /** Choosing what to look like, so no game should start under them. */
   dressing: boolean;
+  /** When each of their latest reactions was passed on. */
+  reacted: number[];
   /** What they've seen on other evenings. Guests have nothing to go by. */
   recall?: Recall;
 }
@@ -86,6 +93,7 @@ export class Room {
       place: entrance(this.people.length),
       at: null,
       dressing: false,
+      reacted: [],
       recall,
     };
     this.people.push(person);
@@ -210,6 +218,8 @@ export class Room {
         person.dressing = message.on === true;
         this.consider();
         return this.tellEveryone();
+      case 'react':
+        return this.react(person, message.kind);
       case 'play':
         if (message.visit === this.game?.visit) this.game?.play.receive(person.id, asObject(message.message));
         return;
@@ -235,6 +245,14 @@ export class Room {
           .find((p) => p.id === message.to)
           ?.line?.send({ type: 'signal', from: person.id, data: message.data });
     }
+  }
+
+  private react(person: Person, kind: unknown) {
+    if (typeof kind !== 'string' || !REACTIONS.includes(kind)) return;
+    const recent = person.reacted.filter((at) => at > this.now() - REACTIONS_MS);
+    if (recent.length >= REACTIONS_AT_ONCE) return;
+    person.reacted = [...recent, this.now()];
+    for (const p of this.people) p.line?.send({ type: 'react', from: person.id, kind });
   }
 
   startGame(id: string) {

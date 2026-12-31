@@ -532,3 +532,43 @@ test('a note never reaches anybody else', () => {
   assert.deepEqual(second.host.last('room')!.notes, NOTE); // Already delivered, so it can still be read.
   back();
 });
+
+const reactions = (inbox: Message[]) => inbox.filter((m) => m.type === 'react');
+
+test('a reaction reaches both', () => {
+  const { seat, host, guest } = pair();
+  host.receive({ type: 'react', kind: 'hearts', from: 'somebody else' });
+  const sent = [{ type: 'react', from: seat.you, kind: 'hearts' }];
+  assert.deepEqual(reactions(host.inbox), sent);
+  assert.deepEqual(reactions(guest.inbox), sent);
+});
+test('the sixth in three seconds is dropped', () => {
+  const { host, guest } = pair();
+  for (let i = 0; i < 6; i++) host.receive({ type: 'react', kind: 'like' });
+  assert.equal(reactions(guest.inbox).length, 5);
+  guest.receive({ type: 'react', kind: 'like' }); // Each has a count of their own.
+  assert.equal(reactions(guest.inbox).length, 6);
+  pass(2999);
+  host.receive({ type: 'react', kind: 'like' });
+  assert.equal(reactions(guest.inbox).length, 6);
+  pass(1); // The ignored ones didn't count, so there is room again.
+  host.receive({ type: 'react', kind: 'like' });
+  assert.equal(reactions(guest.inbox).length, 7);
+});
+test('an unknown kind is ignored', () => {
+  const { host, guest } = pair();
+  for (const kind of ['boo', '', 'length', '__proto__', 1, null, undefined, ['hearts']])
+    host.receive({ type: 'react', kind });
+  assert.equal(reactions(guest.inbox).length, 0);
+  // Nor do they use up any of the five.
+  for (const kind of ['hearts', 'balloons', 'confetti', 'fireworks', 'rain']) host.receive({ type: 'react', kind });
+  assert.equal(reactions(guest.inbox).length, 5);
+});
+test('works in the space and in a game', () => {
+  const { host, guest, room } = pair();
+  host.receive({ type: 'react', kind: 'rain' });
+  room.startGame('photobooth');
+  guest.receive({ type: 'react', kind: 'rain' });
+  assert.equal(reactions(host.inbox).length, 2);
+  assert.equal(host.last('room')!.game.id, 'photobooth');
+});
