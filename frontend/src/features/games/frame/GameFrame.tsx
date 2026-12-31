@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { TopBar } from '../../../shared/ui/TopBar';
+import { ReactionBar } from '../../reactions/ReactionBar';
 import { PersonTile } from '../../room/PersonTile';
 import type { GameProps } from '../screens';
 import { playersOf } from './players';
@@ -42,6 +43,7 @@ export function GameFrame({ shared, camera, onLeave, title, status, aside, busy,
         <aside className="game-people" aria-label="Cameras">
           <PersonTile shared={shared} camera={camera} who="other" />
           <PersonTile shared={shared} camera={camera} who="me" />
+          <ReactionBar shared={shared} />
         </aside>
       </main>
       {asking && (

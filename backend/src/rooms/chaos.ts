@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GAMES, type Section } from '../games/list.js';
 import { STARTERS } from './look.js';
-import { AWAY_MS, Room, type Line } from './room.js';
+import { AWAY_MS, REACTIONS, Room, type Line } from './room.js';
 
 /** The same "random" numbers every time, so that a failure can be repeated. */
 function seeded(seed: number) {
@@ -77,6 +77,7 @@ function play(id: string, seed: number, steps: number) {
       send(message: any) {
         const size = JSON.stringify(message).length;
         assert.ok(size < 1024 * 1024, `${size} characters is too much to send`);
+        if (message.type === 'react') assert.ok(REACTIONS.includes(message.kind), 'a bad reaction was passed on');
         if (message.type === 'room') p.visit = message.game?.visit ?? 0;
         if (message.type !== 'play' || !['state', 'booth'].includes(message.message.type)) return;
         p.state = structuredClone(message.message);
@@ -202,6 +203,8 @@ function play(id: string, seed: number, steps: number) {
       connect(p); // Opened in a second tab.
     else if (dice < 0.15) pass(random() * 4000);
     else if (dice < 0.151) pass(AWAY_MS * 4);
+    else if (dice < 0.17)
+      room.receive(p.person, p.line, { type: 'react', kind: pick<unknown>(random() < 0.7 ? REACTIONS : JUNK) });
     else {
       const sent = { type: 'play', visit: p.visit, message: message(p) };
       try {

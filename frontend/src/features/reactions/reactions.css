@@ -1,0 +1,194 @@
+.reaction-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.reaction-button {
+  flex: 1 0 78px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 46px;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.reaction-button > span {
+  font-size: 1.125rem;
+}
+.reaction-button:hover {
+  border-color: var(--ink);
+}
+.reaction-button:active {
+  background: var(--wash);
+}
+
+/* Over the strip in the photobooth, which needs to hold it in place. */
+.stage,
+.result-strip {
+  position: relative;
+}
+.reaction-layer {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+}
+.reaction {
+  position: absolute;
+  inset: 0;
+  font-style: normal;
+  line-height: 1;
+}
+.reaction > * {
+  position: absolute;
+  left: var(--x);
+  translate: -50% 0;
+  font-style: normal;
+  font-size: calc(var(--size) * 15cqmin);
+  animation: 1.7s var(--delay) both;
+}
+/* The one big symbol, down in a corner, clear of the face. */
+.reaction > b {
+  display: none;
+  left: auto;
+  right: 6cqmin;
+  bottom: 8cqmin;
+  translate: none;
+  font-size: 30cqmin;
+}
+
+/* Hearts and balloons rise from below. */
+.is-hearts > i,
+.is-balloons > i {
+  top: 100%;
+  animation-name: rise;
+  animation-timing-function: ease-out;
+}
+.is-balloons > i {
+  font-size: calc(var(--size) * 22cqmin);
+  animation-timing-function: ease-in;
+}
+@keyframes rise {
+  from {
+    transform: translateY(0) scale(0.5);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(calc(-100cqh - 100%)) scale(1) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+/* A thumb that pops up, with little ones after it. */
+.is-like > b {
+  display: block;
+  animation: pop 2.5s both;
+}
+.is-like > i {
+  top: 100%;
+  font-size: calc(var(--size) * 9cqmin);
+  animation-name: rise;
+}
+@keyframes pop {
+  from {
+    transform: scale(0) rotate(-30deg);
+  }
+  15% {
+    transform: scale(1.35) rotate(8deg);
+  }
+  25%,
+  80% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.8) translateY(-20%);
+    opacity: 0;
+  }
+}
+
+.is-confetti > i {
+  bottom: 100%;
+  width: calc(var(--size) * 4cqmin);
+  height: calc(var(--size) * 7cqmin);
+  background: var(--colour);
+  animation-name: tumble;
+  animation-timing-function: linear;
+}
+@keyframes tumble {
+  to {
+    transform: translateY(calc(100cqh + 100%)) rotate(2.5turn);
+  }
+}
+.is-confetti > b {
+  display: block;
+  animation: pop 2.5s both;
+}
+
+/* Bursts across the top. */
+.is-fireworks > i {
+  top: calc(var(--size) * 22cqh - 12cqh);
+  font-size: calc(var(--size) * 18cqmin);
+  animation-name: burst;
+}
+.is-fireworks > i:nth-of-type(odd) {
+  top: calc(var(--size) * 40cqh - 14cqh);
+}
+@keyframes burst {
+  from {
+    transform: scale(0);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.8) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+/* Thin blue drops under a passing cloud. */
+.is-rain > i {
+  bottom: 100%;
+  width: 0.9cqmin;
+  min-width: 2px;
+  height: calc(var(--size) * 12cqmin);
+  background: #4a90d9;
+  border-radius: 2px;
+  animation: tumble-straight 0.8s var(--delay) linear 2 both;
+}
+@keyframes tumble-straight {
+  to {
+    transform: translateY(calc(100cqh + 100%));
+  }
+}
+.is-rain > b {
+  display: block;
+  top: 2cqmin;
+  bottom: auto;
+  animation: pop 2.5s both;
+}
+
+/* Nothing moves: the symbol just appears, and goes. */
+@media (prefers-reduced-motion: reduce) {
+  .reaction > i {
+    display: none;
+  }
+  .reaction > b {
+    display: block;
+    animation: none;
+  }
+}

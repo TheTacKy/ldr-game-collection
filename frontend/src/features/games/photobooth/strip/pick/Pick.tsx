@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
 import { HalvesDialog } from '../../ideas/HalvesDialog';
 import type { Half } from '../../messages';
@@ -27,6 +27,8 @@ interface Props {
   /** Missing once there is nobody to retake with. */
   onRetake?: () => void;
   onLeave: () => void;
+  reactionBar: ReactNode;
+  reactionLayer: ReactNode;
 }
 
 export function Pick(props: Props) {
@@ -80,6 +82,7 @@ export function Pick(props: Props) {
             </button>
             {onRetake && <ConfirmButton label="Retake all photos" confirm="Discard and retake?" onConfirm={onRetake} />}
           </div>
+          {props.reactionBar}
           {note && (
             <p className="hint" role="status">
               {note}
@@ -103,6 +106,7 @@ export function Pick(props: Props) {
                 );
               })}
             />
+            {props.reactionLayer}
           </div>
         </section>
       </main>

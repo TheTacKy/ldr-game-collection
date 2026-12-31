@@ -3,6 +3,8 @@ import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { TopBar } from '../../../shared/ui/TopBar';
 import { slide, type Direction } from '../../../shared/lib/slide';
 import { useLatest } from '../../../shared/lib/useLatest';
+import { ReactionBar } from '../../reactions/ReactionBar';
+import { ReactionLayer } from '../../reactions/ReactionLayer';
 import { nameOf } from '../../room/people';
 import type { GameProps } from '../screens';
 import { Lobby } from './lobby/Lobby';
@@ -181,6 +183,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
     return person ? nameOf(person, shared.me) : 'The other one';
   };
   const strips = { photos, picks: shownPicks, layout, frame, caption, note, onRetake, onLeave };
+  const reactions = { reactionBar: <ReactionBar shared={shared} />, reactionLayer: <ReactionLayer shared={shared} /> };
   const live = { shared, camera, cutout, onLeave };
   return (
     <>
@@ -219,6 +222,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {screen === 'pick' && (
         <Pick
           {...strips}
+          {...reactions}
           halves={booth?.halves ?? []}
           nameOf={nameFor}
           onLayout={({ id }) => choose(picks, id)}
@@ -229,6 +233,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {screen === 'result' && (
         <Result
           {...strips}
+          {...reactions}
           line={style.line}
           lineIsTheirs={style.lineBy !== shared.me}
           onStyle={changeStyle}

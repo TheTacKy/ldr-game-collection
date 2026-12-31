@@ -1,5 +1,6 @@
 import { cameraMessage } from '../camera/CameraMessage';
 import type { Camera } from '../camera/useCamera';
+import { ReactionLayer } from '../reactions/ReactionLayer';
 import { PersonVideo } from './PersonVideo';
 import { nameOf } from './people';
 import type { SharedRoom } from './useRoom';
@@ -15,6 +16,7 @@ interface Props {
 export function PersonTile({ shared, camera, who }: Props) {
   const { news, me, links, videoOf } = shared;
   const person = news?.people.find((p) => (p.id === me) === (who === 'me'));
+  const reactions = person && <ReactionLayer shared={shared} from={person.id} />;
   if (who === 'me')
     return (
       <PersonVideo
@@ -23,7 +25,9 @@ export function PersonTile({ shared, camera, who }: Props) {
         track={camera.state === 'ready' ? camera.track : null}
         mirrored
         message={cameraMessage(camera.state)}
-      />
+      >
+        {reactions}
+      </PersonVideo>
     );
   const link = person && links[person.id];
   const video = person?.here && person.camera && link === 'connected' ? videoOf(person.id) : null;
@@ -39,5 +43,9 @@ export function PersonTile({ shared, camera, who }: Props) {
         : !person.camera && link !== 'connecting'
           ? 'Camera off'
           : 'Connecting…';
-  return <PersonVideo name={person?.name} muted={person && !person.mic} track={track} message={message} />;
+  return (
+    <PersonVideo name={person?.name} muted={person && !person.mic} track={track} message={message}>
+      {reactions}
+    </PersonVideo>
+  );
 }

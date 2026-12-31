@@ -1,3 +1,4 @@
+import type { ReactionKind } from '../reactions/reactions';
 import type { News, Point, Seat } from './room';
 
 export type Ending = 'closed' | 'removed' | 'replaced';
@@ -9,6 +10,8 @@ export type RoomMessage =
   /** For the game being played, which knows what it means. */
   | { type: 'play'; visit: number; message: GameMessage }
   | { type: 'signal'; from: string; data: unknown }
+  /** Either of them, ourselves included, floating something over their own picture. */
+  | { type: 'react'; from: string; kind: ReactionKind }
   /** Not from the server: the connection is new, so replies to older messages won't come. */
   | { type: 'connected' }
   /** Not from the server either: the connection dropped, and it is trying again. */
