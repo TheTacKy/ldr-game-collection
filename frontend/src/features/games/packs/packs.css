@@ -1,11 +1,11 @@
 .packs {
   width: 100%;
   display: grid;
-  gap: 16px;
+  gap: 12px;
   align-self: start;
 }
 .packs-group h2 {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   font-size: 1rem;
 }
 .packs-group h2 .game-note {
@@ -21,7 +21,7 @@
   display: grid;
   align-content: center;
   min-height: 54px;
-  padding: 6px 34px 6px 12px;
+  padding: 6px 8px 6px 12px;
   font: inherit;
   line-height: 1.25;
   text-align: left;
@@ -30,6 +30,9 @@
   border: 1.5px solid var(--ink);
   border-radius: 8px;
   cursor: pointer;
+}
+.pack strong {
+  padding-right: 16px;
 }
 .pack span {
   font-size: 0.8125rem;
@@ -44,8 +47,7 @@
 .pack[aria-pressed='true']::after {
   content: '✓' / '';
   position: absolute;
-  top: 50%;
-  right: 12px;
+  top: 6px;
+  right: 8px;
   font-weight: 700;
-  translate: 0 -50%;
 }
