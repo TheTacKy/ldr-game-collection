@@ -352,6 +352,34 @@ test('a wildcard is never dealt twice in a row', () => {
     say('a', 'next');
   }
 });
+test('taking back a skip doesn’t let two wildcards come in a row', () => {
+  let chance = 0.99;
+  const { state, say, take, texts } = setUp('food', () => chance);
+  const wild = () => state().cards.findIndex((c: any) => c.wild);
+  for (const open of [true, false]) {
+    const before = texts();
+    assert.notEqual(wild(), -1);
+    if (open) take(wild());
+    say(state().picker, 'skip');
+    say(state().picker, 'unskip');
+    assert.deepEqual(texts(), before);
+    take(wild());
+    say('a', 'next');
+    assert.equal(wild(), -1);
+    take();
+    say('a', 'next');
+  }
+  // Nor when the wildcard came with the skip that was taken back.
+  chance = 0;
+  while (wild() !== -1) say(state().picker, 'skip');
+  chance = 0.99;
+  say(state().picker, 'skip');
+  assert.notEqual(wild(), -1);
+  say(state().picker, 'unskip');
+  take();
+  say('a', 'next');
+  assert.equal(wild(), -1);
+});
 test('wildcards come about every fifth deal, whatever is ticked, and stay when the packs change', () => {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -397,6 +425,47 @@ test('a note is never in the game’s state', () => {
   write('You too', 'b');
   assert.equal(notes.length, 2);
   assert.doesNotMatch(JSON.stringify([state('a'), state('b'), sent]), /Sleep well|You too/);
+});
+test('the other person hears that a note is being written, and never what it says', () => {
+  const { game, state, say, sent, here } = setUp();
+  const write = (on: unknown, from = 'a') => game.receive(from, { type: 'writing', on, text: 'Dear', draft: 'Dear' });
+  const writing = () => [state('a').theirWriting, state('b').theirWriting];
+  write(true);
+  assert.deepEqual(writing(), [false, false]); // Only on the final page.
+  say('a', 'last');
+  say('a', 'finish');
+  for (const bad of [1, 'true', null, {}]) write(bad);
+  assert.deepEqual(writing(), [false, false]);
+  write(true);
+  assert.deepEqual(writing(), [false, true]);
+  assert.equal(sent.findLast((m) => m.to === 'b')!.theirWriting, true);
+  const before = sent.length;
+  write(true);
+  assert.equal(sent.length, before);
+  write(false);
+  assert.deepEqual(writing(), [false, false]);
+  write(true);
+  game.receive('a', { type: 'note', text: 'Bye' });
+  assert.deepEqual(writing(), [false, false]);
+  write(true); // Late, when it has been left already.
+  assert.deepEqual(writing(), [false, false]);
+  write(true, 'b');
+  say('a', 'resume');
+  assert.deepEqual(writing(), [false, false]);
+  say('a', 'last');
+  say('a', 'finish');
+  write(true, 'b');
+  here(game, 'b', false);
+  assert.equal(sent.findLast((m) => m.to === 'a')!.theirWriting, false);
+  here(game, 'b', true);
+  here(game, 'a', false);
+  write(true, 'b'); // Their page says so again once it's back, even if the other one isn't yet.
+  assert.deepEqual(writing(), [true, false]);
+  here(game, 'a', true);
+  assert.deepEqual(writing(), [true, false]);
+  game.playerChanged('b'); // A reload can come before the old connection has closed.
+  assert.equal(sent.findLast((m) => m.to === 'a')!.theirWriting, false);
+  assert.doesNotMatch(JSON.stringify([sent, state('a'), state('b')]), /Dear|Bye/);
 });
 test('a note is tidied, but keeps its lines', () => {
   assert.equal(readNote('  Dear\t you, \r\n\r\n\n\n sleep\u202E\u0000well. \n'), 'Dear you,\n\nsleep well.');

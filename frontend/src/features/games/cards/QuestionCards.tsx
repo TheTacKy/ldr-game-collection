@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
@@ -10,6 +11,7 @@ import { NoteForm } from './NoteForm';
 import { loadSaved, removeCard, saveCard } from './saved';
 import { SavedCards } from './SavedCards';
 import { Sides } from './Sides';
+import { useLastNote } from './useLastNote';
 import './cards.css';
 
 export interface Card {
@@ -43,6 +45,8 @@ export interface CardsState {
   dug: string | null;
   noteSent: boolean;
   theirNote: boolean;
+  /** They have started one, and not left it yet. */
+  theirWriting: boolean;
 }
 const MOST_KEPT = 10;
 
@@ -52,10 +56,9 @@ export function QuestionCards({ shared, camera, onLeave }: GameProps) {
   const { me, play, news } = shared;
   const [hearts, setHearts] = useState(loadSaved);
   const [listing, setListing] = useState(false);
-  /** Kept here, so that it's still there if the other person keeps going for a moment. */
-  const [draft, setDraft] = useState('');
   const { theirName } = playersOf(news?.people ?? [], me);
-  const frame = { shared, camera, onLeave, title: 'Question cards' };
+  const note = useLastNote(state, shared, theirName, onLeave);
+  const frame = { shared, camera, onLeave: note.leave, title: 'Question cards' };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 
   const { phase, choice, picker, turn, now, theirs, saved, digs, dug } = state;
@@ -91,7 +94,11 @@ export function QuestionCards({ shared, camera, onLeave }: GameProps) {
 
   return (
     <>
-      <GameFrame {...frame} status={status} busy={phase !== 'over' && (phase !== 'choose' || turn > 1)}>
+      <GameFrame
+        {...frame}
+        status={status}
+        busy={!note.question && phase !== 'over' && (phase !== 'choose' || turn > 1)}
+      >
         {phase === 'choose' && (
           <PackPicker choice={choice} play={play}>
             <div className="cards-start">
@@ -182,9 +189,10 @@ export function QuestionCards({ shared, camera, onLeave }: GameProps) {
               sent={state.noteSent}
               theirs={state.theirNote}
               theirName={theirName}
-              draft={draft}
-              onDraft={setDraft}
-              onSend={() => play({ type: 'note', text: draft })}
+              theyWrite={state.theirWriting}
+              draft={note.draft}
+              onDraft={note.setDraft}
+              onSend={() => play({ type: 'note', text: note.draft })}
             />
             {saved > 0 && (
               <p>
@@ -193,7 +201,7 @@ export function QuestionCards({ shared, camera, onLeave }: GameProps) {
               </p>
             )}
             <div className="actions">
-              <button type="button" className="button primary big" onClick={onLeave}>
+              <button type="button" className="button primary big" onClick={note.leave}>
                 Back to the space
               </button>
               <button type="button" className="button big" onClick={() => say('resume')}>
@@ -204,6 +212,9 @@ export function QuestionCards({ shared, camera, onLeave }: GameProps) {
           </div>
         )}
       </GameFrame>
+      {note.asking && note.question && (
+        <LeaveToast {...note.question} action="Go back anyway" onStay={note.stay} onLeave={onLeave} />
+      )}
       {listing && (
         <SavedCards cards={hearts} onRemove={(text) => setHearts(removeCard(text))} onClose={() => setListing(false)} />
       )}

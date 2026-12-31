@@ -30,13 +30,15 @@ export class QuestionCards implements Game {
   private closing = '';
   private kept: Dealt[] = [];
   /** How things were before the last skip, until the next card is taken. */
-  private skipped: { cards: Dealt[]; kept: Dealt[] } | null = null;
+  private skipped: { cards: Dealt[]; kept: Dealt[]; wildLast: boolean } | null = null;
   private wildLast = false;
   /** Who has used their “dig deeper”, and who used it on this card. */
   private digs = new Set<string>();
   private dug: string | null = null;
   /** Who has written their last note. The room has the note itself. */
   private noted = new Set<string>();
+  /** Who has started a note on the final page, and not left it yet. */
+  private writing = new Set<string>();
   /** What each has chosen on a “this or that” card. Secret until both have. */
   private sides = new Map<string, number>();
   /** Goes up with every step, so that a late press can't count for the next one. */
@@ -73,18 +75,26 @@ export class QuestionCards implements Game {
       dug: this.dug,
       noteSent: this.noted.has(id),
       theirNote: this.noted.has(other),
+      theirWriting: this.writing.has(other),
     };
   }
-  playerChanged() {}
+  /** A dropped or new connection may have lost what they were writing. Their page says so again if it hasn't. */
+  playerChanged(id: string) {
+    if (this.writing.delete(id)) tellEveryone(this.table, this);
+  }
 
   /**
    * `pack` ticks one and `begin` deals, with the packs they saw. The rest come with `turn`: `take` and `bring` (with
    * `pick`) choose from the table or the kept ones, `side` (with `pick`) answers a “this or that”, and then `next`,
    * `skip` or `keep`. `unskip` takes back a skip, and `dig` asks whoever answers first to say more. `change` goes back
-   * to the packs. `last`, `finish` and `resume` are for the end, and so is `note` (with `text`), without a turn.
+   * to the packs. `last`, `finish` and `resume` are for the end. So are `note` (with `text`) and `writing` (with `on`, and never
+   * what), without a turn.
    */
   receive(from: string, message: Record<string, unknown>) {
-    if (isPaused(this.table) || !this.take(from, message)) return;
+    // Whether they are writing is heard while it's paused too, as nothing moves on with it.
+    const heard =
+      message.type === 'writing' ? this.write(from, message.on) : !isPaused(this.table) && this.take(from, message);
+    if (!heard) return;
     tellEveryone(this.table, this);
   }
 
@@ -121,12 +131,14 @@ export class QuestionCards implements Game {
       else if (type === 'unskip') {
         if (!this.skipped) return false;
         ({ cards: this.cards, kept: this.kept } = this.skipped);
+        // One that came with the skip has been seen too.
+        this.wildLast ||= this.skipped.wildLast;
         this.skipped = null;
         this.go('pick');
       } else if (from !== this.picker) return false;
       else if (type === 'skip') {
         const old = this.cards;
-        this.skipped = { cards: old, kept: this.kept };
+        this.skipped = { cards: old, kept: this.kept, wildLast: this.wildLast };
         this.cards = [];
         this.pickNext(old);
       } else {
@@ -169,13 +181,23 @@ export class QuestionCards implements Game {
     const text = readNote(input);
     if (this.phase !== 'over' || this.noted.has(from) || !text) return false;
     this.noted.add(from);
+    this.writing.delete(from);
     this.table.leaveNote(from, text);
+    return true;
+  }
+  private write(from: string, on: unknown) {
+    if (typeof on !== 'boolean' || this.phase !== 'over' || this.noted.has(from)) return false;
+    if (this.writing.has(from) === on) return false;
+    if (on) this.writing.add(from);
+    else this.writing.delete(from);
     return true;
   }
   /** The table with the open card back in its place, or back with the kept ones if it came from there. */
   private beforeNow() {
-    const { now, cards, kept, gap } = this;
-    return cards.length < 2 ? { cards: cards.toSpliced(gap, 0, now!), kept } : { cards, kept: [...kept, now!] };
+    const { now, cards, kept, gap, wildLast } = this;
+    return cards.length < 2
+      ? { cards: cards.toSpliced(gap, 0, now!), kept, wildLast }
+      : { cards, kept: [...kept, now!], wildLast };
   }
   private get bothChose() {
     return this.sides.size > 1;
@@ -190,6 +212,7 @@ export class QuestionCards implements Game {
     this.now = null;
     this.dug = null;
     this.sides.clear();
+    this.writing.clear();
     this.turn++;
   }
   private swap() {

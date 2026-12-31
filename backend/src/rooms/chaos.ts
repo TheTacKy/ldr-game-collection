@@ -37,7 +37,7 @@ const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'so
 /** What each game's buttons send. */
 const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
-  cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note note',
+  cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note writing writing',
   four: 'drop again',
   memory: 'pack set begin turn turn turn turn keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
@@ -117,6 +117,7 @@ function play(id: string, seed: number, steps: number) {
       assert.ok(known(state.picker) && state.saved <= 10);
       assert.ok(state.mine !== null || state.theirs === null, 'a side was given away');
       assert.ok(state.cards.filter((card: any) => card.wild).length <= 1, 'two wildcards at once');
+      assert.ok(state.theirWriting === false || (state.phase === 'over' && !state.theirNote), 'nobody is writing');
       assert.ok(state.dug === null || (known(state.dug) && state.dug !== state.picker));
     }
     if (id === 'four') {

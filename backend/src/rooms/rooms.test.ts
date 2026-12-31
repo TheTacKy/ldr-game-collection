@@ -479,11 +479,11 @@ function noted() {
   say(all.host, { type: 'begin', picked: turn().choice.picked });
   say(all.host, { type: 'last', turn: turn().turn });
   say(all.host, { type: 'finish', turn: turn().turn });
-  say(all.guest, { type: 'note', text: 'Sleep\nwell' });
+  say(all.guest, { type: 'note', text: 'Night,\nKoala' });
   return { ...all, back: () => all.host.receive({ type: 'back', visit }) };
 }
-const NOTE = [{ from: 'Leo', text: 'Sleep\nwell' }];
-const heard = ({ inbox }: ReturnType<typeof connect>) => JSON.stringify(inbox).includes('Sleep');
+const NOTE = [{ from: 'Leo', text: 'Night,\nKoala' }];
+const heard = ({ inbox }: ReturnType<typeof connect>) => JSON.stringify(inbox).includes('Koala');
 
 test('a note arrives once both are back, and once only', () => {
   const { seat, host, guest, back, room } = noted();

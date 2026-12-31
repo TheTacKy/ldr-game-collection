@@ -4,6 +4,8 @@ interface Props {
   sent: boolean;
   /** The other person has left one. What it says comes later. */
   theirs: boolean;
+  /** They have started one, and not left it yet. */
+  theyWrite: boolean;
   theirName: string;
   draft: string;
   onDraft: (text: string) => void;
@@ -11,7 +13,7 @@ interface Props {
 }
 
 /** One last note each, to read back in the space. */
-export function NoteForm({ sent, theirs, theirName, draft, onDraft, onSend }: Props) {
+export function NoteForm({ sent, theirs, theyWrite, theirName, draft, onDraft, onSend }: Props) {
   return (
     <div className="note-form">
       {!sent && (
@@ -38,6 +40,7 @@ export function NoteForm({ sent, theirs, theirName, draft, onDraft, onSend }: Pr
       <p role="status">
         {sent && `Your note is waiting for ${theirName}. `}
         {theirs && `${theirName} has left you a note. Go back to the space together to open it.`}
+        {theyWrite && `${theirName} is writing you a note…`}
       </p>
     </div>
   );
