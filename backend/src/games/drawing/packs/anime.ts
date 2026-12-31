@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const anime: Pack = {
   id: 'anime',
   name: 'Anime',
-  about: 'Pokémon, Ghibli, One Piece and friends',
+  about: 'Pokémon, Ghibli and co.',
   kind: 'extra',
   items: [
     'Poké Ball',

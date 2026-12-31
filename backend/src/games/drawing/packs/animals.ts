@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const animals: Pack = {
   id: 'animals',
   name: 'Animals',
-  about: 'Big, small, and one or two odd ones',
+  about: 'Big, small and odd',
   kind: 'everyday',
   items: [
     'octopus',

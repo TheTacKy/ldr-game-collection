@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const out: Pack = {
   id: 'out',
   name: 'Out and about',
-  about: 'Places to be and ways to get there',
+  about: 'Places and ways there',
   kind: 'everyday',
   items: [
     'lighthouse',

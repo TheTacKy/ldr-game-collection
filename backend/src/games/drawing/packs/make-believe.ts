@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const makeBelieve: Pack = {
   id: 'make-believe',
   name: 'Make-believe',
-  about: 'Myths, monsters and a bit of magic',
+  about: 'Myths and monsters',
   kind: 'everyday',
   items: [
     'mermaid',

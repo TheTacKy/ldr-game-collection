@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const screen: Pack = {
   id: 'screen',
   name: 'Films, TV and games',
-  about: 'Things you’ve both seen or button-mashed',
+  about: 'You’ve seen these',
   kind: 'extra',
   items: [
     'lightsaber',

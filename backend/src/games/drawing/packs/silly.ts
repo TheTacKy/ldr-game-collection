@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const silly: Pack = {
   id: 'silly',
   name: 'Silly scenes',
-  about: 'Nobody said it had to make sense',
+  about: 'It won’t make sense',
   kind: 'everyday',
   items: [
     'a penguin at a job interview',

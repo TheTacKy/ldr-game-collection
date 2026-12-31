@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const food: Pack = {
   id: 'food',
   name: 'Food',
-  about: 'From ramen to pancakes. Best after dinner',
+  about: 'Don’t draw hungry',
   kind: 'everyday',
   items: [
     'ramen',

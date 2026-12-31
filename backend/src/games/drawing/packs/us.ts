@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const us: Pack = {
   id: 'us',
   name: 'Us two',
-  about: 'You, me and the miles between',
+  about: 'You, me and the miles',
   kind: 'personal',
   items: [
     'our first date',

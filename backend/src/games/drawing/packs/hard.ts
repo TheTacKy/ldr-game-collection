@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const hard: Pack = {
   id: 'hard',
   name: 'Hard to draw',
-  about: 'Ideas, feelings and bad Wi-Fi. Good luck',
+  about: 'Feelings and bad Wi-Fi',
   kind: 'everyday',
   items: [
     'bad Wi-Fi',

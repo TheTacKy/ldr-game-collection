@@ -3,7 +3,7 @@ import type { Pack } from '../../packs/pack.js';
 export const festivals: Pack = {
   id: 'festivals',
   name: 'Festivals',
-  about: 'Lanterns, lights and too much food',
+  about: 'Lanterns and lights',
   kind: 'extra',
   items: [
     'red envelope',
