@@ -1,4 +1,5 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useState, type MouseEvent, type ReactNode } from 'react';
+import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
@@ -83,6 +84,9 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
   const state = useGame<State>(shared);
   /** The lengths picked here, by way. Whoever presses a way decides. */
   const [lengths, setLengths] = useState<Record<string, number>>({});
+  /** The turn in which they asked to play again, while there's something to lose. */
+  const [restarting, setRestarting] = useState<number | null>(null);
+  const stay = useCallback(() => setRestarting(null), []);
   const { me, play, news } = shared;
   const { theirName, paused } = playersOf(news?.people ?? [], me);
   const remaining = useClock(shared, state ?? { endsAt: null, left: 0 });
@@ -130,6 +134,22 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       status={status}
       busy={phase === 'play' || (phase === 'ready' && done > 0) || !!atStake}
       atStake={atStake}
+      question={
+        phase === 'over' &&
+        atStake &&
+        restarting === turn && (
+          <LeaveToast
+            title="Play again?"
+            text={atStake}
+            action="Play again"
+            onStay={stay}
+            onLeave={() => {
+              stay();
+              play({ type: 'again' });
+            }}
+          />
+        )
+      }
       underCameras={
         <>
           {phase === 'play' && <MicNote shared={shared} />}
@@ -311,7 +331,11 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
                 Two more
               </button>
             )}
-            <button type="button" className="button primary" onClick={() => play({ type: 'again' })}>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => (atStake ? setRestarting(turn) : play({ type: 'again' }))}
+            >
               Play again
             </button>
           </div>

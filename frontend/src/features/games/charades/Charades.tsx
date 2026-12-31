@@ -11,7 +11,7 @@ export function Charades(props: GameProps) {
   const { shared, camera, onLeave } = props;
   const state = useGame<CharadesState>(shared);
   const replays = useReplays(shared, camera, state);
-  const { clips } = replays;
+  const { clips, atStake } = replays;
   const { theirName, paused } = playersOf(shared.news?.people ?? [], shared.me);
   // The clips go straight away, even if the server can't be told yet.
   const leave = () => {
@@ -38,10 +38,15 @@ export function Charades(props: GameProps) {
       spaceBar
       underCameras={
         state && (
-          <ReplayChoice {...{ replays, theirName }} paused={paused || shared.lost} over={state.phase === 'over'} />
+          <ReplayChoice
+            {...{ replays, theirName }}
+            paused={paused || shared.lost}
+            lost={shared.lost}
+            over={state.phase === 'over'}
+          />
         )
       }
-      atStake={clips.length ? 'Replays you haven’t downloaded will be deleted.' : undefined}
+      atStake={atStake ? 'Replays you haven’t downloaded will be deleted for both of you.' : undefined}
       memento={(_, index) => {
         const clip = clips.find((c) => c.index === index);
         return clip && <ReplayClip clip={clip} />;

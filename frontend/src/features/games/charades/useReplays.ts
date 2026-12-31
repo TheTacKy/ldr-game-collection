@@ -4,11 +4,11 @@ import { pictureOf } from '../../room/PersonTile';
 import type { SharedRoom } from '../../room/useRoom';
 import { playersOf } from '../frame/players';
 import type { TurnsState } from '../turns/TurnsGame';
+import { consent, type Said } from './consent';
 import { canRecord, Replays, type Clip } from './replays';
 
 export interface CharadesState extends TurnsState {
-  /** Who wants the acting recorded: this person, both, or (as far as this person may know) the other. */
-  replays: { mine: boolean; both: boolean; theyAsked: boolean };
+  replays: Said;
 }
 /** The visit in which this person said no, until the server has heard it, so that a reload can't undo it. */
 const REFUSED = 'ldr-no-replays';
@@ -38,16 +38,25 @@ export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesSt
   const [refused, setRefused] = useState(() => refusedIn(visit));
 
   const said = state?.replays;
-  const on = able && !!said?.both && !refused;
-  const acting = on && state?.phase === 'play' && !lost && !playersOf(news?.people ?? [], me).paused;
-  const track = acting ? pictureOf({ shared, camera, who: state.performer === me ? 'me' : 'other' }) : null;
-  const { turn, done } = state ?? {};
+  const { other, paused } = playersOf(news?.people ?? [], me);
+  const who = state?.performer === me ? 'me' : 'other';
+  const { turn, done = 0 } = state ?? {};
+  const standing = consent({
+    able,
+    said,
+    refused,
+    acting: state?.phase === 'play',
+    lost,
+    paused,
+    filmed: who === 'me' ? camera.state === 'ready' : !!other?.camera,
+    done,
+    clips: clips.length,
+  });
+  const { on, record } = standing;
+  const track = record ? pictureOf({ shared, camera, who }) : null;
   useEffect(() => {
-    if (turn !== undefined && done !== undefined) replays.follow(track, { turn, done });
-  }, [replays, track, turn, done]);
-  useEffect(() => {
-    if (!on) replays.clear();
-  }, [replays, on]);
+    if (turn !== undefined) replays.update(on, track, { turn, done });
+  }, [replays, on, track, turn, done]);
   useEffect(() => () => replays.clear(), [replays]);
 
   // The server hears a no as soon as it can, because the connection may be lost right now.
@@ -59,10 +68,7 @@ export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesSt
   }, [refused, said, play]);
 
   return {
-    able,
-    on,
-    mine: !!said?.mine && !refused,
-    theyAsked: !!said?.theyAsked && !refused,
+    ...standing,
     recording: !!track,
     clips,
     agree: () => void play({ type: 'replays', on: true }),

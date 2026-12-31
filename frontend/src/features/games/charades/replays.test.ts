@@ -4,6 +4,8 @@ import { canRecord, extensionOf, MAX_CLIPS, Replays, type Clip } from './replays
 /** Records nothing, but hands over what it has when it is stopped, a moment later, as a browser does. */
 class FakeRecorder {
   static made: FakeRecorder[] = [];
+  /** How many were going whenever one started. */
+  static busiest: number[] = [];
   static isTypeSupported = (type: string) => type.startsWith('video/webm');
   static get running() {
     return FakeRecorder.made.filter((r) => r.state === 'recording');
@@ -22,6 +24,7 @@ class FakeRecorder {
   }
   start() {
     this.state = 'recording';
+    FakeRecorder.busiest.push(FakeRecorder.running.length);
   }
   stop() {
     if (this.state === 'inactive') throw new Error('already stopped');
@@ -51,6 +54,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   let made = 0;
   FakeRecorder.made = [];
+  FakeRecorder.busiest = [];
   urls.clear();
   clips = [];
   vi.stubGlobal('MediaRecorder', FakeRecorder);
@@ -85,6 +89,35 @@ it('keeps at most the last 30 seconds', async () => {
     expect(kept).toBeGreaterThanOrEqual(Math.min(seconds, 15) - 0.01);
     expect(FakeRecorder.running).toEqual([]);
   }
+});
+it('keeps the whole last 30 seconds when the time runs out', async () => {
+  for (const [index, seconds] of [30.05, 60.05, 90.05].entries()) {
+    act(index, seconds);
+    const kept = Number(await clips.at(-1)!.blob.text());
+    expect(kept).toBeGreaterThan(29);
+    expect(kept).toBeLessThanOrEqual(30);
+    expect(Math.max(...FakeRecorder.busiest)).toBeLessThanOrEqual(2);
+  }
+});
+it('keeps the end when somebody guesses a while after the older recording stopped', async () => {
+  act(0, 33);
+  expect(Number(await clips[0]!.blob.text())).toBeCloseTo(18, 0);
+});
+it('lets go of the recording it was holding on a no', () => {
+  replays.follow(track, { turn: 1, done: 0 });
+  vi.advanceTimersByTime(30_050);
+  replays.clear();
+  replays.follow(null, { turn: 2, done: 1 });
+  vi.advanceTimersByTime(60_000);
+  expect([clips, urls.size, FakeRecorder.running]).toEqual([[], 0, []]);
+});
+it('records while it is on, and stops and lets go of everything as soon as it isn’t', () => {
+  act(0);
+  replays.update(true, track, { turn: 3, done: 1 });
+  expect([FakeRecorder.running.length, clips.length]).toEqual([1, 1]);
+  replays.update(false, track, { turn: 3, done: 1 });
+  vi.advanceTimersByTime(60_000);
+  expect([clips, urls.size, FakeRecorder.running]).toEqual([[], 0, []]);
 });
 it('never has more than two recorders going', () => {
   replays.follow(track, { turn: 1, done: 0 });

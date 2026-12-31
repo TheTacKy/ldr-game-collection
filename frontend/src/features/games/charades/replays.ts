@@ -1,6 +1,10 @@
 /** The longest a clip can be. */
 export const CLIP_MS = 30_000;
 export const MAX_CLIPS = 20;
+/** Every so often a second recording starts. A little under half a clip, so that two of these still fit in one. */
+const STEP_MS = CLIP_MS / 2 - 50;
+/** How long a full recording is still the best one: clocks run out at 30, 60 and 90 seconds, or just after. */
+const HOLD_MS = 1000;
 const TYPES = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
 /** Plenty for a small picture, and twenty clips still fit in memory. */
 const BITS_PER_SECOND = 1_000_000;
@@ -21,6 +25,8 @@ interface Take {
   since: number;
   chunks: Blob[];
   ended: boolean;
+  /** When it was full, and stopped. */
+  full?: number;
   /** Called with the end of the recording, once somebody wants it. */
   onEnd?: () => void;
 }
@@ -32,6 +38,8 @@ export const extensionOf = (type: string) => (type.startsWith('video/mp4') ? 'mp
 export class Replays {
   /** What's recording now. A recording can't lose its beginning, so a second one starts halfway through the first. */
   private takes: Take[] = [];
+  /** The latest full recording, in case the prompt ends right after it. */
+  private held: Take | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private track: MediaStreamTrack | null = null;
   private at: Moment = { turn: -1, done: 0 };
@@ -40,6 +48,12 @@ export class Replays {
   private clips = new Map<number, Clip>();
 
   constructor(private onChange: (clips: readonly Clip[]) => void) {}
+
+  /** Follows the game while replays are `on`, and otherwise stops and lets go of everything. */
+  update(on: boolean, track: MediaStreamTrack | null, moment: Moment) {
+    this.follow(on ? track : null, moment);
+    if (!on) this.clear();
+  }
 
   /** Records this picture, or nothing. Call it whenever the picture or the game changes. */
   follow(track: MediaStreamTrack | null, { turn, done }: Moment) {
@@ -56,9 +70,15 @@ export class Replays {
     this.record(track);
     this.timer = setInterval(() => {
       // By their number, as a timer can be a little early by the clock.
-      this.takes.splice(0, this.takes.length - 1).forEach(discard);
+      const [full] = this.takes.splice(0, this.takes.length - 1);
+      if (this.held) discard(this.held);
+      this.held = full ?? null;
+      if (full) {
+        full.full = Date.now();
+        stop(full);
+      }
       this.record(track);
-    }, CLIP_MS / 2);
+    }, STEP_MS);
   }
 
   /** Stops recording and lets go of every clip. */
@@ -93,11 +113,12 @@ export class Replays {
     }
   }
 
-  /** Stops recording, and returns what was going. */
+  /** Stops recording, and returns what there is, with the longest first. */
   private halt() {
-    const { takes } = this;
+    const takes = [...(this.held ? [this.held] : []), ...this.takes];
     clearInterval(this.timer);
     this.takes = [];
+    this.held = null;
     this.track = null;
     return takes;
   }
@@ -107,8 +128,8 @@ export class Replays {
     const { done: index } = this.at,
       now = Date.now();
     const takes = this.halt(),
-      // The first is the longest. A timer that ran late may have left it too long.
-      take = takes.find((t) => now - t.since <= CLIP_MS);
+      // A timer that ran late may have left one too long.
+      take = takes.find(({ since, full = now }) => full - since <= CLIP_MS && now - full <= HOLD_MS);
     takes.filter((t) => t !== take).forEach(discard);
     if (!take) return;
     this.awaited.set(index, take);
