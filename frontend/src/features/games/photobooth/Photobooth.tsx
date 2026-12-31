@@ -307,7 +307,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           other={otherName}
           problem={retake.by === me ? '' : problem}
           onYes={() => askRetake(retake.index)}
-          onNo={() => retaking.withdraw(booth.round)}
+          onNo={() => retaking.withdraw(booth.round, booth.retake!.index)}
         />
       )}
       {asking && (

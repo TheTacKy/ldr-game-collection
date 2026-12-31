@@ -39,9 +39,9 @@ export class Retaking {
     return this.stop(why);
   }
   /** Takes back what we asked for. */
-  withdraw(round: number) {
+  withdraw(round: number, index: number) {
     this.asked = null;
-    this.events.play({ type: 'retakeNo', round });
+    this.events.play({ type: 'retakeNo', round, index });
   }
   /** Compares how things stand with before. Returns which photo the other one doesn't want to take again, if they just said so. */
   heard({ retake, retaken, round }: Booth, me: string): number | null {

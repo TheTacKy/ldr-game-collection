@@ -253,6 +253,20 @@ test('cues stay readable after the photos, also when somebody drops out then', (
   here(game, 'b', false);
   assert.equal(state().halves.length, 6);
 });
+test('a drop just after the last photo keeps the ideas with the set', () => {
+  const { game, tick, both, pass, state, here, last } = setUp();
+  tick('halves');
+  tick('mix', false);
+  both();
+  const { at, every, count } = last('a', 'start')!;
+  pass(at - NOW + 5 * every + count * 1000 + 500);
+  here(game, 'b', false);
+  here(game, 'b', true);
+  pass(60_000);
+  assert.equal(state().halves.length, 6);
+  for (const id of ['a', 'b']) game.receive(id, { type: 'retakeOne', round: 1001, index: 2 });
+  assert.equal(last('a', 'start')!.ideas.length, 1);
+});
 test('both share the frame and a line of their own, and the last change wins', () => {
   const { game, last, state } = setUp();
   assert.deepEqual([state().frame, state().line, state().lineBy], ['white', '', null]);
@@ -298,7 +312,8 @@ function withPhotos({
   const { game, state, sent } = at;
   const ask = (from: string, index: unknown, round: unknown = state().round) =>
     game.receive(from, { type: 'retakeOne', round, index });
-  const no = (from: string, round: unknown = state().round) => game.receive(from, { type: 'retakeNo', round });
+  const no = (from: string, index: unknown = state().retake?.index, round: unknown = state().round) =>
+    game.receive(from, { type: 'retakeNo', round, index });
   const done = (from: string, round: unknown = state().round) => game.receive(from, { type: 'retakeDone', round });
   const starts = () => sent.filter((m) => m.to === 'a' && m.type === 'start').length;
   return { ...at, ask, no, done, starts };
@@ -355,6 +370,14 @@ test('either of them can say no', () => {
     ask('b', 2);
     assert.deepEqual([state().retake, starts()], [{ index: 2, by: 'b' }, 1]);
   }
+});
+test('a late no doesn’t refuse a newer request', () => {
+  const { ask, no, state } = withPhotos();
+  ask('a', 2);
+  no('a');
+  ask('a', 4);
+  for (const index of [2, null, '4']) no('b', index);
+  assert.deepEqual(state().retake, { index: 4, by: 'a' });
 });
 test('start says which photo', () => {
   const { game, ask, last } = withPhotos();
