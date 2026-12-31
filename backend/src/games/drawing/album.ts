@@ -23,6 +23,11 @@ const sizeOfAll = ({ strokes, from }: Drawing) => sizeOf(strokes) + sizeOf(from?
 export class Album {
   all: readonly Drawing[] = [];
 
+  /** The newest one wasn't guessed after all. */
+  missed() {
+    this.all = [...this.all.slice(0, -1), { ...this.all.at(-1)!, got: false }];
+  }
+
   add(drawing: Drawing) {
     const all = [...this.all, drawing].slice(-MOST_DRAWINGS);
     const sizes = all.map(sizeOfAll);

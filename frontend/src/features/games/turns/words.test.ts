@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { clueLine, named, scoreLine } from './words';
+import { clueLine, named, scoreLine, span } from './words';
 
 it('puts the name of whoever guesses into a prompt', () => {
   expect(named('how {them} laughs at {them}', 'Leo')).toBe('how Leo laughs at Leo');
@@ -17,4 +17,8 @@ it('says what the guesser knows, to each of them', () => {
 });
 it('says how each person’s minute went', () => {
   expect(scoreLine({ me: 4, them: 0 }, 'me', 'Leo')).toBe('Your minute: 4 · Leo’s minute: 0');
+});
+it('follows how long each person’s go is', () => {
+  expect([span(30), span(60), span(90)]).toEqual(['30 seconds', 'minute', '90 seconds']);
+  expect(scoreLine({ me: 4, them: 2 }, 'me', 'Leo', 30)).toBe('Your 30 seconds: 4 · Leo’s 30 seconds: 2');
 });

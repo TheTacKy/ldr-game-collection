@@ -11,13 +11,15 @@ interface Props extends Pick<GameProps, 'shared' | 'camera' | 'onLeave'> {
   status: string;
   /** Shown beside the status, like a clock. */
   aside?: ReactNode;
+  /** Shown under the cameras. */
+  underCameras?: ReactNode;
   /** There's something to lose by going back, so ask first. */
   busy: boolean;
   children: ReactNode;
 }
 
 /** Around every game except the photobooth: both people, what's happening, and the way back. */
-export function GameFrame({ shared, camera, onLeave, title, status, aside, busy, children }: Props) {
+export function GameFrame({ shared, camera, onLeave, title, status, aside, underCameras, busy, children }: Props) {
   const [asking, setAsking] = useState(false);
   const stay = useCallback(() => setAsking(false), []);
   const { paused, other } = playersOf(shared.news?.people ?? [], shared.me);
@@ -42,6 +44,7 @@ export function GameFrame({ shared, camera, onLeave, title, status, aside, busy,
         <aside className="game-people" aria-label="Cameras">
           <PersonTile shared={shared} camera={camera} who="other" />
           <PersonTile shared={shared} camera={camera} who="me" />
+          {underCameras}
         </aside>
       </main>
       {asking && (

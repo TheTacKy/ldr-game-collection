@@ -12,9 +12,14 @@ export function Charades(props: GameProps) {
       verb={{ you: 'act', they: 'acts' }}
       how="One acts without speaking, and the other guesses out loud."
       ways={[
-        { id: 'casual', name: 'Casual', about: 'Eight, 90 seconds for each' },
+        { id: 'casual', name: 'Casual', about: (s) => `Eight, ${s} seconds for each`, seconds: 90 },
         { id: 'speed', name: 'Speed', about: 'Take turns for 3 minutes' },
-        { id: 'each', name: 'A minute each', about: 'One acts nonstop, then swap' },
+        {
+          id: 'each',
+          name: (s) => (s === 60 ? 'A minute each' : `${s} seconds each`),
+          about: 'One acts nonstop, then swap',
+          seconds: 60,
+        },
       ]}
       spaceBar
       stage={(_, mine) => (

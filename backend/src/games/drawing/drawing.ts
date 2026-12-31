@@ -69,6 +69,9 @@ export class DrawAndGuess extends PromptTurns {
     this.album.add({ prompt, by: performer, got, strokes: shown(this.page.strokes) });
     this.page = new Page();
   }
+  protected override onTakenBack() {
+    this.album.missed();
+  }
 
   /** The turn-taking game as it stands, without the drawings. */
   private turns(id: string) {

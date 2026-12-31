@@ -401,3 +401,23 @@ test('a way that isn’t chosen from the pack screen doesn’t start', () => {
   other.receive('a', { type: 'begin', way: 'both', picked: 'us' });
   assert.equal((other.stateFor('a') as any).phase, 'choose');
 });
+test('the album agrees', () => {
+  const { state, artist, draw, stroke, pass } = taking();
+  stroke([1, 1]);
+  draw(artist, { type: 'got' });
+  draw(artist, { type: 'oops' });
+  pass(SPEED.ms);
+  assert.deepEqual([state().score, state().drawings[0].got, state().drawings[1].got], [0, false, false]);
+});
+test('a got can be taken back from the gallery', () => {
+  const { state, send } = setUp('casual');
+  while (state().phase !== 'over') {
+    const id = state().performer;
+    send(id, { type: 'start', pick: 0 });
+    send(id, { type: 'got' });
+  }
+  const { performer } = state().last;
+  assert.equal(state(performer).canOops, true);
+  send(performer, { type: 'oops' });
+  assert.deepEqual([state().score, state().drawings.at(-1).got, state().drawings.at(-2).got], [7, false, true]);
+});

@@ -1,12 +1,13 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
 import type { GameProps } from '../screens';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
+import { MicNote } from './MicNote';
 import { useSpaceBar } from './spaceBar';
 import { clock, useClock } from './useClock';
-import { clueLine, named, scoreLine } from './words';
+import { clueLine, named, scoreLine, span } from './words';
 
 interface Dealt {
   prompt: string;
@@ -21,6 +22,8 @@ export interface TurnsState {
   choice: ChoiceState;
   way: string | null;
   clock: 'prompt' | 'game' | 'person' | null;
+  /** How long the clock was set to. */
+  seconds: number | null;
   performer: string;
   turn: number;
   /** Null for whoever is guessing: the server doesn't send it to them. */
@@ -35,11 +38,23 @@ export interface TurnsState {
   /** How many were guessed from each person, by their ids. */
   scores: Record<string, number>;
   last: Done | null;
+  /** Whether this person performed the last one and may say it wasn’t guessed after all. */
+  canOops: boolean;
   history: Done[];
   total: number | null;
   done: number;
   encore: boolean;
 }
+
+export interface WayWords {
+  id: string;
+  /** The words may depend on the length. */
+  name: string | ((seconds: number) => string);
+  about: string | ((seconds: number) => string);
+  /** The usual length of a go in seconds, where another can be picked. */
+  seconds?: number;
+}
+const LENGTHS = [30, 60, 90];
 
 interface Props<State> extends GameProps {
   name: string;
@@ -47,7 +62,7 @@ interface Props<State> extends GameProps {
   verb: { you: string; they: string };
   how: string;
   /** The ways to play it, by their ids on the server. */
-  ways: { id: string; name: string; about: string }[];
+  ways: WayWords[];
   /** What both look at while a prompt is being played. */
   stage: (state: State, mine: boolean, paused: boolean) => ReactNode;
   /** Something to look back at with each prompt at the end. */
@@ -60,9 +75,11 @@ interface Props<State> extends GameProps {
 export function TurnsGame<State extends TurnsState>(props: Props<State>) {
   const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar } = props;
   const state = useGame<State>(shared);
+  /** The lengths picked here, by way. Whoever presses a way decides. */
+  const [lengths, setLengths] = useState<Record<string, number>>({});
   const { me, play, news } = shared;
   const { theirName, paused } = playersOf(news?.people ?? [], me);
-  const seconds = useClock(shared, state ?? { endsAt: null, left: 0 });
+  const remaining = useClock(shared, state ?? { endsAt: null, left: 0 });
   const guessed = !!spaceBar && state?.phase === 'play' && state.performer === me && !paused && !shared.lost;
   useSpaceBar(guessed, state?.turn, () => play({ type: 'got', turn: state?.turn }));
   const frame = { shared, camera, onLeave, title: name };
@@ -70,17 +87,24 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
 
   const { phase, choice, way, performer, turn, offer, pack, hint, score, scores, last, history, total, done, encore } =
     state;
-  // Each person's own minute, rather than taking turns with every prompt.
+  const length = state.seconds ?? 60;
+  // Each person's own go, rather than taking turns with every prompt.
   const each = state.clock === 'person';
   const mine = performer === me;
   const say = (type: string, more?: object) => play({ type, turn, ...more });
   const myName = news?.people.find((p) => p.id === me)?.name ?? '';
   const nameIn = (prompt: string, by: string) => named(prompt, by === me ? theirName : myName);
+  const canOops = state.canOops && last;
   // A clicked button lets go of the keyboard, or the space bar would press it again.
   const sayAndLetGo = (type: string) => (e: MouseEvent<HTMLButtonElement>) => {
     if (spaceBar && e.detail) e.currentTarget.blur();
     say(type);
   };
+  const oopsButton = (
+    <button type="button" className="button small" onClick={sayAndLetGo('oops')}>
+      Not that one
+    </button>
+  );
   const status =
     phase === 'choose'
       ? 'How do you want to play?'
@@ -98,14 +122,17 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       {...frame}
       status={status}
       busy={phase === 'play' || (phase === 'ready' && done > 0)}
+      underCameras={phase === 'play' && <MicNote shared={shared} />}
       aside={
         (phase === 'play' || (phase === 'ready' && !each)) && (
           <p className="turns-count">
             {total && `${Math.min(done + 1, total)} of ${total} · `}
-            {each ? `${mine ? 'Your' : `${theirName}’s`} minute · ${scores[performer] ?? 0} right` : `${score} right`}
+            {each
+              ? `${mine ? 'Your' : `${theirName}’s`} ${span(length)} · ${scores[performer] ?? 0} right`
+              : `${score} right`}
             {phase === 'play' && (
-              <span className="turns-clock" role="timer" data-low={seconds <= 10 || undefined}>
-                {clock(seconds)}
+              <span className="turns-clock" role="timer" data-low={remaining <= 10 || undefined}>
+                {clock(remaining)}
               </span>
             )}
           </p>
@@ -115,17 +142,38 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       {phase === 'choose' && (
         <PackPicker choice={choice} play={play}>
           <div className="turns-modes">
-            {ways.map(({ id, name, about }) => (
-              <button
-                key={id}
-                type="button"
-                className="turns-mode"
-                onClick={() => play({ type: 'begin', way: id, picked: choice.picked })}
-              >
-                <strong>{name}</strong>
-                {about}
-              </button>
-            ))}
+            {ways.map(({ id, name, about, seconds: usual }) => {
+              const picked = lengths[id] ?? usual;
+              const words = (text: WayWords['name']) => (typeof text === 'string' ? text : text(picked!));
+              return (
+                <div key={id} className="turns-way">
+                  <button
+                    type="button"
+                    className="turns-mode"
+                    onClick={() => play({ type: 'begin', way: id, picked: choice.picked, seconds: picked })}
+                  >
+                    <strong>{words(name)}</strong>
+                    {words(about)}
+                  </button>
+                  {usual && (
+                    <fieldset className="options turns-lengths" aria-label={`Seconds for “${words(name)}”`}>
+                      {LENGTHS.map((n) => (
+                        <label className="choice" key={n}>
+                          <input
+                            type="radio"
+                            name={`seconds-${id}`}
+                            aria-label={`${n} seconds`}
+                            checked={picked === n}
+                            onChange={() => setLengths({ ...lengths, [id]: n })}
+                          />
+                          <span aria-hidden="true">{n}s</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <p className="game-note">{how}</p>
         </PackPicker>
@@ -133,19 +181,23 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       {phase === 'ready' && (
         <div className="game-card">
           {last && (
-            <p className="game-question">
-              {last.got ? 'Yes! It was' : each ? 'Time! It was' : 'It was'} “{nameIn(last.prompt, last.performer)}”
-            </p>
+            <div className="turns-last">
+              <p className="game-question">
+                {last.got ? 'Yes! It was' : each ? 'Time! It was' : 'It was'} “{nameIn(last.prompt, last.performer)}”
+              </p>
+              {canOops && oopsButton}
+            </div>
           )}
           {each && last && (
             <p>
-              That’s {scores[last.performer] ?? 0} from {mine ? `${theirName}’s` : 'your'} minute.{' '}
+              That’s {scores[last.performer] ?? 0} from {mine ? `${theirName}’s` : 'your'} {span(length)}.{' '}
               {mine ? 'Now it’s your turn.' : `Now it’s ${theirName}’s turn.`}
             </p>
           )}
           {!mine ? (
             <p role="status">
-              Waiting for {theirName} to start…{each && ' Guess as many as you can in a minute.'}
+              Waiting for {theirName} to start…
+              {each && ` Guess as many as you can in ${length === 60 ? 'a minute' : span(length)}.`}
             </p>
           ) : offer.length ? (
             <>
@@ -163,10 +215,11 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
             <>
               <p>
                 Only you will see what to {verb.you}.{way === 'speed' && ' You’ll swap over after each one.'}
-                {each && ` Keep going until your minute is up, while ${theirName} guesses.`}
+                {each &&
+                  ` Keep going until your ${span(length)} ${length === 60 ? 'is' : 'are'} up, while ${theirName} guesses.`}
               </p>
               <button type="button" className="button primary big" onClick={() => say('start')}>
-                {each ? 'Start my minute' : 'Start'}
+                {each ? `Start my ${span(length)}` : 'Start'}
               </button>
             </>
           )}
@@ -174,13 +227,16 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       )}
       {phase === 'play' && (
         <>
-          <p className="game-note" role="status">
-            {clueLine(pack ?? '', hint, mine ? theirName : null)}
-            {/* Where the next one comes at once, this is the only place to see what they gave up on. */}
-            {state.clock !== 'prompt' && !hint && last && !last.got && last.performer !== me && (
-              <> · Last one: “{nameIn(last.prompt, last.performer)}”</>
-            )}
-          </p>
+          <div className="turns-last turns-clue">
+            <p className="game-note" role="status">
+              {clueLine(pack ?? '', hint, mine ? theirName : null)}
+              {/* Where the next one comes at once, this is the only place to see what they gave up on. */}
+              {(canOops || (state.clock !== 'prompt' && !hint && last && !last.got && last.performer !== me)) && (
+                <> · Last one: “{nameIn(last!.prompt, last!.performer)}”</>
+              )}
+            </p>
+            {canOops && oopsButton}
+          </div>
           {stage(state, mine, paused || shared.lost)}
           {mine && (
             <div className="actions">
@@ -202,7 +258,13 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       )}
       {phase === 'over' && (
         <div className="turns-over">
-          {each && <p>{scoreLine(scores, me, theirName)}</p>}
+          {each && <p>{scoreLine(scores, me, theirName, length)}</p>}
+          {canOops && (
+            <div className="turns-last">
+              <p className="game-question">Yes! It was “{nameIn(last.prompt, me)}”</p>
+              {oopsButton}
+            </div>
+          )}
           <ol className="turns-history" data-pictures={!!memento || undefined}>
             {history.map(({ prompt: was, performer: by, got }, i) => (
               <li key={i}>

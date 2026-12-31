@@ -85,3 +85,48 @@
   padding-block: 12px;
   background: var(--paper);
 }
+/* What was just guessed, with the way to take it back beside it. */
+.turns-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  text-align: center;
+}
+.turns-way {
+  display: grid;
+  /* The same height for every way, with or without a choice of lengths. */
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+}
+.turns-modes:has(.turns-lengths) .turns-way {
+  grid-template-rows: 1fr 40px;
+}
+.turns-lengths {
+  justify-content: center;
+}
+.turns-lengths .choice > span {
+  height: 40px;
+}
+/* The button stays beside the clue, and the stage gives up the height it takes. */
+.turns-clue {
+  flex-wrap: nowrap;
+}
+.turns-clue > .button {
+  flex: none;
+}
+.game-play:has(> .turns-clue > .button) {
+  --oops-room: 30px;
+}
+.mic-note {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-weight: 650;
+  text-align: center;
+  text-wrap: balance;
+}
+.gallery:has(> .turns-last) {
+  gap: 8px;
+}

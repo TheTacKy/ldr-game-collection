@@ -14,12 +14,16 @@ export interface GalleryState {
   /** Missing where nobody had to guess. */
   score?: number;
   encore: boolean;
+  /** Where somebody had to guess: the last one, and whether this person may say it wasn’t guessed after all. */
+  turn?: number;
+  last?: { prompt: string } | null;
+  canOops?: boolean;
 }
 
 /** The end of every way to play: a look back, and all the drawings to keep. */
 export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: GameProps & { state: GalleryState }) {
   const { play, news, me } = shared;
-  const { drawings, fresh, score, encore } = state;
+  const { drawings, fresh, score, encore, turn, last, canOops } = state;
   const kept = worthKeeping(drawings).length;
   // The other person may be gone by the time this is needed.
   const [names] = useState(() => Object.fromEntries((news?.people ?? []).map((p) => [p.id, p.name])));
@@ -57,6 +61,14 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
       busy={kept > 0 && !saved && !over}
     >
       <div className="gallery">
+        {!over && canOops && last && (
+          <div className="turns-last">
+            <p className="game-question">Yes! It was “{last.prompt}”</p>
+            <button type="button" className="button small" onClick={() => play({ type: 'oops', turn })}>
+              Not that one
+            </button>
+          </div>
+        )}
         <div className="actions">
           {!over && (
             <button type="button" className="button primary" onClick={() => play({ type: 'again' })}>

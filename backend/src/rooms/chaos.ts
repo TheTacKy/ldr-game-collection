@@ -34,7 +34,7 @@ const JUNK = [
 ];
 const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'solidOval'];
 /** What each game's buttons send. */
-const TURNS = 'pack begin start swap hint got pass encore again';
+const TURNS = 'pack begin start swap hint got oops pass encore again';
 const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish resume',
   four: 'drop again',
@@ -95,6 +95,7 @@ function play(id: string, seed: number, steps: number) {
       if (state.performer !== me)
         assert.deepEqual([state.prompt, state.offer], [null, []], 'whoever guesses was told the answer');
       assert.ok(state.left >= 0);
+      if (state.canOops) assert.ok(state.last.got && state.last.performer === me, 'the wrong person may take it back');
       assert.equal(
         people.reduce((sum, p) => sum + state.scores[p.id], 0),
         state.score,
@@ -144,6 +145,7 @@ function play(id: string, seed: number, steps: number) {
       type: or(pick(TYPES[id]!.split(' '))),
       way: or(pick(WAYS[id] ?? [null])),
       size: or(pick(['quick', 'evening', 'long', s.size])),
+      seconds: or(pick([undefined, 30, 60, 90])),
       step: or(s.step),
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
