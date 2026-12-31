@@ -89,6 +89,7 @@ it('keeps at most the last 30 seconds', async () => {
 it('never has more than two recorders going', () => {
   replays.follow(track, { turn: 1, done: 0 });
   for (let s = 0; s < 90; s++) {
+    vi.setSystemTime(Date.now() - 1); // Timers can be a little early by the clock.
     vi.advanceTimersByTime(1000);
     expect(FakeRecorder.running.length).toBeLessThanOrEqual(2);
   }

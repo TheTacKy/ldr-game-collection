@@ -55,9 +55,8 @@ export class Replays {
     if (!track) return;
     this.record(track);
     this.timer = setInterval(() => {
-      const now = Date.now();
-      this.takes.filter((t) => now - t.since >= CLIP_MS).forEach(discard);
-      this.takes = this.takes.filter((t) => now - t.since < CLIP_MS);
+      // By their number, as a timer can be a little early by the clock.
+      this.takes.splice(0, this.takes.length - 1).forEach(discard);
       this.record(track);
     }, CLIP_MS / 2);
   }
