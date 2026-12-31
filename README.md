@@ -12,6 +12,8 @@ An avatar is drawn from parts you pick, or wears a cut-out of your own face, wit
 | Competitive | Memory match, How well do you know me |
 | Bonding     | Charades, Draw and guess, Photobooth  |
 
+Most games have packs of prompts to pick from together, such as Food, Anime, Festivals or Growing up. The more personal ones only join in once you have both ticked them. Prompts you haven't had yet come up more often, and an account remembers which those are.
+
 In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown fires both cameras at the same moment, and you download the strip.
 
 ## Run it
@@ -48,13 +50,14 @@ Open http://localhost:5174.
     - `connection/` live video, sound and photos between people
     - `camera/` the camera, the microphone and their buttons
     - `games/` one folder for each game, and `screens.ts`, which lists them
+      - `packs/` picking packs, which most games start with
       - `frame/` what every game but the photobooth has around it
       - `turns/` what charades and drawing share
       - `photobooth/` with `lobby/`, `scene/`, `shoot/` and `strip/`
   - `src/shared/` buttons, styles and helpers used by several features
 - `backend/` Node.js room server
   - `src/rooms/` who is in each room, how they look, where they stand, and the countdown to a game
-  - `src/games/` each game's rules, words and questions, and `list.ts`, which lists them
+  - `src/games/` each game's rules and packs of prompts, and `list.ts`, which lists them
   - `src/accounts/` usernames, hashed passwords, saved avatars and faces, and the tables they are kept in
   - `src/http/` the connections
 
