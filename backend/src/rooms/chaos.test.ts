@@ -37,7 +37,7 @@ const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish resume',
   four: 'drop again',
-  memory: 'choose turn again',
+  memory: 'pack set begin turn turn turn turn keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
   charades: TURNS,
   drawing: `${TURNS} stroke more undo clear`,
@@ -95,12 +95,14 @@ function play(id: string, seed: number, steps: number) {
       );
       assert.ok(state.phase === 'play' || state.endsAt === null, 'the clock runs between prompts');
     }
-    if (id === 'memory')
+    if (id === 'memory') {
       state.cards.forEach((card: any, i: number) => {
         assert.equal(!!card.face, !!card.by || state.up.includes(i), 'a face shows that shouldn’t');
         assert.ok(known(card.by));
       });
-    if (id === 'memory') assert.ok(state.up.every((card: unknown) => Number.isInteger(card)));
+      assert.ok(state.up.every((card: unknown) => Number.isInteger(card)));
+      assert.ok(state.phase === 'over' || !state.kept.length, 'a kept card was given away');
+    }
     if (id === 'cards') {
       assert.ok(known(state.picker) && state.saved <= 10);
       assert.ok(state.mine !== null || state.theirs === null, 'a side was given away');
@@ -120,21 +122,24 @@ function play(id: string, seed: number, steps: number) {
     const s = p.state ?? {};
     const or = (fine: unknown) => (random() < 0.12 ? pick(JUNK) : fine);
     const whole = (n: number) => Math.floor(random() * n);
+    // Cards nobody has found yet, or a board would hardly ever be finished.
+    const hidden = [...(s.cards ?? []).keys()].filter((i) => !s.cards[i].by);
     return {
       type: or(pick(TYPES[id]!.split(' '))),
-      way: or(pick(['speed', 'casual', 'each'])),
+      way: or(id === 'memory' ? pick(['turns', 'together', s.way]) : pick(['speed', 'casual', 'each'])),
+      size: or(pick(['quick', 'evening', 'long', s.size])),
+      step: or(s.step),
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
       on: or(random() < 0.7),
       pick: or(whole(2)),
-      kind: or(pick(['pictures', 'words'])),
       turn: or(s.turn),
       move: or(s.moves),
       index: or(s.index),
       number: or(s.number),
       round: or(s.round),
       column: or(whole(7)),
-      card: or(whole(24)),
+      card: or(pick(hidden.length ? hidden : [...Array(40).keys()])),
       length: or(pick(['quick', 'usual', 'long'])),
       answer: or(pick([...people.map((x) => x.id), 'Pizza', ' ', s.min, ...(s.choices ?? [])])),
       right: or(random() < 0.5),
@@ -203,10 +208,11 @@ for (const { id } of GAMES)
     const seen = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
       t.mock.method(Math, 'random', seeded(seed * 1000));
-      for (const phase of play(id, seed, 1500)) seen.add(phase);
+      // Finding every pair by luck takes longer.
+      for (const phase of play(id, seed, id === 'memory' ? 6000 : 1500)) seen.add(phase);
       t.mock.restoreAll();
     }
     // Otherwise this would only be testing the first page.
-    const far: Record<string, string> = { four: 'won', photobooth: 'photos', memory: 'play' };
+    const far: Record<string, string> = { four: 'won', photobooth: 'photos' };
     assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
   });

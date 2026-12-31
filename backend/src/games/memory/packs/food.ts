@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { twins, type Pair } from '../pairs.js';
+
+export const food: Pack<Pair> = {
+  id: 'food',
+  name: 'Food',
+  about: 'Ramen, tacos, bánh mì and more',
+  kind: 'everyday',
+  items: [
+    twins('ramen', 'Ramen'),
+    twins('tteokbokki', 'Tteokbokki'),
+    twins('banh-mi', 'Bánh mì'),
+    twins('pho', 'Phở'),
+    twins('sushi', 'Sushi'),
+    twins('dumplings', 'Dumplings'),
+    twins('bibimbap', 'Bibimbap'),
+    twins('boba', 'Boba'),
+    twins('hotpot', 'Hotpot'),
+    twins('mango-sticky-rice', 'Mango sticky rice'),
+    twins('halo-halo', 'Halo-halo'),
+    twins('pad-thai', 'Pad thai'),
+    twins('samosas', 'Samosas'),
+    twins('takoyaki', 'Takoyaki'),
+    twins('nasi-goreng', 'Nasi goreng'),
+    twins('pizza', 'Pizza'),
+    twins('tacos', 'Tacos'),
+    twins('croissants', 'Croissants'),
+    twins('falafel', 'Falafel'),
+    twins('paella', 'Paella'),
+    twins('fish-and-chips', 'Fish and chips'),
+    twins('burger', 'Burger'),
+    twins('pancakes', 'Pancakes'),
+    twins('mac-and-cheese', 'Mac and cheese'),
+  ],
+};

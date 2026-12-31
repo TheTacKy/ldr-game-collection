@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { twins, type Pair } from '../pairs.js';
+
+export const animals: Pack<Pair> = {
+  id: 'animals',
+  name: 'Animals',
+  about: 'Capybaras, foxes and friends',
+  kind: 'everyday',
+  items: [
+    twins('octopus', 'Octopus'),
+    twins('red-panda', 'Red panda'),
+    twins('capybara', 'Capybara'),
+    twins('sea-turtle', 'Sea turtle'),
+    twins('penguin', 'Penguin'),
+    twins('otter', 'Otter'),
+    twins('elephant', 'Elephant'),
+    twins('giraffe', 'Giraffe'),
+    twins('axolotl', 'Axolotl'),
+    twins('shiba-inu', 'Shiba Inu'),
+    twins('sloth', 'Sloth'),
+    twins('fox', 'Fox'),
+    twins('koala', 'Koala'),
+    twins('tiger', 'Tiger'),
+    twins('flamingo', 'Flamingo'),
+    twins('dolphin', 'Dolphin'),
+    twins('hippo', 'Hippo'),
+    twins('chameleon', 'Chameleon'),
+    twins('peacock', 'Peacock'),
+    twins('llama', 'Llama'),
+    twins('raccoon', 'Raccoon'),
+    twins('kangaroo', 'Kangaroo'),
+    twins('jellyfish', 'Jellyfish'),
+    twins('water-buffalo', 'Water buffalo'),
+  ],
+};

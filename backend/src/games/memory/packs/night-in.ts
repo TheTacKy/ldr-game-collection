@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { twins, type Pair } from '../pairs.js';
+
+export const nightIn: Pack<Pair> = {
+  id: 'night-in',
+  name: 'A night in',
+  about: 'Pyjamas on, plans cancelled',
+  kind: 'everyday',
+  items: [
+    twins('popcorn', 'Popcorn'),
+    twins('face-masks', 'Face masks'),
+    twins('fairy-lights', 'Fairy lights'),
+    twins('board-game', 'Board game'),
+    twins('fluffy-socks', 'Fluffy socks'),
+    twins('good-playlist', 'Good playlist'),
+    twins('blanket-fort', 'Blanket fort'),
+    twins('takeaway', 'Takeaway'),
+    twins('hot-chocolate', 'Hot chocolate'),
+    twins('jigsaw-puzzle', 'Jigsaw puzzle'),
+    twins('bubble-bath', 'Bubble bath'),
+    twins('video-call', 'Video call'),
+    twins('scary-film', 'Scary film'),
+    twins('scented-candle', 'Scented candle'),
+    twins('crossword', 'Crossword'),
+    twins('cookie-dough', 'Cookie dough'),
+    twins('knitting', 'Knitting'),
+    twins('slow-dance', 'Slow dance'),
+    twins('pyjamas', 'Pyjamas'),
+    twins('old-photos', 'Old photos'),
+    twins('midnight-snack', 'Midnight snack'),
+    twins('bedtime-story', 'Bedtime story'),
+    twins('origami', 'Origami'),
+    twins('rainy-window', 'Rainy window'),
+  ],
+};

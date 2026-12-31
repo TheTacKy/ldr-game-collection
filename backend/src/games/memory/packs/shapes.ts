@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { twins, type Pair } from '../pairs.js';
+
+export const shapes: Pack<Pair> = {
+  id: 'shapes',
+  name: 'Shapes and colours',
+  about: 'Simple drawings',
+  kind: 'everyday',
+  items: [
+    twins('red-circle', 'Red circle'),
+    twins('blue-square', 'Blue square'),
+    twins('green-triangle', 'Green triangle'),
+    twins('yellow-star', 'Yellow star'),
+    twins('pink-heart', 'Pink heart'),
+    twins('orange-diamond', 'Orange diamond'),
+    twins('purple-crescent', 'Purple crescent'),
+    twins('teal-plus', 'Teal plus'),
+    twins('black-ring', 'Black ring'),
+    twins('blue-wave', 'Blue wave'),
+    twins('orange-zigzag', 'Orange zigzag'),
+    twins('green-spiral', 'Green spiral'),
+    twins('purple-hexagon', 'Purple hexagon'),
+    twins('pink-flower', 'Pink flower'),
+    twins('white-cloud', 'White cloud'),
+    twins('blue-raindrop', 'Blue raindrop'),
+    twins('black-checks', 'Black checks'),
+    twins('red-stripes', 'Red stripes'),
+    twins('yellow-dots', 'Yellow dots'),
+    twins('brown-arch', 'Brown arch'),
+    twins('teal-infinity', 'Teal infinity'),
+    twins('green-hourglass', 'Green hourglass'),
+    twins('orange-sun', 'Orange sun'),
+    twins('grey-cube', 'Grey cube'),
+  ],
+};

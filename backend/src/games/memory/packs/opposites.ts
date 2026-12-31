@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { partners, type Pair } from '../pairs.js';
+
+export const opposites: Pack<Pair> = {
+  id: 'opposites',
+  name: 'Here and there',
+  about: 'Opposites that meet',
+  kind: 'extra',
+  items: [
+    partners(['sunrise', 'Sunrise'], ['sunset', 'Sunset']),
+    partners(['arrivals', 'Arrivals'], ['departures', 'Departures']),
+    partners(['hello', 'Hello'], ['goodbye', 'Goodbye']),
+    partners(['high-tide', 'High tide'], ['low-tide', 'Low tide']),
+    partners(['north-pole', 'North Pole'], ['south-pole', 'South Pole']),
+    partners(['first-page', 'First page'], ['last-page', 'Last page']),
+    partners(['upstairs', 'Upstairs'], ['downstairs', 'Downstairs']),
+    partners(['question', 'Question'], ['answer', 'Answer']),
+    partners(['window-seat', 'Window seat'], ['aisle-seat', 'Aisle seat']),
+    partners(['early-bird', 'Early bird'], ['night-owl', 'Night owl']),
+    partners(['summer', 'Summer'], ['winter', 'Winter']),
+    partners(['lost', 'Lost'], ['found', 'Found']),
+    partners(['whisper', 'Whisper'], ['shout', 'Shout']),
+    partners(['top-bunk', 'Top bunk'], ['bottom-bunk', 'Bottom bunk']),
+    partners(['city', 'City'], ['countryside', 'Countryside']),
+    partners(['starter', 'Starter'], ['dessert', 'Dessert']),
+    partners(['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out']),
+    partners(['fire', 'Fire'], ['ice', 'Ice']),
+    partners(['heads', 'Heads'], ['tails', 'Tails']),
+    partners(['rewind', 'Rewind'], ['fast-forward', 'Fast forward']),
+    partners(['big-spoon', 'Big spoon'], ['little-spoon', 'Little spoon']),
+    partners(['your-place', 'Your place'], ['my-place', 'My place']),
+    partners(['deep-end', 'Deep end'], ['shallow-end', 'Shallow end']),
+    partners(['push', 'Push'], ['pull', 'Pull']),
+  ],
+};

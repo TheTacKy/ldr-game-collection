@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+import { partners, type Pair } from '../pairs.js';
+
+export const festivals: Pack<Pair> = {
+  id: 'festivals',
+  name: 'Festivals',
+  about: 'Match the day with something from it',
+  kind: 'extra',
+  items: [
+    partners(['lunar-new-year', 'Lunar New Year'], ['red-envelopes', 'Red envelopes']),
+    partners(['mid-autumn-festival', 'Mid-Autumn Festival'], ['mooncakes', 'Mooncakes']),
+    partners(['dragon-boat-festival', 'Dragon Boat Festival'], ['zongzi', 'Zongzi']),
+    partners(['tanabata', 'Tanabata'], ['wishes-on-bamboo', 'Wishes on bamboo']),
+    partners(['chuseok', 'Chuseok'], ['songpyeon', 'Songpyeon']),
+    partners(['songkran', 'Songkran'], ['giant-water-fight', 'Giant water fight']),
+    partners(['loy-krathong', 'Loy Krathong'], ['baskets-on-the-river', 'Baskets on the river']),
+    partners(['diwali', 'Diwali'], ['clay-oil-lamps', 'Clay oil lamps']),
+    partners(['holi', 'Holi'], ['coloured-powder', 'Coloured powder']),
+    partners(['eid-al-fitr', 'Eid al-Fitr'], ['end-of-ramadan', 'End of Ramadan']),
+    partners(['nowruz', 'Nowruz'], ['haft-sin-table', 'Haft-sin table']),
+    partners(['hanukkah', 'Hanukkah'], ['dreidel', 'Dreidel']),
+    partners(['passover', 'Passover'], ['matzo', 'Matzo']),
+    partners(['christmas', 'Christmas'], ['stockings-by-the-fire', 'Stockings by the fire']),
+    partners(['easter', 'Easter'], ['egg-hunt', 'Egg hunt']),
+    partners(['halloween', 'Halloween'], ['trick-or-treat', 'Trick or treat']),
+    partners(['day-of-the-dead', 'Day of the Dead'], ['marigold-altar', 'Marigold altar']),
+    partners(['valentines-day', 'Valentine’s Day'], ['a-dozen-roses', 'A dozen roses']),
+    partners(['new-years-eve', 'New Year’s Eve'], ['midnight-countdown', 'Midnight countdown']),
+    partners(['april-fools-day', 'April Fools’ Day'], ['silly-pranks', 'Silly pranks']),
+    partners(['st-patricks-day', 'St Patrick’s Day'], ['shamrocks', 'Shamrocks']),
+    partners(['rio-carnival', 'Rio Carnival'], ['samba-parade', 'Samba parade']),
+    partners(['oktoberfest', 'Oktoberfest'], ['giant-pretzels', 'Giant pretzels']),
+    partners(['thanksgiving', 'Thanksgiving'], ['pumpkin-pie', 'Pumpkin pie']),
+  ],
+};
