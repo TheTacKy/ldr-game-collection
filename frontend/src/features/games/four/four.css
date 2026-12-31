@@ -6,6 +6,15 @@
   justify-content: center;
   gap: 24px;
 }
+/* As wide and tall as the biggest board, so that the buttons beside it stay put. */
+.four-stage {
+  width: min(100%, calc((100dvh - 170px) * 9 / 8));
+  aspect-ratio: 9 / 8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+}
 .four-board {
   /* As big as fits under the status on a laptop, with a row above for the waiting piece. */
   width: min(100%, calc((100dvh - 170px) * var(--columns) / (var(--rows) + 1)));
@@ -110,10 +119,17 @@
   }
 }
 .four-side {
-  /* Keeps its place when empty, so that the board never jumps. */
   width: 190px;
   display: grid;
   gap: 12px;
+}
+.four-actions {
+  display: grid;
+  grid-template-rows: repeat(2, 48px);
+  gap: 12px;
+}
+.four-sizes[data-off] {
+  visibility: hidden;
 }
 .four-sizes {
   display: grid;

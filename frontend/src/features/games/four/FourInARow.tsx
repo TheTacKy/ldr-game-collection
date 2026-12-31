@@ -96,94 +96,102 @@ export function FourInARow({ shared, camera, onLeave }: GameProps) {
         {played}
       </p>
       <div className="four-play">
-        <div
-          ref={grid}
-          className="four-board"
-          data-over={over || undefined}
-          style={{ '--columns': columns, '--rows': rows } as React.CSSProperties}
-        >
-          {Array.from({ length: columns }, (_, column) => {
-            const land = mine ? landing(board, column, columns, rows) : -1;
-            return (
-              <button
-                key={column}
-                type="button"
-                className="four-column"
-                aria-label={describeColumn(board, column, who, columns, rows)}
-                // Not `disabled`, so that keyboard focus stays where it is between turns.
-                aria-disabled={land < 0}
-                onClick={() => drop(column)}
-              >
-                <span className="four-above">
-                  {land >= 0 && <span className="piece" data-seat={seatOf(me)} data-waiting />}
-                </span>
-                <span className="four-holes">
-                  {Array.from({ length: rows }, (_, row) => {
-                    const cell = row * columns + column,
-                      owner = board[cell];
-                    return (
-                      <span key={row} className="four-hole">
-                        {owner && (
-                          <span
-                            className="piece"
-                            data-seat={seatOf(owner)}
-                            data-last={cell === last || undefined}
-                            data-new={(cell === last && !seen.back) || undefined}
-                            data-won={line.includes(cell) || undefined}
-                            style={{ '--drop': row + 1 } as React.CSSProperties}
-                          />
-                        )}
-                        {cell === land && <span key="ghost" className="piece" data-seat={seatOf(me)} data-ghost />}
-                      </span>
-                    );
-                  })}
-                </span>
-              </button>
-            );
-          })}
+        <div className="four-stage">
+          <div
+            ref={grid}
+            className="four-board"
+            data-over={over || undefined}
+            style={{ '--columns': columns, '--rows': rows } as React.CSSProperties}
+          >
+            {Array.from({ length: columns }, (_, column) => {
+              const land = mine ? landing(board, column, columns, rows) : -1;
+              return (
+                <button
+                  key={column}
+                  type="button"
+                  className="four-column"
+                  aria-label={describeColumn(board, column, who, columns, rows)}
+                  // Not `disabled`, so that keyboard focus stays where it is between turns.
+                  aria-disabled={land < 0}
+                  onClick={() => drop(column)}
+                >
+                  <span className="four-above">
+                    {land >= 0 && <span className="piece" data-seat={seatOf(me)} data-waiting />}
+                  </span>
+                  <span className="four-holes">
+                    {Array.from({ length: rows }, (_, row) => {
+                      const cell = row * columns + column,
+                        owner = board[cell];
+                      return (
+                        <span key={row} className="four-hole">
+                          {owner && (
+                            <span
+                              className="piece"
+                              data-seat={seatOf(owner)}
+                              data-last={cell === last || undefined}
+                              data-new={(cell === last && !seen.back) || undefined}
+                              data-won={line.includes(cell) || undefined}
+                              style={{ '--drop': row + 1 } as React.CSSProperties}
+                            />
+                          )}
+                          {cell === land && <span key="ghost" className="piece" data-seat={seatOf(me)} data-ghost />}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="four-side">
-          {asking && asking !== me && (
-            <>
-              {[true, false].map((yes) => (
-                <button
-                  key={String(yes)}
-                  type="button"
-                  className={yes ? 'button primary' : 'button'}
-                  onClick={() => play({ type: 'answerBack', yes, move: moves })}
-                >
-                  {yes ? 'Let them' : 'Keep it'}
-                </button>
-              ))}
-            </>
-          )}
-          {!asking && over && (
-            <button type="button" className="button primary" onClick={() => play({ type: 'again' })}>
-              Play again
-            </button>
-          )}
-          {!asking && canAsk && (
-            <button type="button" className="button" onClick={() => play({ type: 'askBack', move: moves })}>
-              Ask to take it back
-            </button>
-          )}
-          {!asking && (moves === 0 || over) && (
-            <div className="four-sizes" role="group" aria-label="Board size">
-              <span aria-hidden="true">Board size</span>
-              {BOARDS.map(([wide, high], index) => (
-                <button
-                  key={index}
-                  type="button"
-                  className="four-size"
-                  aria-label={`${wide} by ${high}`}
-                  aria-pressed={wide === columns && high === rows}
-                  onClick={() => play({ type: 'size', board: index, move: moves })}
-                >
-                  {wide} × {high}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Always the same height, so that a second click can't land on a button that has moved up. */}
+          <div className="four-actions">
+            {asking && asking !== me && (
+              <>
+                {[true, false].map((yes) => (
+                  <button
+                    key={String(yes)}
+                    type="button"
+                    className={yes ? 'button primary' : 'button'}
+                    onClick={() => play({ type: 'answerBack', yes, move: moves })}
+                  >
+                    {yes ? 'Let them' : 'Keep it'}
+                  </button>
+                ))}
+              </>
+            )}
+            {!asking && over && (
+              <button type="button" className="button primary" onClick={() => play({ type: 'again' })}>
+                Play again
+              </button>
+            )}
+            {!asking && canAsk && (
+              <button type="button" className="button" onClick={() => play({ type: 'askBack', move: moves })}>
+                Ask to take it back
+              </button>
+            )}
+          </div>
+          <div
+            className="four-sizes"
+            role="group"
+            aria-label="Board size"
+            data-off={!!asking || (moves > 0 && !over) || undefined}
+          >
+            <span aria-hidden="true">Board size</span>
+            {BOARDS.map(([wide, high], index) => (
+              <button
+                key={index}
+                type="button"
+                className="four-size"
+                aria-label={`${wide} by ${high}`}
+                aria-pressed={wide === columns && high === rows}
+                onClick={() => play({ type: 'size', board: index, move: moves })}
+              >
+                {wide} × {high}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </GameFrame>
