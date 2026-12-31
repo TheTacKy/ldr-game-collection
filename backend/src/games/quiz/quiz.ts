@@ -1,94 +1,180 @@
 import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
-import { GUESSING, LIKELY } from './questions.js';
+import { Choice } from '../packs/choice.js';
+import { answerTo, match } from './answer.js';
+import { Deck } from './deck.js';
+import { PACKS } from './packs/index.js';
+import { LENGTHS, planFor, type Length, type Slot } from './plan.js';
+import type { Question, QuizPack } from './question.js';
 
-const LONGEST_ANSWER = 80;
-/** After four guesses each time, one question about them both. */
-const ROUNDS = 2;
-const GUESSES = 4;
+interface Asked {
+  question: Question;
+  /** The name of its pack. */
+  pack: string;
+  subject: string | null;
+}
+/** What's left of a question about one person, to look back at. */
+interface Done {
+  text: string;
+  subject: string;
+  answer: string;
+  guess: string;
+  right: boolean;
+}
 
-type Question = { text: string } & ({ kind: 'guess'; subject: string } | { kind: 'likely' });
-
-/** One answers about themselves while the other guesses what they'll say. */
+/** One answers about themselves while the other guesses what they'll say. Some questions are about both. */
 export class Quiz implements Game {
-  private questions: Question[] = [];
+  private choice: Choice<Question>;
+  private phase: 'choose' | 'answer' | 'mark' | 'reveal' | 'over' = 'choose';
+  private length: Length = 'usual';
+  private deck: Deck;
+  private slots: Slot[] = [];
   private index = 0;
+  private now: Asked | null = null;
   private answers = new Map<string, string>();
   private right: boolean | null = null;
-  private score: Record<string, number> = {};
+  /** The question before this one was skipped. Nobody is told by whom. */
+  private skipped = false;
+  private history: Done[] = [];
+  /** Goes up whenever there's something else to press for, so that a late press can't count for the next one. */
+  private turn = 0;
 
-  constructor(private table: Table) {
-    this.deal();
+  constructor(
+    private table: Table,
+    packs: readonly QuizPack[] = PACKS,
+  ) {
+    this.choice = new Choice(table, 'quiz', packs);
+    this.deck = new Deck(table, []);
   }
 
-  private deal() {
-    const ids = this.table.players().map((p) => p.id);
-    const first = Math.floor(this.table.random() * ids.length);
-    this.questions = [];
-    for (let round = 0; round < ROUNDS; round++) {
-      for (let i = 0; i < GUESSES; i++)
-        this.questions.push({
-          kind: 'guess',
-          subject: ids[(first + i) % ids.length]!,
-          text: GUESSING[this.table.draw('quiz-guess', GUESSING.length)]!,
-        });
-      this.questions.push({ kind: 'likely', text: LIKELY[this.table.draw('quiz-likely', LIKELY.length)]! });
-    }
-    this.score = Object.fromEntries(ids.map((id) => [id, 0]));
-    this.index = 0;
-    this.clear();
+  private get ids() {
+    return this.table.players().map((p) => p.id);
   }
-  private clear() {
-    this.answers.clear();
-    this.right = null;
-  }
-  private get allIn() {
-    return this.table.players().every((p) => this.answers.has(p.id));
+  private guesserOf(subject: string) {
+    return this.ids.find((id) => id !== subject) ?? subject;
   }
 
   stateFor(id: string) {
-    const { questions, index, answers, right, score } = this;
-    const question = questions[index];
-    const phase = !question ? 'over' : this.allIn ? 'reveal' : 'answer';
+    const { phase, now, answers, right, history, choice, length, turn, index, slots, skipped } = this;
+    const subject = now?.subject ?? null,
+      question = now?.question;
+    const revealed = phase === 'reveal';
+    // The person it's about sees the guess first. The other has to wait for them to show their answer.
+    const mayLook = revealed || (phase === 'mark' && id === subject);
     return {
       type: 'state',
       phase,
+      choice: choice.stateFor(id),
+      length,
+      turn,
       index,
-      total: questions.length,
+      total: slots.length,
       kind: question?.kind ?? null,
-      text: question?.text ?? '',
-      subject: question?.kind === 'guess' ? question.subject : null,
+      text: question?.id ?? '',
+      choices: question?.kind === 'pick' ? question.choices : [],
+      min: question?.kind === 'number' ? question.min : 0,
+      max: question?.kind === 'number' ? question.max : 0,
+      pack: now?.pack ?? null,
+      subject,
+      skipped,
       mine: answers.get(id) ?? null,
       answered: [...answers.keys()],
-      // Nobody gets the other answer early, so there's nothing to peek at.
-      answers: phase === 'reveal' ? Object.fromEntries(answers) : null,
+      answers: mayLook ? Object.fromEntries(answers) : null,
+      /** Whether the guess matches, if there's nothing to decide. */
+      exact: phase === 'mark' && id === subject ? this.exact : null,
       right,
-      score,
+      more: revealed ? question!.more : null,
+      score: Object.fromEntries(this.ids.map((p) => [p, history.filter((h) => h.right && h.subject !== p).length])),
+      history: phase === 'over' ? history : [],
     };
   }
   playerChanged() {}
 
-  receive(from: string, { type, index, answer, right }: Record<string, unknown>) {
-    const question = this.questions[this.index];
-    if (isPaused(this.table)) return;
-    if (!question) {
-      if (type !== 'again') return;
-      this.deal();
-      return tellEveryone(this.table, this);
-    }
-    if (index !== this.index) return;
-    if (type === 'answer' && !this.allIn && typeof answer === 'string') {
-      const text = answer.trim().slice(0, LONGEST_ANSWER);
-      if (!text || (question.kind === 'likely' && !this.table.players().some((p) => p.id === text))) return;
-      this.answers.set(from, text);
-    } else if (type === 'mark' && this.allIn && question.kind === 'guess' && this.right === null) {
-      if (from !== question.subject || typeof right !== 'boolean') return;
-      this.right = right;
-      const guesser = this.table.players().find((p) => p.id !== from);
-      if (right && guesser) this.score[guesser.id]!++;
-    } else if (type === 'next' && this.allIn && (question.kind === 'likely' || this.right !== null)) {
-      this.index++;
-      this.clear();
-    } else return;
+  /**
+   * `pack` ticks one, and `begin` starts with a length and the packs they saw. The rest needs `turn`: `answer`, `skip`,
+   * `mark` (from the person it's about, which shows their answer), `next`, and at the end `again` or `change`.
+   */
+  receive(from: string, message: Record<string, unknown>) {
+    if (isPaused(this.table) || !this.take(from, message)) return;
     tellEveryone(this.table, this);
+  }
+
+  private take(from: string, message: Record<string, unknown>): boolean {
+    const { type } = message,
+      { phase } = this;
+    if (phase === 'choose') {
+      if (type !== 'begin') return this.choice.receive(from, message);
+      const length = LENGTHS.find((l) => l === message.length);
+      if (!length || message.picked !== this.choice.picked) return false;
+      this.length = length;
+      this.begin();
+      return true;
+    }
+    if (message.turn !== this.turn) return false;
+    if (phase === 'answer' && type === 'answer') return this.answer(from, message.answer);
+    if (phase === 'answer' && type === 'skip') this.ask(true);
+    else if (phase === 'mark' && type === 'mark') return this.mark(from, message.right);
+    else if (phase === 'reveal' && type === 'next') {
+      this.index++;
+      this.ask();
+    } else if (phase === 'over' && type === 'again') this.begin();
+    else if (phase === 'over' && type === 'change') {
+      this.phase = 'choose';
+      this.turn++;
+    } else return false;
+    return true;
+  }
+
+  private begin() {
+    this.deck = new Deck(this.table, this.choice.on);
+    this.slots = planFor(this.length, this.deck.left, this.ids, this.table.random);
+    this.history = [];
+    this.index = 0;
+    this.ask();
+  }
+
+  /** Puts the next question on the table. If somebody skipped so many that there are none left, it's a shorter game. */
+  private ask(skipped = false) {
+    this.answers.clear();
+    this.right = null;
+    this.now = null;
+    this.skipped = skipped;
+    this.turn++;
+    while (!this.now && this.index < this.slots.length) {
+      const { group, subject } = this.slots[this.index]!;
+      const next = this.deck.next(group);
+      if (next) this.now = { ...next, subject };
+      else this.slots.splice(this.index, 1);
+    }
+    this.phase = this.now ? 'answer' : 'over';
+  }
+
+  /** They can change their mind until both have answered. */
+  private answer(from: string, given: unknown): boolean {
+    const answer = answerTo(this.now!.question, given, this.ids);
+    if (answer === null || this.answers.get(from) === answer) return false;
+    this.answers.set(from, answer);
+    if (this.ids.every((id) => this.answers.has(id))) this.phase = this.now!.subject ? 'mark' : 'reveal';
+    return true;
+  }
+
+  private get exact(): boolean | null {
+    const { question, subject } = this.now!;
+    return match(question, this.answers.get(subject!)!, this.answers.get(this.guesserOf(subject!))!);
+  }
+
+  private mark(from: string, said: unknown): boolean {
+    const { question, subject } = this.now!;
+    const right = this.exact ?? said;
+    if (from !== subject || typeof right !== 'boolean') return false;
+    this.right = right;
+    this.history.push({
+      text: question.id,
+      subject,
+      answer: this.answers.get(subject)!,
+      guess: this.answers.get(this.guesserOf(subject))!,
+      right,
+    });
+    this.phase = 'reveal';
+    return true;
   }
 }

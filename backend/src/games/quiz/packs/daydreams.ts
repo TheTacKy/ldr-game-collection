@@ -1,0 +1,92 @@
+import { likely, number, pick, write, type QuizPack } from '../question.js';
+
+export const daydreams: QuizPack = {
+  id: 'daydreams',
+  name: 'Daydreams',
+  about: 'Superpowers, dream homes, silly what-ifs',
+  kind: 'everyday',
+  items: [
+    write('Which superpower would you pick?', 'What’s the first thing you’d do with it?'),
+    write('Which country would you live in for a year?', 'What would you miss from home?'),
+    write('You open a tiny shop. What does it sell?', 'What’s written over the door?'),
+    write('Which talent would you like to wake up with?', 'Who hears about it first?'),
+    write('You get a surprise week off. How do you spend it?', 'Am I invited?'),
+    write('A mystery parcel arrives. What do you hope is inside?', 'And who do you hope sent it?'),
+    write('Which animal would you most like to talk to?', 'What would you ask it?'),
+    write('What would the book about your life be called?', 'How does the first chapter start?'),
+    write('Which job would you try for just one day?', 'How badly would it go?'),
+    write('Which invention are you still waiting for?', 'What would you use it for first?'),
+    write('Which person from history would you have for dinner?', 'What would you cook for them?'),
+    pick(
+      'Where’s the dream home?',
+      ['By the sea', 'In a huge city', 'Up a mountain', 'In a sleepy village'],
+      'What’s the view from the kitchen?',
+    ),
+    pick(
+      'You find a time machine. Where to?',
+      ['The distant past', 'The far future', 'Last Tuesday', 'I’m not touching it'],
+      'What are you bringing back?',
+    ),
+    pick(
+      'Your home gets one extra room. What is it?',
+      ['A library', 'A cinema', 'A greenhouse', 'A room just for cats'],
+      'What’s the first thing you put in it?',
+    ),
+    pick(
+      'Which would you rather understand?',
+      ['Every language', 'Every animal', 'Every machine', 'What people really mean'],
+      'Where would you go to try it out?',
+    ),
+    pick(
+      'You’re a ghost. What do you do all day?',
+      ['Move the furniture', 'Whisper bad advice', 'Haunt a bakery', 'Nap in the attic'],
+      'Who gets haunted first?',
+    ),
+    pick(
+      'What kind of dragon would you have?',
+      ['Tiny and rude', 'Huge and gentle', 'Wise and tired', 'Scared of everything'],
+      'What’s its name?',
+    ),
+    pick(
+      'What’s your part in the heist?',
+      ['The mastermind', 'The driver', 'The distraction', 'The one who trips the alarm'],
+      'What are we stealing?',
+    ),
+    pick(
+      'Whose life would you borrow for a week?',
+      ['An astronaut’s', 'A lighthouse keeper’s', 'A pop star’s', 'A house cat’s'],
+      'What’s the first thing on the schedule?',
+    ),
+    pick(
+      'How would you travel, if you could choose?',
+      ['Flying carpet', 'Magical night train', 'Teleporting', 'On a very large bird'],
+      'Where’s our first stop?',
+    ),
+    pick(
+      'What’s your one luxury on a desert island?',
+      ['A piano', 'Endless books', 'A proper bed', 'A coffee machine'],
+      'What would you miss after a week?',
+    ),
+    pick(
+      'You wake up famous. What for?',
+      ['A song', 'A great discovery', 'Falling over online', 'Something I baked'],
+      'What’s the headline?',
+    ),
+    pick(
+      'Which door do you open?',
+      ['One that smells of the sea', 'One with music behind it', 'A very small one', 'The one marked “Don’t”'],
+      'What do you think is behind it?',
+    ),
+    number('How many days would you last alone in the wild?', 1, 100, 'What would finish you off?'),
+    number('How many secret passages does your dream home have?', 0, 12, 'Where does the best one lead?'),
+    number('What’s the right number of cats?', 0, 20, 'And how many is too many?'),
+    number('Which age would you like to be for one week?', 5, 100, 'What would you do with it?'),
+    likely('board a spaceship without asking where it’s going', 'What do they forget to pack?'),
+    likely('become the villain, but a polite one', 'What’s the evil plan?'),
+    likely('win a quiz show by guessing', 'Which topic would sink you?'),
+    likely('make friends with the monster under the bed', 'What would they talk about?'),
+    likely('waste all three wishes', 'On what?'),
+    likely('press the big red button', 'How long would they last before pressing it?'),
+    likely('land in the wrong century and fit right in', 'Which century, and what’s the outfit?'),
+  ],
+};

@@ -1,0 +1,97 @@
+import { likely, number, pick, write, type QuizPack } from '../question.js';
+
+export const everyday: QuizPack = {
+  id: 'everyday',
+  name: 'Everyday',
+  about: 'Habits, moods and small disasters',
+  kind: 'everyday',
+  items: [
+    write('What’s the first thing you do when you wake up?', 'And on a day when nobody needs you?'),
+    write('Which chore would you happily never do again?', 'Is there one you secretly like?'),
+    write('What makes you laugh every single time?', 'When did it last get you?'),
+    write('Which app do you open without even thinking?', 'What are you hoping to find there?'),
+    write('What small thing can ruin your whole morning?', 'And what rescues it?'),
+    write('What’s your favourite smell?', 'Where does it take you?'),
+    write('What’s your most-used emoji?', 'Who gets the most of them?'),
+    write('The ceiling is leaking. What do you save first?', 'What’s the story behind it?'),
+    write('What could you talk about for an hour without notes?', 'Go on, give me the first minute.'),
+    write('What tiny thing makes a day better?', 'When did it last happen?'),
+    write('How can people tell that you’re nervous?', 'What helps when you are?'),
+    pick(
+      'The alarm goes off. What do you do?',
+      ['Get straight up', 'Snooze it once', 'Snooze until it’s a crisis', 'I was awake already'],
+      'What’s your best excuse for being late?',
+    ),
+    pick(
+      'What’s your natural bedtime?',
+      ['Before ten', 'Around midnight', 'Two in the morning', 'What’s a bedtime?'],
+      'What keeps you up the longest?',
+    ),
+    pick(
+      'How tidy is your room right now?',
+      ['Spotless', 'Lived in', 'There’s a chair of clothes', 'Please don’t look'],
+      'What’s the oddest thing in there?',
+    ),
+    pick(
+      'Someone rings without warning. What do you do?',
+      ['Answer at once', 'Watch it ring out', 'Text “what’s up?”', 'Panic a little'],
+      'Who do you always pick up for?',
+    ),
+    pick(
+      'You wave back, but they meant someone else. Now what?',
+      ['Turn it into a stretch', 'Keep waving', 'Move to another city', 'Laugh about it'],
+      'What’s your most awkward moment this year?',
+    ),
+    pick(
+      'What’s your kind of weather?',
+      ['Blazing sun', 'Crisp and cold', 'Heavy rain', 'Thick snow'],
+      'What’s the perfect thing to do in it?',
+    ),
+    pick(
+      'Which do you lose most often?',
+      ['Keys', 'Phone', 'One earphone', 'My train of thought'],
+      'Where does it usually turn up?',
+    ),
+    pick(
+      'How fast do you reply to messages?',
+      ['Within seconds', 'Within the day', 'Next week, with an apology', 'Instantly, but in my head'],
+      'Whose messages do you open first?',
+    ),
+    pick(
+      'There’s a spider in the bath. What now?',
+      ['Rescue it', 'Shout for help', 'Give it a name', 'The bath is its now'],
+      'How did it go last time?',
+    ),
+    pick(
+      'If you were a house plant, which would you be?',
+      ['Thriving, somehow', 'Dramatic about water', 'Plastic, but committed', 'On the sill, judging'],
+      'Who’s keeping you alive?',
+    ),
+    pick(
+      'Flat-pack furniture arrives. What’s your job?',
+      ['Reading the instructions', 'Ignoring the instructions', 'Holding things', 'Making the tea'],
+      'Has anything you built ever fallen apart?',
+    ),
+    pick(
+      'How do you feel about surprises?',
+      ['Love them', 'Only small ones', 'Warn me first'],
+      'What’s the best one you’ve ever had?',
+    ),
+    number('How many browser tabs do you have open, roughly?', 0, 60, 'Which one has been there the longest?'),
+    number(
+      'What’s your phone battery on right now, without looking?',
+      0,
+      100,
+      'What’s the lowest you’ve gone out with?',
+    ),
+    number('How many alarms do you set for something important?', 1, 12, 'Have you ever slept through them all?'),
+    number('How human are you before breakfast, from 0 to 10?', 0, 10, 'What’s the quickest way to fix it?'),
+    likely('survive a zombie apocalypse', 'So what happens to the other one?'),
+    likely('forget why they walked into a room', 'What were they looking for?'),
+    likely('hear a stranger’s life story on a train', 'What’s the best one you’ve heard?'),
+    likely('get lost with the map open in their hand', 'Where did it go most wrong?'),
+    likely('name the robot vacuum', 'What’s it going to be called?'),
+    likely('send a voice message as long as a podcast', 'What was the last one about?'),
+    likely('laugh at completely the wrong moment', 'Is it a story we can tell?'),
+  ],
+};

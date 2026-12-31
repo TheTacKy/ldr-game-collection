@@ -1,0 +1,92 @@
+import { likely, number, pick, write, type QuizPack } from '../question.js';
+
+export const timeOff: QuizPack = {
+  id: 'time-off',
+  name: 'Time off',
+  about: 'Trips, hobbies and lazy Sundays',
+  kind: 'everyday',
+  items: [
+    write('Which city would you go back to tomorrow?', 'Where do you go first?'),
+    write('What’s your perfect Sunday?', 'When did you last have one?'),
+    write('Which hobby would you start if nobody could watch?', 'What’s stopping you?'),
+    write('What do you always forget to pack?', 'And what do you always pack and never use?'),
+    write('What’s your favourite board or card game?', 'Are you a good loser?'),
+    write('What do you do with a rainy afternoon?', 'What’s playing in the background?'),
+    write('What do you end up photographing on every trip?', 'Can you find me one?'),
+    write('Which place have you always wanted to see?', 'Where did you first hear about it?'),
+    write('What’s the best thing you’ve ever brought home from a trip?', 'Where does it live now?'),
+    write('Which song starts a road trip?', 'Who’s singing the loudest?'),
+    write('What can you do for hours and forget to eat?', 'What do you love about it?'),
+    pick(
+      'What kind of holiday is it?',
+      ['A beach', 'A big city', 'The mountains', 'My own sofa'],
+      'What are we doing on the first morning?',
+    ),
+    pick(
+      'When do you get to the airport?',
+      ['Three hours early', 'Exactly on time', 'Running', 'I’m at the wrong airport'],
+      'What’s the closest you’ve come to missing one?',
+    ),
+    pick(
+      'How do you plan a trip?',
+      ['With a spreadsheet', 'A few pins on a map', 'Wake up and see', 'I carry, you plan'],
+      'Which plan went wrong in the best way?',
+    ),
+    pick(
+      'It’s Friday night and you’re free. Where are you?',
+      ['Out dancing', 'At dinner with friends', 'In front of a film', 'Asleep by nine'],
+      'What does a great one look like?',
+    ),
+    pick(
+      'What’s your part in the karaoke room?',
+      ['First on the mic', 'Duets only', 'Tambourine', 'Ordering the snacks'],
+      'What’s your song?',
+    ),
+    pick(
+      'When do you pack?',
+      ['A week before', 'The night before', 'While the taxi waits', 'I never unpacked'],
+      'What goes in first?',
+    ),
+    pick(
+      'Which souvenir comes home with you?',
+      ['A fridge magnet', 'Something to eat', 'A postcard', 'A stone from the beach'],
+      'Which one do you still have?',
+    ),
+    pick(
+      'Who are you on a long walk?',
+      ['The one setting the pace', 'The one greeting every dog', 'The one with the map', 'The one asking about lunch'],
+      'Where’s the best walk you’ve done?',
+    ),
+    pick(
+      'Which view would you like to wake up to?',
+      ['Rice terraces', 'City rooftops', 'The open sea', 'A snowy forest'],
+      'How long would you stay in bed looking at it?',
+    ),
+    pick(
+      'What’s your plan at a theme park?',
+      ['The biggest ride, twice', 'The gentle rides', 'Holding everyone’s bags', 'I’m here for the food'],
+      'Which ride would you never go on?',
+    ),
+    pick(
+      'How do you wind down?',
+      ['A long bath', 'Loud music', 'A game', 'Cleaning, oddly enough'],
+      'How can I tell that you need to?',
+    ),
+    pick(
+      'You have ten arcade tokens. Where do they go?',
+      ['Claw machine', 'Racing game', 'Dance machine', 'Photo booth'],
+      'What would you be hoping to win?',
+    ),
+    number('How many photos do you take on a day out?', 0, 200, 'Do you ever look at them again?'),
+    number('How many outfits do you pack for three days?', 1, 15, 'How many do you actually wear?'),
+    number('How well do you sleep on a train, from 0 to 10?', 0, 10, 'Have you ever missed your stop?'),
+    number('How many hours could you spend in a bookshop?', 0, 10, 'Which shelf would I find you at?'),
+    likely('miss the train while buying a snack for it', 'Which snack was worth it?'),
+    likely('miss the view because there was a dog', 'Describe the dog.'),
+    likely('walk in circles before asking the way', 'How long would it take?'),
+    likely('empty the claw machine on the last go', 'What are you winning for the other one?'),
+    likely('plan a relaxing holiday, minute by minute', 'What’s on for 9.15?'),
+    likely('fall asleep ten minutes into the film', 'Which ending are you still missing?'),
+    likely('bring a book everywhere and never open it', 'Which book has travelled the furthest?'),
+  ],
+};
