@@ -40,7 +40,7 @@ const TYPES: Record<string, string> = {
   memory: 'choose turn again',
   quiz: 'answer mark next again',
   charades: TURNS,
-  drawing: `${TURNS} stroke more undo clear`,
+  drawing: `${TURNS} stroke more undo clear done done`,
   photobooth: 'ready strip scene inspire stop picks',
 };
 
@@ -102,6 +102,13 @@ function play(id: string, seed: number, steps: number) {
       assert.ok(Math.abs(a! - b!) <= 1 && a! + b! === state.moves);
       assert.equal(state.board.length, 42);
     }
+    if (id === 'drawing' && state.pressed) {
+      assert.ok(
+        state.phase === 'show' || state.phase === 'over' || !state.drawings,
+        'the other drawing was sent early',
+      );
+      assert.ok(['draw', 'squiggle'].includes(state.phase) || state.endsAt === null, 'the clock runs between drawings');
+    }
     if (id === 'quiz') assert.ok(state.phase === 'reveal' || state.answers === null, 'an answer was given away');
   };
   const message = (p: Someone): Record<string, unknown> => {
@@ -110,7 +117,7 @@ function play(id: string, seed: number, steps: number) {
     const whole = (n: number) => Math.floor(random() * n);
     return {
       type: or(pick(TYPES[id]!.split(' '))),
-      way: or(pick(['speed', 'casual'])),
+      way: or(pick(id === 'drawing' ? ['speed', 'casual', 'both', 'finish'] : ['speed', 'casual'])),
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
       on: or(random() < 0.7),
@@ -192,5 +199,6 @@ for (const { id } of GAMES)
     }
     // Otherwise this would only be testing the first page.
     const far: Record<string, string> = { four: 'won', photobooth: 'photos', memory: 'play' };
+    if (id === 'drawing') assert.ok(seen.has('squiggle') && seen.has('show'), 'never drew at the same time');
     if (id !== 'cards') assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
   });
