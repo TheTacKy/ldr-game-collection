@@ -3,6 +3,13 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
   width: 100%;
+  /* What starts a game stays in reach while there are packs to scroll through. */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 8px;
+  margin-block: -8px;
+  background: var(--paper);
 }
 .turns-offer {
   display: grid;
@@ -69,4 +76,12 @@
   padding: 12px;
   background: var(--surface);
   border-radius: 8px;
+}
+.turns-over .actions {
+  position: sticky;
+  bottom: 0;
+  justify-content: center;
+  width: 100%;
+  padding-block: 12px;
+  background: var(--paper);
 }
