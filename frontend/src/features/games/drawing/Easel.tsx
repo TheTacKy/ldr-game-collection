@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import { useLatest } from '../../../shared/lib/useLatest';
 import type { SharedRoom } from '../../room/useRoom';
 import { Cursor } from './Cursor';
-import { useKeys, useWheel } from './input';
+import { penStep, useKeys, useWheel, type Pointer } from './input';
 import { Painter } from './painter';
 import { corners } from './shape';
 import { apply, costOf, isFull, MOST_POINTS, PAGE, shown, SQUIGGLE, toPage } from './strokes';
@@ -41,8 +41,8 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   const [painter] = useState(() => new Painter());
   const sketch = useRef<Sketch>({ strokes: [], undone: [] });
   const base = useLatest(given);
-  /** The last point of the line under the pointer, or null between lines. */
-  const pen = useRef<readonly [number, number] | null>(null);
+  /** The pointer that's drawing and the last point of its line, or null between lines. */
+  const pen = useRef<(Pointer & { at: readonly [number, number] }) | null>(null);
   const waiting = useRef<number[]>([]);
   /** A shape being dragged out. Nobody else sees it before it's finished. */
   const draft = useRef<Stroke | null>(null);
@@ -128,6 +128,8 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
     setInking(false);
     show();
   }, [show]);
+  /** Stops where it was, when nobody knows where the pointer was let go. */
+  const lose = () => (draft.current ? drop() : end());
 
   /** Undoes, redoes or clears. A line still being drawn ends first, or the rest of it would join the one before. */
   const revise = (type: Revision) => {
@@ -136,7 +138,8 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
     if ((type === 'undo' ? strokes : type === 'redo' ? undone : shown(strokes)).length) change({ type });
   };
 
-  const active = mine && !paused;
+  const active = mine && !paused,
+    { clicks } = tools;
   useEffect(() => {
     if (active) return;
     drop();
@@ -146,26 +149,29 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
     if (!active) return;
     // A click anywhere else is for something else, so it ends the line too.
     const elsewhere = (e: globalThis.PointerEvent) => {
-      if (pen.current && e.target !== canvas.current) end();
+      if (e.target !== canvas.current && pen.current && penStep(e, pen.current, clicks)) end();
     };
     addEventListener('pointerdown', elsewhere, true);
     return () => removeEventListener('pointerdown', elsewhere, true);
-  }, [active, end]);
+  }, [active, clicks, end]);
   useKeys(
     active,
     (action) => {
       if (action === 'undo' || action === 'redo') revise(action);
-      else if (!plain) tools.setTool(action);
+      else tools.setTool(action);
     },
     drop,
+    plain ? [] : undefined,
   );
   useWheel(canvas, active && !plain, (by) => tools.setWidth((width) => width + by * WHEEL));
 
   const at = (e: PointerEvent<HTMLCanvasElement> | globalThis.PointerEvent, box: DOMRect) =>
     toPage(e.clientX, e.clientY, box);
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!active || e.button !== 0) return;
-    if (pen.current) return tools.clicks ? end() : undefined;
+    const step = active && penStep(e, pen.current, clicks);
+    if (!step) return;
+    if (step === 'end') return end();
+    if (step === 'restart') lose();
     const place = at(e, e.currentTarget.getBoundingClientRect());
     if (!plain && tools.tool === 'pick') return tools.pickUp(colorAt(e.currentTarget, place));
     const style = plain ? SQUIGGLE : tools.pen;
@@ -179,37 +185,39 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
     }
     if (!plain && tool !== 'eraser') tools.noteUse();
     e.currentTarget.setPointerCapture(e.pointerId);
-    pen.current = place;
+    pen.current = { at: place, pointerId: e.pointerId, pointerType: e.pointerType };
     setInking(true);
     if (tool === 'brush' || tool === 'eraser') return change({ type: 'stroke', ...style, points: [...place] });
     draft.current = { ...style, points: corners(tool, place, place) };
     show();
   };
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!active || !pen.current) return;
+    const step = active && penStep(e, pen.current, clicks);
+    if (!step || !pen.current) return;
+    if (step === 'lost') return lose();
     const box = e.currentTarget.getBoundingClientRect();
     if (draft.current) {
-      draft.current.points = corners(draft.current.tool, pen.current, at(e, box), e.shiftKey);
+      draft.current.points = corners(draft.current.tool, pen.current.at, at(e, box), e.shiftKey);
       return show();
     }
     // Fast movements arrive several at a time.
     const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
     let room = MOST_POINTS - costOf(shown(sketch.current.strokes));
-    for (const step of steps.length ? steps : [e.nativeEvent]) {
-      const next = at(step, box);
-      if (Math.hypot(next[0] - pen.current[0], next[1] - pen.current[1]) < CLOSEST) continue;
+    for (const one of steps.length ? steps : [e.nativeEvent]) {
+      const next = at(one, box);
+      if (Math.hypot(next[0] - pen.current.at[0], next[1] - pen.current.at[1]) < CLOSEST) continue;
       if (room-- < 1) break;
-      pen.current = next;
+      pen.current.at = next;
       apply(sketch.current, { type: 'more', points: [...next] });
       waiting.current.push(...next);
     }
     show();
   };
   const up = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!pen.current) return;
+    if (!penStep(e, pen.current, clicks)) return;
     if (e.type === 'pointercancel' && draft.current) return drop();
     // After a click the line goes on until the next one. A finger can't move without touching.
-    const clicked = tools.clicks && e.type === 'pointerup' && e.pointerType !== 'touch';
+    const clicked = clicks && e.type === 'pointerup' && e.pointerType !== 'touch';
     const [x, y, x2, y2] = draft.current?.points ?? [];
     const dragged = draft.current
       ? Math.hypot(x2! - x!, y2! - y!) > SHAKE
@@ -225,7 +233,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
           {...PAGE}
           className="easel-page"
           data-active={active || undefined}
-          data-inking={(inking && tools.clicks) || undefined}
+          data-inking={(inking && clicks) || undefined}
           role="img"
           aria-label={mine ? 'Your drawing' : 'The drawing so far'}
           onPointerDown={down}
