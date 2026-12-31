@@ -10,6 +10,7 @@ import type { Start } from '../messages';
 import type { Camera } from '../../../camera/useCamera';
 import type { CutoutHandle } from '../scene/cutout/useCutout';
 import type { SharedRoom } from '../../../room/useRoom';
+import { useClip } from './useClip';
 import { useShoot } from './useShoot';
 
 const THUMBNAIL = 156;
@@ -20,13 +21,15 @@ interface Props {
   camera: Camera;
   cutout: CutoutHandle;
   onDone: (photos: Blob[]) => void;
+  /** The moments before each flash, if this browser can film them. */
+  onClip: (clip: Blob) => void;
   onStop: (notice?: string) => void;
   /** Every photo is taken. From now on nobody can stop it. */
   onTaken: () => void;
   onLeave: () => void;
 }
 
-export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, onLeave }: Props) {
+export function Shoot({ start, shared, camera, cutout, onDone, onClip, onStop, onTaken, onLeave }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { only } = start;
   const total = only === null ? layoutOf(start.strip.layout).photos : 1;
@@ -61,6 +64,8 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
     onDone,
     onFail: () => onStop('That photo didn’t save. Try again.'),
   });
+
+  useClip(start, canvasRef, total, onClip);
 
   // Right after the flash, so that there's time to read the next idea and move.
   const next = Math.min(shots.length, total - 1),

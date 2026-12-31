@@ -5,6 +5,7 @@ import { useTools } from '../../../drawing/Tools';
 import { stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
 import { inWords, type Layout } from '../layouts';
+import { Clip } from './Clip';
 import type { DoodleBook } from './doodleBook';
 import { Doodles, DoodleTools } from './Doodles';
 import { LineField } from './LineField';
@@ -33,6 +34,8 @@ interface Props {
   /** What's drawn on the strip, and whether our marks can be sent. */
   book: DoodleBook;
   canDraw: boolean;
+  /** Missing if this browser couldn't film one. */
+  clip: Blob | null;
   reactionBar: ReactNode;
   reactionLayer: ReactNode;
 }
@@ -56,7 +59,7 @@ function useLastComplete<T extends Pick<Props, 'picks' | 'layout'>>(news: T): T 
   return { ...news, ...last.current };
 }
 
-export function Result({ note, book, canDraw, ...news }: Props) {
+export function Result({ note, book, canDraw, clip, ...news }: Props) {
   const { photos, picks, layout, frame, filter, line, lineIsTheirs, caption, onStyle, onBack, onRetake, onLeave } =
     useLastComplete(news);
   const [strip, setStrip] = useState<{ url: string; of: unknown[] } | null>(null);
@@ -145,7 +148,7 @@ export function Result({ note, book, canDraw, ...news }: Props) {
           <Doodles {...{ book, layout, ratio, tools }} active={drawing && canDraw} />
           {news.reactionLayer}
         </div>
-        <div className="result-side">
+        <div className={`result-side${clip && !drawing ? ' has-clip' : ''}`}>
           <h1>{drawing ? 'Draw on your strip' : 'Here’s your photo strip'}</h1>
           {drawing ? (
             tooling
@@ -165,7 +168,7 @@ export function Result({ note, book, canDraw, ...news }: Props) {
                   </label>
                 ))}
               </fieldset>
-              <fieldset className="options">
+              <fieldset className="options frames">
                 <legend>Frame colour</legend>
                 {FRAMES.map((f) => (
                   <label className="choice" key={f.id} title={f.name}>
@@ -182,6 +185,7 @@ export function Result({ note, book, canDraw, ...news }: Props) {
                 ))}
               </fieldset>
               <LineField line={line} theirs={lineIsTheirs} onLine={(line) => onStyle({ line })} />
+              {clip && <Clip clip={clip} />}
               <div className="actions">
                 <button type="button" className="button primary big" disabled={!current} onClick={saveStrip}>
                   Download strip

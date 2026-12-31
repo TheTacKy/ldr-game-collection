@@ -41,6 +41,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   /** The one photo being taken again. */
   const [again, setAgain] = useState<Start | null>(null);
   const { photos, show: showPhotos, replace: replacePhoto } = usePhotos();
+  const [clip, setClip] = useState<Blob | null>(null);
   const hasPhotos = photos.length > 0;
   useEffect(() => {
     onUnsaved(hasPhotos);
@@ -68,6 +69,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         setStart(next);
         setStrip(next.strip);
         showPhotos([]);
+        setClip(null);
         clearPicks();
         setNotice('');
         setScreen('shoot');
@@ -200,6 +202,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   const retakeAll = () =>
     slide('up', () => {
       showPhotos([]);
+      setClip(null);
       clearPicks();
       setNotice('');
       setScreen('lobby');
@@ -291,7 +294,14 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         />
       )}
       {screen === 'shoot' && (again ?? start) && (
-        <Shoot {...live} start={(again ?? start)!} onDone={finishShoot} onStop={stopShoot} onTaken={noteTaken} />
+        <Shoot
+          {...live}
+          start={(again ?? start)!}
+          onDone={finishShoot}
+          onClip={setClip}
+          onStop={stopShoot}
+          onTaken={noteTaken}
+        />
       )}
       {screen === 'pick' && (
         <Pick
@@ -311,6 +321,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           filter={style.filter}
           book={book}
           canDraw={over || !shared.lost}
+          clip={clip}
           {...reactions}
           line={style.line}
           lineIsTheirs={style.lineBy !== shared.me}

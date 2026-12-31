@@ -97,6 +97,44 @@
 .line-field .button {
   flex: none;
 }
+.clip {
+  display: grid;
+  gap: 6px;
+  width: 146px;
+}
+.clip video {
+  display: block;
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  background: var(--wash);
+  border-radius: 4px;
+}
+.clip .button {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  text-decoration: none;
+}
+/* Beside the frame colours and the line, so that it takes no height. */
+@media (min-width: 761px) {
+  .result-side.has-clip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 20px;
+  }
+  .has-clip > * {
+    grid-column: 1 / -1;
+  }
+  .has-clip > .frames,
+  .has-clip > .line-field {
+    grid-column: 1;
+  }
+  .has-clip > .clip {
+    grid-column: 2;
+    grid-row: 3 / 5;
+    align-self: end;
+  }
+}
 .all-photos {
   display: grid;
   gap: 12px;
@@ -187,6 +225,7 @@
   .is-narrow .actions,
   .is-narrow .hint,
   .is-narrow .line-field,
+  .is-narrow .clip,
   .all-photos {
     grid-column: 1 / -1;
   }
