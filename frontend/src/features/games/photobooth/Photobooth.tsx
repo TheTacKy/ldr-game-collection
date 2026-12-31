@@ -6,6 +6,7 @@ import { useLatest } from '../../../shared/lib/useLatest';
 import { nameOf } from '../../room/people';
 import type { GameProps } from '../screens';
 import { Lobby } from './lobby/Lobby';
+import { isLinked } from './linked';
 import type { Picks, Start, StripChoice } from './messages';
 import { useCutout } from './scene/cutout/useCutout';
 import { Shoot } from './shoot/Shoot';
@@ -13,6 +14,8 @@ import { ChooseLayout } from './strip/choose/ChooseLayout';
 import { layoutOf } from './strip/layouts';
 import { Pick } from './strip/pick/Pick';
 import { usePicks } from './strip/pick/usePicks';
+import { RetakeToast } from './strip/retake/RetakeToast';
+import { Retaking } from './strip/retake/retaking';
 import { Result } from './strip/result/Result';
 import { usePhotos } from './strip/result/usePhotos';
 import { FRAMES, stripCaption } from './strip/stripPicture';
@@ -30,8 +33,11 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   /** Null until the server has said how things stand. */
   const [screen, setScreen] = useState<Screen | null>(null);
   const [strip, setStrip] = useState(DEFAULT_STRIP);
+  /** The whole set, which the photos and picks belong to. */
   const [start, setStart] = useState<Start | null>(null);
-  const [photos, showPhotos] = usePhotos();
+  /** The one photo being taken again. */
+  const [again, setAgain] = useState<Start | null>(null);
+  const { photos, show: showPhotos, replace: replacePhoto } = usePhotos();
   const hasPhotos = photos.length > 0;
   useEffect(() => {
     onUnsaved(hasPhotos);
@@ -44,8 +50,12 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   /** True as soon as photos begin, because a stop can arrive before the slide to that page has. */
   const shooting = useRef(false);
   const { picks, showMine, receive, clearPicks, forgetWaiting } = usePicks();
-  const now = useLatest({ screen, start });
-  const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
+  const now = useLatest({ screen, start, hasPhotos });
+  const go = (direction: Direction, to: Screen) =>
+    slide(direction, () => {
+      setNotice('');
+      setScreen(to);
+    });
 
   const begin = useCallback(
     (next: Start) => {
@@ -71,31 +81,64 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
     });
   }, []);
 
+  const { play, news, me } = shared;
+  const retaking = useMemo(
+    () =>
+      new Retaking({
+        play,
+        onEnd: (why, photo) =>
+          slide('down', () => {
+            if (photo) replacePhoto(photo.index, photo.blob);
+            setAgain(null);
+            setNotice(why);
+            // Whoever reloaded has no photos to go back to.
+            setScreen(now.current.hasPhotos ? 'pick' : 'lobby');
+          }),
+      }),
+    [play, now, replacePhoto],
+  );
+  const beginRetake = (next: Start) => {
+    retaking.begin(next);
+    slide('up', () => {
+      setAgain(next);
+      setNotice('');
+      setScreen('shoot');
+    });
+  };
+  // The server can't say whether both have it any more.
+  useEffect(() => {
+    if (over) retaking.stop();
+  }, [over, retaking]);
+
   const takePicks = ({ from, round, picks: theirs, layout }: Partial<Picks> & Omit<Picks, 'from'>) => {
     const { screen: at, start: current } = now.current;
     if (round !== current?.round || !at || !WITH_PHOTOS.includes(at)) return;
-    if (receive(theirs, !!from && from === shared.me)) setStrip((s) => ({ ...s, layout }));
+    if (receive(theirs, !!from && from === me)) setStrip((s) => ({ ...s, layout }));
   };
 
   const { booth, scene, changeScene, style, changeStyle } = useBooth(shared, {
-    onBooth: ({ strip: theirs, round, picked, fresh }) => {
+    onBooth: (next) => {
+      const { strip: theirs, set, picked, fresh } = next;
       const { screen: at } = now.current;
       // Opened or reloaded: everybody takes the strip from the server. After that, the host decides.
       if (!at) setScreen(isHost && fresh ? 'layout' : 'lobby');
       if (!at || (!isHost && at === 'lobby')) setStrip(theirs);
-      if (picked) takePicks({ round, ...picked });
+      if (picked) takePicks({ round: set, ...picked });
+      const refused = retaking.heard(next, me);
+      if (refused !== null) setNotice(`${otherName} would rather keep photo ${refused + 1}.`);
     },
     onStart: (next) => {
       const { screen: at } = now.current;
-      if (!at || BEFORE_PHOTOS.includes(at)) begin(next);
+      if (next.only !== null) beginRetake(next);
+      else if (!at || BEFORE_PHOTOS.includes(at)) begin(next);
     },
     onStop: () => {
+      if (retaking.stop('The new photo was stopped, so the old one stays.')) return;
       if (!allTaken.current) backToLobby('Someone stopped the photos.');
     },
     onConnected: forgetWaiting,
     onPicks: takePicks,
   });
-  const { play, news } = shared;
   const choose = (next: number[], layout = strip.layout) => {
     showMine(next, play({ type: 'picks', round: start?.round, picks: next, layout }));
     setStrip({ ...strip, layout });
@@ -108,19 +151,28 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
 
   const sayReady = useCallback(
     (ready: boolean) => {
-      play({ type: 'ready', ready, round: booth?.round, picked: booth?.choice.picked, prompts: booth?.prompts });
+      play({
+        type: 'ready',
+        ready,
+        round: booth?.round,
+        picked: booth?.choice.picked,
+        prompts: booth?.prompts,
+        timer: booth?.timer,
+      });
     },
-    [play, booth?.round, booth?.choice.picked, booth?.prompts],
+    [play, booth?.round, booth?.choice.picked, booth?.prompts, booth?.timer],
   );
   const stopShoot = useCallback(
     (why = '') => {
+      if (retaking.quit(why)) return;
       play({ type: 'stop', round: now.current.start?.round });
       backToLobby(why);
     },
-    [now, play, backToLobby],
+    [now, play, backToLobby, retaking],
   );
   const finishShoot = useCallback(
     (blobs: Blob[]) => {
+      if (retaking.taken(blobs[0]!)) return; // The other one has to have it too.
       if (!shooting.current) return; // They left just before the last one was ready.
       shooting.current = false;
       slide('down', () => {
@@ -128,15 +180,16 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         setScreen('pick');
       });
     },
-    [showPhotos],
+    [showPhotos, retaking],
   );
   const noteTaken = useCallback(() => {
     allTaken.current = true;
   }, []);
-  const retake = () =>
+  const retakeAll = () =>
     slide('up', () => {
       showPhotos([]);
       clearPicks();
+      setNotice('');
       setScreen('lobby');
     });
 
@@ -173,13 +226,24 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
     ? 'The game has ended. Download your photos before you go back.'
     : friendWaiting
       ? 'A friend is ready to retake.'
-      : '';
+      : notice;
   // Retaking needs both of them.
-  const onRetake = over ? undefined : retake;
+  const onRetake = over ? undefined : retakeAll;
   const nameFor = (id: string) => {
     const person = news?.people.find((p) => p.id === id);
     return person ? nameOf(person, shared.me) : 'The other one';
   };
+  const otherName = nameFor(news?.people.find((p) => p.id !== me)?.id ?? '');
+  const problem =
+    camera.state !== 'ready'
+      ? 'Turn on your camera first.'
+      : cutout.state === 'loading'
+        ? 'Getting the background ready…'
+        : isLinked(shared)
+          ? ''
+          : `Waiting for ${otherName} to connect.`;
+  const askRetake = (index: number) => play({ type: 'retakeOne', round: booth?.round, index });
+  const retake = booth?.retake;
   const strips = { photos, picks: shownPicks, layout, frame, caption, note, onRetake, onLeave };
   const live = { shared, camera, cutout, onLeave };
   return (
@@ -213,8 +277,8 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           onUp={up}
         />
       )}
-      {screen === 'shoot' && start && (
-        <Shoot {...live} start={start} onDone={finishShoot} onStop={stopShoot} onTaken={noteTaken} />
+      {screen === 'shoot' && (again ?? start) && (
+        <Shoot {...live} start={(again ?? start)!} onDone={finishShoot} onStop={stopShoot} onTaken={noteTaken} />
       )}
       {screen === 'pick' && (
         <Pick
@@ -224,6 +288,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           onLayout={({ id }) => choose(picks, id)}
           onPick={(next) => choose(next, strip.layout)}
           onDone={() => go('down', 'result')}
+          onRetakeOne={over || problem || retake ? undefined : askRetake}
         />
       )}
       {screen === 'result' && (
@@ -233,6 +298,16 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           lineIsTheirs={style.lineBy !== shared.me}
           onStyle={changeStyle}
           onBack={() => go('up', 'pick')}
+        />
+      )}
+      {retake && !over && screen && screen !== 'shoot' && (
+        <RetakeToast
+          retake={retake}
+          me={me}
+          other={otherName}
+          problem={retake.by === me ? '' : problem}
+          onYes={() => askRetake(retake.index)}
+          onNo={() => retaking.withdraw(booth.round)}
         />
       )}
       {asking && (
