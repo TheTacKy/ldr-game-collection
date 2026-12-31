@@ -9,6 +9,8 @@ const LENGTHS = [30, 60, 90];
 export class Charades extends PromptTurns {
   /** Who has said yes to recording the acting. The recording itself never comes here. */
   private replays = new Set<string>();
+  /** Whose page may still be recording, because it hasn't confirmed that the other person said no. */
+  private unheard = new Set<string>();
 
   constructor(table: Table) {
     super(table, 'charades', PACKS, [{ ...CASUAL, lengths: LENGTHS }, SPEED, { ...EACH, lengths: LENGTHS }]);
@@ -16,20 +18,39 @@ export class Charades extends PromptTurns {
 
   override stateFor(id: string): object {
     const mine = this.replays.has(id);
-    const theyAsked = this.table.players().some((p) => p.id !== id && this.replays.has(p.id));
-    return { ...super.stateFor(id), replays: { mine, both: mine && theyAsked, theyAsked } };
+    const other = this.table.players().find((p) => p.id !== id)?.id ?? '';
+    const theyAsked = this.replays.has(other);
+    const replays = {
+      mine,
+      both: mine && theyAsked,
+      theyAsked,
+      hear: this.unheard.has(id),
+      waiting: this.unheard.has(other),
+    };
+    return { ...super.stateFor(id), replays };
   }
 
-  /** As well as what every such game takes: `replays`, with whether they want them `on`, at any time. */
+  /**
+   * As well as what every such game takes: `replays`, at any time. It has whether they want them `on`, or `heard` once
+   * their page has stopped and let go of its clips after a no.
+   */
   override receive(from: string, message: Record<string, unknown>) {
     if (message.type !== 'replays') return super.receive(from, message);
-    const { on } = message;
+    const { on, heard } = message;
+    if (heard === true) {
+      if (this.unheard.delete(from)) tellEveryone(this.table, this);
+      return;
+    }
     if (typeof on !== 'boolean' || on === this.replays.has(from)) return;
     // A no always counts, even while the other person is away.
     if (on && isPaused(this.table)) return;
     if (on) this.replays.add(from);
-    // It ends both, so that recording never starts again without asking them both again.
-    else this.replays.clear();
+    else {
+      const other = this.table.players().find((p) => p.id !== from);
+      if (other && this.replays.has(other.id)) this.unheard.add(other.id);
+      // It ends both, so that recording never starts again without asking them both again.
+      this.replays.clear();
+    }
     tellEveryone(this.table, this);
   }
 }

@@ -112,8 +112,9 @@ function play(id: string, seed: number, steps: number) {
       assert.ok(state.phase === 'play' || state.endsAt === null, 'the clock runs between prompts');
     }
     if (id === 'charades') {
-      const { mine, both, theyAsked } = state.replays;
+      const { mine, both, theyAsked, hear, waiting } = state.replays;
       assert.equal(both, mine && theyAsked, 'replays without a yes from both');
+      assert.ok(typeof hear === 'boolean' && typeof waiting === 'boolean');
     }
     if (id === 'memory') {
       state.cards.forEach((card: any, i: number) => {
@@ -174,6 +175,7 @@ function play(id: string, seed: number, steps: number) {
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
       on: or(random() < 0.7),
+      heard: or(pick([undefined, undefined, true])),
       pick: or(whole(2)),
       turn: or(s.turn),
       move: or(s.moves),

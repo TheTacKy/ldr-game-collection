@@ -142,6 +142,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
             title="Play again?"
             text={atStake}
             action="Play again"
+            disabled={paused || shared.lost}
             onStay={stay}
             onLeave={() => {
               stay();

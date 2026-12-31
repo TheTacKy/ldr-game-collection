@@ -4,6 +4,10 @@ export interface Said {
   both: boolean;
   /** Whether the other person has said yes. */
   theyAsked: boolean;
+  /** The other person said no, and this page hasn't confirmed that it stopped. */
+  hear: boolean;
+  /** This person said no, and the other page hasn't confirmed that it stopped. */
+  waiting: boolean;
 }
 /** Everything that decides whether the acting may be recorded. */
 export interface Standing {
@@ -20,14 +24,18 @@ export interface Standing {
   paused: boolean;
   /** Whoever acts has their camera on. */
   filmed: boolean;
+  /** This person has. */
+  seen: boolean;
   /** Prompts finished in this game. */
   done: number;
   /** Clips held here. */
   clips: number;
 }
 
-export function consent({ able, said, refused, acting, lost, paused, filmed, done, clips }: Standing) {
-  const on = able && !!said?.both && !refused;
+export function consent({ able, said, refused, acting, lost, paused, filmed, seen, done, clips }: Standing) {
+  // A no that this page missed counts first, even if both have said yes again since.
+  const on = able && !!said?.both && !refused && !said.hear;
+  const waiting = !!said?.waiting;
   // As far as the other person's side knows. While our connection is lost, their yes may have come since.
   const agreed = able && !!said && (said.both || (said.mine && lost));
   return {
@@ -37,9 +45,10 @@ export function consent({ able, said, refused, acting, lost, paused, filmed, don
     theyAsked: !!said?.theyAsked && !refused,
     record: on && acting && !lost && !paused,
     /** The picture goes straight between the two, so the other side may record until it hears that something changed. */
-    sign: agreed && acting && filmed,
-    /** A no that the server hasn't confirmed. */
-    stopping: refused && agreed,
+    sign: (agreed && acting && filmed) || (waiting && seen),
+    /** A no that the server or the other page hasn't confirmed. */
+    stopping: (refused && agreed) || (waiting && !said.both),
+    waiting,
     /** The other person may have clips even when this one doesn't, as after a reload. */
     atStake: clips > 0 || (on && done > 0),
   };

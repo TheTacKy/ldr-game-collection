@@ -15,7 +15,7 @@ interface ChoiceProps {
 
 /** Asks for replays, answers when the other person asked, and says when it is recording. */
 export function ReplayChoice({ replays, theirName, paused, lost, over }: ChoiceProps) {
-  const { able, on, mine, theyAsked, recording, sign, stopping, atStake, clips, agree, refuse } = replays;
+  const { able, on, mine, theyAsked, recording, sign, stopping, waiting, atStake, clips, agree, refuse } = replays;
   if (!able) return null;
   // A clicked button lets go of the keyboard, or the space bar would press it again.
   const press = (run: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
@@ -23,9 +23,11 @@ export function ReplayChoice({ replays, theirName, paused, lost, over }: ChoiceP
     run();
   };
   const words = stopping
-    ? lost
-      ? `Stopped here. ${theirName}’s side stops, and its clips go, once you’re reconnected.`
-      : 'Stopping for both of you…'
+    ? waiting
+      ? `Stopped here. ${theirName}’s side may record until it hears this, then its clips go.`
+      : lost
+        ? `Stopped here. ${theirName}’s side stops, and its clips go, once you’re reconnected.`
+        : 'Stopping for both of you…'
     : recording
       ? 'Recording for your replay'
       : sign

@@ -49,6 +49,7 @@ export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesSt
     lost,
     paused,
     filmed: who === 'me' ? camera.state === 'ready' : !!other?.camera,
+    seen: camera.state === 'ready',
     done,
     clips: clips.length,
   });
@@ -58,6 +59,11 @@ export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesSt
     if (turn !== undefined) replays.update(on, track, { turn, done });
   }, [replays, on, track, turn, done]);
   useEffect(() => () => replays.clear(), [replays]);
+
+  // After the effect above, so the recorder and the clips are gone. Each new state asks again until it has arrived.
+  useEffect(() => {
+    if (said?.hear) play({ type: 'replays', heard: true });
+  }, [said, play]);
 
   // The server hears a no as soon as it can, because the connection may be lost right now.
   useEffect(() => {
