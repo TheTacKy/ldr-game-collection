@@ -37,3 +37,15 @@ test('there are three ways to play, and a minute each gives both a go', () => {
     assert.equal(state().phase, 'over');
   }
 });
+test('a clock for each prompt or person can be 30, 60 or 90 seconds', () => {
+  for (const [way, usual] of [
+    ['casual', 90],
+    ['each', 60],
+  ] as const)
+    for (const seconds of [undefined, 30, 60, 90]) {
+      const game = new Charades(fakeTable().table);
+      const state = () => game.stateFor('a') as any;
+      game.receive('a', { type: 'begin', way, picked: state().choice.picked, seconds });
+      assert.equal(state().seconds, seconds ?? usual);
+    }
+});

@@ -9,8 +9,11 @@ export function clueLine(pack: string, hint: { words: number; letter: string } |
     : from;
 }
 
-/** How many each got the other to guess, where they have a minute each. */
-export function scoreLine(scores: Record<string, number>, me: string, theirName: string) {
+/** What one go is called, as in “your minute”. */
+export const span = (seconds: number) => (seconds === 60 ? 'minute' : `${seconds} seconds`);
+
+/** How many each got the other to guess, where they have a go on the clock each. */
+export function scoreLine(scores: Record<string, number>, me: string, theirName: string, seconds = 60) {
   const theirs = Object.keys(scores).find((id) => id !== me);
-  return `Your minute: ${scores[me] ?? 0} · ${theirName}’s minute: ${(theirs && scores[theirs]) || 0}`;
+  return `Your ${span(seconds)}: ${scores[me] ?? 0} · ${theirName}’s ${span(seconds)}: ${(theirs && scores[theirs]) || 0}`;
 }

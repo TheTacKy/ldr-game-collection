@@ -1,9 +1,9 @@
 .charades-stage {
-  width: min(100%, calc((100dvh - 250px) * 1.6));
+  width: min(100%, calc((100dvh - 250px - var(--oops-room, 0px)) * 1.6));
 }
 /* Whoever acts reads all this from a few steps back. */
 .charades-stage[data-mine] {
-  width: min(100%, calc((100dvh - 350px) * 1.6));
+  width: min(100%, calc((100dvh - 350px - var(--oops-room, 0px)) * 1.6));
 }
 .game:has(.charades-stage[data-mine]) {
   .game-status {

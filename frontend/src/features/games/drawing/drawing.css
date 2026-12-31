@@ -7,13 +7,13 @@
   min-height: 48px;
 }
 .easel {
-  width: min(100%, calc((100dvh - 192px) * 1.6));
+  width: min(100%, calc((100dvh - 192px - var(--oops-room, 0px)) * 1.6));
   display: grid;
   gap: 12px;
 }
 .easel[data-mine] {
   grid-template-columns: minmax(0, 1fr) 94px;
-  width: min(100%, calc((100dvh - 252px) * 1.6 + 106px));
+  width: min(100%, calc((100dvh - 252px - var(--oops-room, 0px)) * 1.6 + 106px));
 }
 .easel-page,
 .drawing-picture {

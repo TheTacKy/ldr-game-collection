@@ -198,3 +198,121 @@ test('playing again goes back to choosing, with the same packs ticked', () => {
     ['choose', 0, [], 'words anime'],
   );
 });
+test('a wrong got can be taken back once', () => {
+  const { state, start, act, say } = setUp('casual');
+  start();
+  const { performer } = state();
+  act('got');
+  assert.deepEqual([state(performer).canOops, state(state().performer).canOops], [true, false]);
+  const { turn } = state();
+  say(performer, 'oops');
+  assert.deepEqual([state().phase, state().turn, state().score, state().last.got], ['ready', turn, 0, false]);
+  assert.deepEqual(state().scores, { a: 0, b: 0 });
+  assert.equal(state(performer).canOops, false);
+  say(performer, 'oops'); // A double click.
+  assert.deepEqual([state().score, state().done], [0, 1]);
+});
+test('only by who performed it', () => {
+  const { game, state, start, act, say, guesser, here } = setUp('speed');
+  act('oops'); // Nothing to take back yet.
+  start();
+  const { performer } = state();
+  act('got');
+  say(state().performer, 'oops');
+  assert.equal(state().score, 1);
+  game.receive(performer, { type: 'oops', turn: state().turn - 1 }); // Late.
+  assert.equal(state().score, 1);
+  here(game, guesser(), false);
+  say(performer, 'oops');
+  assert.equal(state().score, 1);
+  here(game, guesser(), true);
+  const { endsAt, turn, prompt } = state(state().performer);
+  say(performer, 'oops');
+  assert.deepEqual([state().score, state().phase, state().endsAt, state().turn], [0, 'play', endsAt, turn]);
+  assert.equal(state(state().performer).prompt, prompt);
+});
+test('the last one can be taken back only until the next is finished', () => {
+  const { state, start, act, say } = setUp('speed');
+  start();
+  const { performer } = state();
+  act('got');
+  act('pass');
+  say(performer, 'oops');
+  assert.deepEqual([state().score, state().history[0]?.got], [1, undefined]);
+});
+test('the last prompt of the game can still be taken back on the final page', () => {
+  const { state, start, act, say } = setUp('casual');
+  while (state().phase !== 'over') {
+    const { turn } = state();
+    start();
+    assert.notEqual(state().turn, turn);
+    act('got');
+  }
+  const { performer } = state().last;
+  assert.equal(state(performer).canOops, true);
+  say(performer, 'oops');
+  assert.deepEqual([state().phase, state().score, state().history.at(-1).got], ['over', 7, false]);
+});
+test('a late press as the game ends counts for nothing', () => {
+  const { game, state, start, act } = setUp('casual');
+  while (state().done < 7) {
+    start();
+    act('got');
+  }
+  const { performer } = state().last;
+  start();
+  const { turn } = state();
+  act('got');
+  game.receive(performer, { type: 'oops', turn });
+  assert.equal(state().score, 8);
+});
+test('a length that isn’t offered is refused', () => {
+  const table = fakeTable();
+  const game = new PromptTurns(table.table, 'test', PACKS, [SPEED, { ...CASUAL, lengths: [30, 60, 90] }]);
+  const state = () => game.stateFor('a') as any;
+  const begin = (way: string, seconds: unknown) => game.receive('a', { type: 'begin', way, picked: 'words', seconds });
+  for (const seconds of [45, 0, -30, '30', null, 30.5, 30_000]) begin('casual', seconds);
+  begin('speed', 30); // It has no choice of lengths.
+  assert.deepEqual([state().phase, state().seconds], ['choose', null]);
+  begin('casual', 30);
+  assert.deepEqual([state().phase, state().seconds], ['ready', 30]);
+  game.receive(state().performer, { type: 'start', turn: state().turn, pick: 0 });
+  table.pass(29_999);
+  assert.equal(state().phase, 'play');
+  table.pass(1);
+  assert.equal(state().phase, 'ready');
+});
+test('the usual length is used when none is asked for', () => {
+  const { state } = setUp('casual');
+  assert.equal(state().seconds, CASUAL.ms / 1000);
+});
+test('time running out leaves the last got to be taken back', () => {
+  for (const way of ['speed', 'each'] as const) {
+    const { state, start, act, say, pass } = setUp(way);
+    start();
+    const { performer } = state();
+    act('got');
+    if (way === 'speed') act('got'); // Back to the first one’s partner.
+    const { performer: by, prompt } = state().last;
+    const { turn } = state();
+    pass(SPEED.ms);
+    assert.deepEqual([state(by).canOops, state(by).oopsPrompt], [true, prompt]);
+    assert.equal(state(by === 'a' ? 'b' : 'a').oopsPrompt, null);
+    assert.equal(by === performer, way === 'each');
+    const before = state().score;
+    say(by, 'oops', { turn }); // Pressed as the time ran out.
+    assert.equal(state().score, before);
+    say(by, 'oops');
+    assert.equal(state().score, before - 1);
+    assert.equal(state(by).canOops, false);
+  }
+});
+test('a pass still ends the chance, also once the time has run out', () => {
+  const { state, start, act, pass } = setUp('each');
+  start();
+  const { performer } = state();
+  act('got');
+  act('pass');
+  pass(EACH.ms);
+  assert.equal(state(performer).canOops, false);
+});
