@@ -23,6 +23,10 @@
 .quiz-card .game-question:focus {
   outline: none;
 }
+.quiz-double {
+  margin-top: -8px;
+  font-weight: 650;
+}
 .quiz-taps {
   width: 100%;
   display: grid;
@@ -98,6 +102,29 @@
 .quiz-foot .button {
   flex: none;
 }
+.quiz-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+.quiz-dots span {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  animation: quiz-dot 1.2s ease-in-out infinite;
+}
+.quiz-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.quiz-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes quiz-dot {
+  30% {
+    transform: translateY(-5px);
+  }
+}
 .quiz-answers {
   width: 100%;
   margin: 0;
@@ -138,13 +165,19 @@
 }
 .quiz-lists {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
 }
 .quiz-lists h2 {
   margin-bottom: 8px;
   font-size: 1.25rem;
+}
+/* What's left of a small laptop's height, so that a long game scrolls here and not the page. */
+.quiz-lists ul {
+  max-height: calc(100dvh - 284px);
+  overflow-y: auto;
 }
 .quiz-lists li {
   display: grid;
@@ -163,9 +196,17 @@
 }
 @media (max-width: 760px) {
   .quiz-lists {
-    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+  }
+  .quiz-lists ul {
+    max-height: none;
   }
   .quiz-foot {
     flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-dots span {
+    animation: none;
   }
 }
