@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import type { GameProps } from '../screens';
+import { BigPicture } from './BigPicture';
 import { creditOf, Picture } from './Picture';
 import { composeSheet, worthKeeping, type Drawing } from './sheet';
+import { useSteady } from './useSteady';
 
 export interface GalleryState {
   phase: 'over';
@@ -19,7 +21,11 @@ export interface GalleryState {
 /** The end of every way to play: a look back, and all the drawings to keep. */
 export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: GameProps & { state: GalleryState }) {
   const { play, news, me } = shared;
-  const { drawings, fresh, score, encore } = state;
+  const { fresh, score, encore } = state;
+  const drawings = useSteady(state.drawings);
+  const latest = drawings.slice(-fresh);
+  /** Which picture is being looked at closely. */
+  const [open, setOpen] = useState<number | null>(null);
   const kept = worthKeeping(drawings).length;
   // The other person may be gone by the time this is needed.
   const [names] = useState(() => Object.fromEntries((news?.people ?? []).map((p) => [p.id, p.name])));
@@ -35,16 +41,16 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
   }, [kept, onUnsaved]);
   useEffect(() => {
     if (!kept) return;
-    let live = true,
-      url = '';
-    composeSheet(worthKeeping(drawings), names).then(
+    const stop = new AbortController();
+    let url = '';
+    composeSheet(worthKeeping(drawings), names, stop.signal).then(
       (blob) => {
-        if (live) setSheet((url = URL.createObjectURL(blob)));
+        if (!stop.signal.aborted) setSheet((url = URL.createObjectURL(blob)));
       },
-      () => live && setFailed(true),
+      () => !stop.signal.aborted && setFailed(true),
     );
     return () => {
-      live = false;
+      stop.abort();
       if (url) setTimeout(() => URL.revokeObjectURL(url), 10_000);
     };
   }, [drawings, kept, names]);
@@ -77,9 +83,11 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
           {failed && <p role="alert">The picture couldn’t be made. Take a screenshot instead.</p>}
         </div>
         <ol className="gallery-list">
-          {drawings.slice(-fresh).map((drawing, i) => (
+          {latest.map((drawing, i) => (
             <li key={i}>
-              <Picture drawing={drawing} label={drawing.prompt ? `Drawing of ${drawing.prompt}` : 'Drawing'} />
+              <button type="button" className="drawing-open" onClick={() => setOpen(i)}>
+                <Picture drawing={drawing} label={drawing.prompt ? `Drawing of ${drawing.prompt}` : 'Drawing'} />
+              </button>
               {drawing.prompt && <strong>{drawing.prompt}</strong>}
               <span className="game-note">
                 {creditOf(drawing, who)}
@@ -88,6 +96,9 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
             </li>
           ))}
         </ol>
+        {open !== null && latest[open] && (
+          <BigPicture drawings={latest} at={open} who={who} onShow={setOpen} onClose={() => setOpen(null)} />
+        )}
       </div>
     </GameFrame>
   );

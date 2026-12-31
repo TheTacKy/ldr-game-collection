@@ -98,9 +98,6 @@
   background: var(--surface);
   border-radius: 8px;
 }
-.gallery-list .drawing-picture {
-  margin-bottom: 8px;
-}
 .gallery-pair {
   width: 100%;
   display: grid;
@@ -122,4 +119,50 @@
   .easel-tools {
     flex-flow: row wrap;
   }
+}
+/* A finished picture opens big. */
+.drawing-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.drawing-open .drawing-picture {
+  display: block;
+  width: 100%;
+}
+.drawing-open:disabled {
+  cursor: default;
+}
+.gallery-list .drawing-open {
+  margin-bottom: 8px;
+}
+/* As wide as it can be while the whole of it still fits the height. */
+.drawing-big {
+  width: min(calc(100vw - 32px), calc((100dvh - 190px) * 1.6 + 35px));
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  text-align: center;
+}
+.drawing-big::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.drawing-big .drawing-picture {
+  display: block;
+  width: 100%;
+}
+.drawing-big p {
+  margin: 10px 0;
+}
+.drawing-big .actions {
+  justify-content: center;
 }

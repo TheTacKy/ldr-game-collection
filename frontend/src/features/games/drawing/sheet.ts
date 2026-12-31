@@ -37,8 +37,12 @@ export const captionOf = ({ prompt, by, from }: Drawing, nameOf: (id: string) =>
 export const worthKeeping = (drawings: readonly Drawing[]) =>
   drawings.filter((d) => d.strokes.length || d.from?.strokes.length);
 
-/** All the drawings on one picture, made on this device. */
-export async function composeSheet(drawings: readonly Drawing[], names: Record<string, string>): Promise<Blob> {
+/** All the drawings on one picture, made on this device. `signal` stops one that's no longer wanted. */
+export async function composeSheet(
+  drawings: readonly Drawing[],
+  names: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<Blob> {
   const { columns, cell, picture, gap, row, head, width, height } = layoutOf(drawings.length);
   const canvas = makeCanvas(width, height),
     ctx = canvas.getContext('2d')!;
@@ -58,6 +62,7 @@ export async function composeSheet(drawings: readonly Drawing[], names: Record<s
   for (const [i, drawing] of drawings.entries()) {
     // Lots of fills take a while, and the page shouldn't freeze.
     await new Promise((resolve) => setTimeout(resolve));
+    signal?.throwIfAborted();
     const x = gap + (i % columns) * cell,
       y = head + Math.floor(i / columns) * row,
       scale = picture / PAGE.width,
