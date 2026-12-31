@@ -465,3 +465,70 @@ test('no game starts while somebody is changing their look', () => {
   guest.receive({ type: 'dressing', on: false });
   assert.ok(host.last('room')!.soon);
 });
+
+/** A pair on the final page of the question cards, where the guest has just left a note. */
+function noted() {
+  const all = pair();
+  all.room.startGame('cards');
+  const { visit } = all.host.last('room')!.game;
+  const say = (from: typeof all.host, message: object) => from.receive({ type: 'play', visit, message });
+  const turn = () => {
+    all.host.receive({ type: 'state', visit });
+    return all.host.last('play')!.message;
+  };
+  say(all.host, { type: 'begin', picked: turn().choice.picked });
+  say(all.host, { type: 'last', turn: turn().turn });
+  say(all.host, { type: 'finish', turn: turn().turn });
+  say(all.guest, { type: 'note', text: 'Night,\nKoala' });
+  return { ...all, back: () => all.host.receive({ type: 'back', visit }) };
+}
+const NOTE = [{ from: 'Leo', text: 'Night,\nKoala' }];
+const heard = ({ inbox }: ReturnType<typeof connect>) => JSON.stringify(inbox).includes('Koala');
+
+test('a note arrives once both are back, and once only', () => {
+  const { seat, host, guest, back, room } = noted();
+  assert.equal(host.last('play')!.message.theirNote, true);
+  assert.deepEqual(host.last('room')!.notes, []);
+  assert.ok(!heard(host));
+  back();
+  assert.deepEqual(host.last('room')!.notes, NOTE);
+  assert.deepEqual(guest.last('room')!.notes, []);
+  guest.receive({ type: 'opened' }); // Not theirs to open.
+  host.disconnect();
+  const again = connect(seat);
+  assert.deepEqual(again.last('room')!.notes, NOTE); // A reload before it was read.
+  again.receive({ type: 'opened' });
+  again.receive({ type: 'opened' });
+  assert.deepEqual(again.last('room')!.notes, []);
+  room.startGame('cards');
+  again.receive({ type: 'back', visit: again.last('room')!.game.visit });
+  assert.deepEqual(again.last('room')!.notes, []);
+  assert.ok(!heard(guest));
+});
+test('a note waits while either connection is lost', () => {
+  const { other, host, guest, back } = noted();
+  guest.disconnect();
+  back();
+  assert.deepEqual(host.last('room')!.notes, []);
+  host.receive({ type: 'opened' }); // Nothing has been shown yet.
+  connect(other);
+  assert.deepEqual(host.last('room')!.notes, NOTE);
+});
+test('a note never reaches anybody else', () => {
+  const { seat, other, host, back } = noted();
+  rooms.leave(other.code, other.key);
+  connect(rooms.join(seat.code, leo));
+  assert.ok(!heard(host)); // They were never both back.
+  const second = noted();
+  second.host.receive({
+    type: 'play',
+    visit: second.host.last('room')!.game.visit,
+    message: { type: 'note', text: 'Hi' },
+  });
+  second.back();
+  rooms.leave(second.other.code, second.other.key);
+  const newcomer = connect(rooms.join(second.seat.code, leo));
+  assert.deepEqual(newcomer.last('room')!.notes, []);
+  assert.deepEqual(second.host.last('room')!.notes, NOTE); // Already delivered, so it can still be read.
+  back();
+});

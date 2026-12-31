@@ -36,3 +36,4 @@ export const PACKS: readonly Pack<Card>[] = [
   flirty,
 ];
 export { CLOSING } from './closing.js';
+export { wildcards } from './wildcards.js';

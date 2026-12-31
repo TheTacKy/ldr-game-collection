@@ -32,11 +32,12 @@ const JUNK = [
   [[]],
   true,
 ];
+const NOTE = 'Only for you';
 const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'solidOval'];
 /** What each game's buttons send. */
 const TURNS = 'pack begin start swap hint got oops pass encore again';
 const TYPES: Record<string, string> = {
-  cards: 'pack begin take side next keep skip bring change last finish resume',
+  cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note writing writing',
   four: 'drop again size askBack answerBack',
   memory: 'pack set begin turn turn turn turn seen hint keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
@@ -77,7 +78,10 @@ function play(id: string, seed: number, steps: number) {
       send(message: any) {
         const size = JSON.stringify(message).length;
         assert.ok(size < 1024 * 1024, `${size} characters is too much to send`);
-        if (message.type === 'room') p.visit = message.game?.visit ?? 0;
+        if (message.type === 'room') {
+          p.visit = message.game?.visit ?? 0;
+          assert.ok(!message.game || !message.notes.length, 'a note came before they were back');
+        } else assert.ok(!JSON.stringify(message).includes(NOTE), 'a note was given away');
         if (message.type !== 'play' || !['state', 'booth'].includes(message.message.type)) return;
         p.state = structuredClone(message.message);
         check(p);
@@ -116,6 +120,9 @@ function play(id: string, seed: number, steps: number) {
     if (id === 'cards') {
       assert.ok(known(state.picker) && state.saved <= 10);
       assert.ok(state.mine !== null || state.theirs === null, 'a side was given away');
+      assert.ok(state.cards.filter((card: any) => card.wild).length <= 1, 'two wildcards at once');
+      assert.ok(state.theirWriting === false || (state.phase === 'over' && !state.theirNote), 'nobody is writing');
+      assert.ok(state.dug === null || (known(state.dug) && state.dug !== state.picker));
     }
     if (id === 'four') {
       const [a, b] = people.map((p) => state.board.filter((owner: string) => owner === p.id).length);
@@ -169,6 +176,7 @@ function play(id: string, seed: number, steps: number) {
       prompts: or(s.prompts),
       frame: or(pick(['white', 'slate'])),
       line: or('Same time next week'),
+      text: or(NOTE),
       tool: or(pick(TOOLS)),
       color: or(pick(['#1c1e20', '#c8372d'])),
       width: or(4 + whole(117)),
@@ -225,6 +233,7 @@ function play(id: string, seed: number, steps: number) {
   // However it went, both can still go back to the space.
   for (const p of people) if (!p.line) connect(p);
   room.receive(people[0]!.person, people[0]!.line!, { type: 'back', visit: people[0]!.visit });
+  for (const p of people) for (const type of ['opened', 'opened']) room.receive(p.person, p.line!, { type });
   assert.doesNotThrow(() => pass(AWAY_MS * 10));
   return seen;
 }

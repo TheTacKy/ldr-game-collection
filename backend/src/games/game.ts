@@ -22,6 +22,8 @@ export interface Table {
   send(to: string, message: object): void;
   sendAll(message: object): void;
   sendOthers(from: string, message: object): void;
+  /** Holds a private note for the other person, who gets it once both are back in the space. */
+  leaveNote(from: string, text: string): void;
 }
 
 /** Sends everybody their own view, which may differ: some games have secrets. */
