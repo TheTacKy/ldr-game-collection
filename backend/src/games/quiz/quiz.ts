@@ -160,12 +160,38 @@ export class Quiz implements Game {
     this.skipped = skipped;
     this.turn++;
     while (!this.now && this.index < this.slots.length) {
-      const { group, subject, worth } = this.slots[this.index]!;
-      const next = this.deck.next(group);
-      if (next) this.now = { ...next, subject, worth };
-      else this.slots.splice(this.index, 1);
+      const { group, subject } = this.slots[this.index]!;
+      const next = this.draw(group);
+      if (!next) this.slots.splice(this.index, 1);
+      this.fit(next ? this.index + 1 : this.index);
+      if (next) this.now = { ...next, subject, worth: this.slots[this.index]!.worth };
     }
     this.phase = this.now ? 'answer' : 'over';
+  }
+
+  /** When one kind about one person runs out, the other stands in, but a quick game never asks for typing. */
+  private draw(group: Slot['group']) {
+    const other = group === 'write' ? 'tap' : group === 'tap' && this.length !== 'quick' ? 'write' : null;
+    return this.deck.next(group) ?? (other && this.deck.next(other));
+  }
+
+  /**
+   * Drops the questions from `from` on that there's nothing left to ask for, evening out how many are about each, and
+   * moves each double to the last one still to come about that person.
+   */
+  private fit(from: number) {
+    const { tap, write } = this.deck.left;
+    const room = this.length === 'quick' ? tap : tap + write;
+    const about = (id: string | null) => this.slots.slice(this.index).filter((slot) => slot.subject === id);
+    for (;;) {
+      const later = this.slots.slice(from).filter((slot) => slot.subject);
+      if (later.length <= room) break;
+      // The last one about whoever has the most to come.
+      const most = Math.max(...later.map((slot) => about(slot.subject).length));
+      const drop = later.findLast((slot) => about(slot.subject).length === most)!;
+      this.slots.splice(this.slots.indexOf(drop), 1);
+    }
+    for (const id of this.ids) about(id).forEach((slot, i, all) => (slot.worth = i === all.length - 1 ? 2 : 1));
   }
 
   /** They can change their mind until both have answered. */

@@ -329,3 +329,51 @@ test('typing is passed on without any text, only on typed questions', () => {
   say('a', 'typing');
   assert.deepEqual(sent, []);
 });
+/** One pack on its own, with only so many of each kind. */
+const small = (taps: number, writes: number) => [
+  pack('small', 'everyday', [
+    ...many(taps, (i) => pick(`pick-${i}`, ['Tea', 'Coffee'], `more-pick-${i}`)),
+    ...many(writes, (i) => write(`write-${i}`, `more-write-${i}`)),
+    ...many(4, (i) => likely(`likely-${i}`, `more-likely-${i}`)),
+  ]),
+];
+test('when typed questions run out, a tap stands in, and keeps whose it is and what it’s worth', () => {
+  const { state, say, pass } = setUp({ length: 'long', packs: small(20, 6) });
+  const asked: any[] = [];
+  let skipped = false;
+  while (state().phase !== 'over') {
+    if (!skipped && state().kind === 'write') {
+      say('a', 'skip');
+      skipped = true;
+    }
+    asked.push(state());
+    pass();
+  }
+  assert.deepEqual([asked.length, asked.at(-1).total], [16, 16]);
+  for (const who of ['a', 'b']) {
+    const worths = asked.filter((s) => s.subject === who).map((s) => s.worth);
+    assert.deepEqual(worths, [1, 1, 1, 1, 1, 2]);
+  }
+});
+test('however many are skipped, whoever still has a question to come has a double', () => {
+  // Skips at each place in turn, until there is hardly anything left to ask.
+  for (let place = 0; place < 6; place++)
+    for (let skips = 1; skips <= 14; skips++) {
+      const { state, say, pass } = setUp({ length: 'quick', packs: small(10, 10) });
+      for (let i = 0; i < place; i++) pass();
+      for (let i = 0; i < skips && state().phase !== 'over'; i++) say('a', 'skip');
+      const asked: any[] = [];
+      while (state().phase !== 'over') {
+        assert.notEqual(state().kind, 'write');
+        asked.push(state());
+        pass();
+      }
+      for (const who of ['a', 'b']) {
+        const about = asked.filter((s) => s.subject === who);
+        if (about.length)
+          assert.equal(about.filter((s) => s.worth === 2).length, 1, `${who}, place ${place}, ${skips} skips`);
+      }
+      // Nothing is counted on that can't be asked.
+      if (asked.length) assert.ok(asked.every((s) => s.total === asked.at(-1).total));
+    }
+});
