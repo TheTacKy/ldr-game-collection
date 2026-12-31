@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeTable } from '../fakeTable.js';
 import type { Pack } from '../packs/pack.js';
-import { CASUAL, ENCORE, hintFor, PromptTurns, SPEED, type Way } from './turns.js';
+import { CASUAL, EACH, ENCORE, hintFor, PromptTurns, SPEED } from './turns.js';
 
 const PACKS: Pack[] = [
   {
@@ -14,7 +14,6 @@ const PACKS: Pack[] = [
   },
   { id: 'anime', name: 'Anime', about: 'Some anime', kind: 'extra', items: ['anime-0', 'anime-1'] },
 ];
-const EACH: Way = { id: 'each', clock: 'person', ms: 60_000 };
 function setUp(way = '') {
   const table = fakeTable();
   const game = new PromptTurns(table.table, 'test', PACKS, [SPEED, CASUAL, EACH]);
@@ -152,12 +151,17 @@ test('a go each: one keeps performing until their time is up, then the other', (
   act('got');
   assert.deepEqual([state().phase, state().performer], ['play', performer]);
   pass(EACH.ms);
-  assert.deepEqual([state().phase, state().done], ['ready', 3]);
+  assert.deepEqual([state().phase, state().done, state().clock], ['ready', 3, 'person']);
+  const other = state().performer;
+  assert.deepEqual(state(other).scores, { [performer]: 2, [other]: 0 });
+  act('start', { turn: state().turn - 1 }); // Pressed as the time ran out.
+  assert.equal(state().phase, 'ready');
   assert.notEqual(state().performer, performer);
   start();
   act('got');
   pass(EACH.ms);
   assert.deepEqual([state().phase, state().score, state().done], ['over', 3, 5]);
+  assert.deepEqual(state().scores, { [performer]: 2, [other]: 1 });
 });
 test('the clock stops while somebody is away, and carries on where it was', () => {
   const { game, state, start, act, pass, here } = setUp('casual');

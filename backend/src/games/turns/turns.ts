@@ -17,6 +17,8 @@ export interface Way {
 export const SPEED: Way = { id: 'speed', clock: 'game', ms: 3 * 60_000 };
 /** A fixed number, each with its own clock and a choice of two. */
 export const CASUAL: Way = { id: 'casual', clock: 'prompt', ms: 90_000, prompts: 8, offer: 2 };
+/** As many as they can in a minute, and then the other one has a go. */
+export const EACH: Way = { id: 'each', clock: 'person', ms: 60_000 };
 /** How many more to play when they aren't ready to stop. Even, so both get as many. */
 export const ENCORE = 2;
 
@@ -73,6 +75,7 @@ export class PromptTurns implements Game {
       phase,
       choice: this.choice.stateFor(id),
       way: way?.id ?? null,
+      clock: way?.clock ?? null,
       performer,
       turn,
       // The secrets here: whoever is guessing never gets the prompt or the offer, not even hidden.
@@ -83,6 +86,10 @@ export class PromptTurns implements Game {
       endsAt: since === null ? null : since + left,
       left: since === null ? left : Math.max(0, left - (this.table.now() - since)),
       score: history.filter((h) => h.got).length,
+      /** How many were guessed from each person. */
+      scores: Object.fromEntries(
+        this.table.players().map((p) => [p.id, history.filter((h) => h.got && h.performer === p.id).length]),
+      ),
       last: history.at(-1) ?? null,
       history: phase === 'over' ? history : [],
       total: this.total,
