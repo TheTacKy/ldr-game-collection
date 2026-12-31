@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLeaveWarning } from '../../../shared/lib/leaveWarning';
 import type { SharedRoom } from '../../room/useRoom';
-import { askBefore, writingMessage } from './lastNote';
+import { askBefore, unsentNote, writingMessage } from './lastNote';
 import type { CardsState } from './QuestionCards';
 
 /** The note being written here, and the question before going back would lose it, or theirs. */
@@ -21,7 +21,7 @@ export function useLastNote(
     if (phase === 'over') play({ type, on });
   }, [type, on, phase, turn, connection, play]);
 
-  const unsent = !noteSent && !!draft.trim();
+  const unsent = unsentNote(noteSent, draft);
   useLeaveWarning(unsent);
   const question = askBefore(theirName, unsent, theirWriting);
   const nothingToAsk = !question;

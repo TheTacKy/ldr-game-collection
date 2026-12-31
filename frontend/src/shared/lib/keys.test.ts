@@ -23,18 +23,33 @@ it('leaves a button, a link and a tick box only the keys that press them', () =>
   for (const tag of ['BUTTON', 'A', 'SUMMARY']) expect(taken(element(tag))).toEqual([' ', 'Enter']);
   expect(taken(element('INPUT', { type: 'checkbox' }))).toEqual([' ', 'Enter']);
   expect(taken(element('INPUT', { type: 'radio' }))).toEqual([' ', 'Enter', 'ArrowLeft']);
+  expect(keyTaken('PageDown', element('BUTTON'))).toBe(false);
+  expect(keyTaken('PageDown', element('INPUT', { type: 'radio' }))).toBe(true);
 });
 it('leaves every key to whatever has the focus in an open panel', () => {
   for (const panel of ['[role="dialog"]', '[role="alertdialog"]', 'dialog', '.color-panel'])
     expect(taken(element('BUTTON', {}, panel))).toEqual(KEYS);
 });
-it('takes nothing when nothing has the focus, unless a question is waiting', () => {
-  const page = (question: object | null) => {
-    const body = element('BODY');
-    return Object.assign(body, { ownerDocument: { body, querySelector: () => question } });
-  };
-  expect(taken(page(null))).toEqual([]);
-  expect(taken(page({}))).toEqual(KEYS);
+/** A page with these on it, and something to ask about on it. */
+const on = (there: string[], tagName = 'BODY', more: object = {}) => {
+  const target = element(tagName, more);
+  const body = tagName === 'BODY' ? target : element('BODY');
+  return Object.assign(target, {
+    ownerDocument: { body, querySelector: (selector: string) => (there.includes(selector) ? {} : null) },
+  });
+};
+
+it('takes nothing when nothing has the focus', () => {
+  expect(taken(on([]))).toEqual([]);
   expect(taken(new EventTarget())).toEqual([]);
   expect(taken(null)).toEqual([]);
+});
+it('takes every key while a question is waiting, wherever the focus is', () => {
+  for (const tag of ['BODY', 'BUTTON']) expect(taken(on(['[role="alertdialog"]'], tag))).toEqual(KEYS);
+});
+it('takes every key while a panel is open, on its button or after a click on it', () => {
+  expect(
+    taken(element('BUTTON', { getAttribute: (name: string) => (name === 'aria-expanded' ? 'true' : null) })),
+  ).toEqual(KEYS);
+  expect(taken(on(['.volume-panel']))).toEqual(KEYS);
 });
