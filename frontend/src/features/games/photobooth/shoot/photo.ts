@@ -21,6 +21,8 @@ export async function combine(
   people: readonly string[],
   scene: Scene,
   cutout: Cutout | null,
+  /** Whether it's no use without one of them. */
+  needsAll = false,
 ): Promise<Blob> {
   const layers = arrange(
     scene,
@@ -36,7 +38,7 @@ export async function combine(
       }),
     );
     const readable = opened.filter((layer) => layer !== null);
-    if (!readable.length) throw new Error('No photo could be read');
+    if (readable.length < (needsAll ? people.length : 1)) throw new Error('No photo could be read');
     return { readable, size: Math.max(...readable.map((l) => l.picture.width)) };
   };
   if (cutout && layers.some((l) => l.cut)) {

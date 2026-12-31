@@ -4,7 +4,9 @@ import { ideaSummary } from '../ideas/summary';
 import type { Booth } from '../messages';
 import { BackgroundPicker } from '../scene/BackgroundPicker';
 import { Movers } from '../scene/Movers';
+import { isLinked } from '../linked';
 import { People } from './People';
+import { TimerPicker } from './TimerPicker';
 import { ScenePreview } from '../scene/ScenePreview';
 import { TopBar } from '../../../../shared/ui/TopBar';
 import { nameOf } from '../../../room/people';
@@ -42,8 +44,7 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
   };
 
   const ready = whoIsReady.includes(me);
-  const linked = !!news && everybody.every((p) => p.id === me || (p.here && links[p.id] === 'connected'));
-  const able = on && !preparing && linked;
+  const able = on && !preparing && isLinked(shared);
   // Somebody whose camera or connection drops out must not be counted as ready.
   useEffect(() => {
     if (ready && !able) onReady(false);
@@ -92,6 +93,9 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
               </>
             )}
           </div>
+          {booth && (
+            <TimerPicker seconds={booth.timer} onChange={(seconds) => shared.play({ type: 'timer', seconds })} />
+          )}
           <p className="hint" role="status">
             {hint}
           </p>

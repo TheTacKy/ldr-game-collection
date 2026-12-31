@@ -28,14 +28,16 @@ interface Props {
 
 export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, onLeave }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const total = layoutOf(start.strip.layout).photos;
+  const { only } = start;
+  const total = only === null ? layoutOf(start.strip.layout).photos : 1;
 
   function thumbnail() {
     const small = makeCanvas(THUMBNAIL);
     small.getContext('2d')!.drawImage(canvasRef.current!, 0, 0, THUMBNAIL, THUMBNAIL);
     return small.toDataURL('image/jpeg', 0.8);
   }
-  async function take(index: number, signal: AbortSignal) {
+  async function take(turn: number, signal: AbortSignal) {
+    const index = only ?? turn;
     const mine = await takePhoto(camera.videoRef.current!);
     signal.throwIfAborted(); // Stopped just as it was taken.
     const small = thumbnail();
@@ -48,6 +50,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
           start.people,
           sceneFor(start.scene, index, start.people),
           cutout.state === 'ready' ? cutout.ref.current : null,
+          only !== null,
         ),
       );
     return { finished, thumbnail: small };
@@ -92,7 +95,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
           camera={camera}
           cutout={cutout}
           shared={shared}
-          scene={sceneFor(start.scene, next, start.people)}
+          scene={sceneFor(start.scene, only ?? next, start.people)}
           people={start.people}
         >
           {count === 0 && !finishing && <div className="flash" />}
@@ -109,7 +112,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
         )}
         <div className="counter" role="timer" aria-live="assertive">
           {finishing ? (
-            <p role="status">Putting your photos together…</p>
+            <p role="status">{only === null ? 'Putting your photos together…' : 'Putting your photo together…'}</p>
           ) : (
             <span key={`${shots.length}-${count}`} className="numeral">
               {count || ''}
@@ -117,7 +120,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onStop, onTaken, 
           )}
         </div>
       </main>
-      <Film shots={shots} total={total} onStop={finishing ? undefined : () => onStop()} />
+      <Film shots={shots} total={total} only={only} onStop={finishing ? undefined : () => onStop()} />
     </div>
   );
 }

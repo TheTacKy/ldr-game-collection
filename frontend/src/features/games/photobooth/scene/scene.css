@@ -48,6 +48,10 @@
   display: grid;
   gap: 20px;
 }
+/* All seven colours on one row. */
+.backgrounds > .options:first-child {
+  gap: 7px;
+}
 .whose .choice > span {
   width: auto;
   height: 44px;
