@@ -1,19 +1,50 @@
-.memory-board {
-  width: min(100%, calc((100dvh - 190px) * 1.5));
+.memory-setup {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
+  grid-template-columns: 3fr 2fr;
+  align-items: center;
+  gap: 12px 20px;
 }
-.memory-board[data-over] {
-  width: min(100%, calc((100dvh - 256px) * 1.5));
+.memory-options {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.memory-setup > .button {
+  justify-self: end;
+}
+.memory-count {
+  flex: none;
+  font-weight: 650;
+}
+.memory-board {
+  --columns: 6;
+  width: 100%;
+  height: calc(100dvh - 180px);
+  min-height: 420px;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+.memory-board[data-count='16'] {
+  --columns: 4;
+}
+.memory-board[data-count='40'] {
+  --columns: 8;
+  gap: 5px;
+}
+/* Room for the line under it. */
+.memory-board:has(+ .memory-hint) {
+  height: calc(100dvh - 224px);
 }
 .memory-card {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 1;
-  container-type: inline-size;
+  height: 100%;
+  container-type: size;
   padding: 0;
   font: inherit;
   color: var(--ink);
@@ -25,20 +56,60 @@
 .memory-card[aria-disabled='true'] {
   cursor: default;
 }
-.memory-card:not([aria-disabled='true']):hover {
+button.memory-card:not([aria-disabled='true']):hover {
   filter: brightness(1.2);
 }
 .memory-card[data-up] {
   background: var(--surface);
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
-.memory-face {
-  font-size: 50cqw;
-  line-height: 1;
+/* Already found, so it steps back. The name stays easy to read. */
+.memory-card[data-found] {
+  background: var(--wash);
 }
-.memory-card[data-kind='words'] .memory-face {
-  font-size: 17cqw;
+.memory-card[data-new],
+.memory-card[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.memory-card[aria-pressed='true']::after {
+  content: '✓' / '';
+  position: absolute;
+  top: 2px;
+  right: 8px;
   font-weight: 700;
+}
+button.memory-card[data-up]:not([aria-disabled='true']):hover {
+  filter: brightness(0.95);
+}
+.memory-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  padding: 4px;
+}
+.memory-face[data-picture] {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 8px 4px;
+}
+.memory-picture {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.memory-name {
+  font-size: min(17cqw, calc(150cqw / var(--widest)), 24cqh, 1.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+[data-picture] .memory-name {
+  font-size: clamp(0.8125rem, 13cqh, 1.25rem);
 }
 /* Whose pair it is: a filled dot, or a ring. */
 .memory-mark {
@@ -52,6 +123,49 @@
 }
 .memory-card .memory-mark {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 5px;
+  bottom: 5px;
+  width: 12px;
+  height: 12px;
+}
+.memory-kept {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+}
+.memory-kept li {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  font-weight: 650;
+}
+.memory-kept .memory-card {
+  width: 240px;
+  height: 240px;
+  cursor: default;
+}
+.memory-fit {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .memory-setup {
+    grid-template-columns: 1fr;
+  }
+  .memory-options {
+    grid-auto-flow: row;
+  }
+  .memory-board,
+  .memory-board:has(+ .memory-hint) {
+    --columns: 4;
+    height: auto;
+    grid-auto-rows: 84px;
+  }
+  .memory-kept {
+    gap: 12px;
+  }
+  .memory-kept .memory-card {
+    width: 40vw;
+    height: 40vw;
+  }
 }
