@@ -4,6 +4,7 @@ import { useGame } from '../frame/useGame';
 import type { GameProps } from '../screens';
 import { Board } from './Board';
 import { CardFace } from './Card';
+import { Foot } from './Foot';
 import { Setup } from './Setup';
 import type { MemoryState } from './state';
 
@@ -46,12 +47,15 @@ export function MemoryMatch({ shared, camera, onLeave }: GameProps) {
     keep: mine === null ? 'Pick a card to keep' : `Waiting for ${theirName} to pick…`,
     over: result,
   }[phase];
+  const lit = state.hinted.map((i) => i + 1).join(' and ');
   const said =
     phase !== 'play'
       ? ''
       : last.length
         ? `A pair: ${last.map((i) => face(i)?.name).join(' and ')}.`
-        : up.map((i) => `Card ${i + 1} is ${face(i)?.name}.`).join(' ');
+        : up.map((i) => `Card ${i + 1} is ${face(i)?.name}.`).join(' ') +
+          (lit && ` Cards ${lit} are lit. One of them goes with it.`);
+  const seen = () => play({ type: 'seen', step });
 
   return (
     <GameFrame
@@ -86,10 +90,14 @@ export function MemoryMatch({ shared, camera, onLeave }: GameProps) {
           {...{ state, me, seatOf }}
           nameOf={(id) => (id === me ? 'you' : theirName)}
           onPick={(card) => play({ type: phase === 'keep' ? 'keep' : 'turn', step, card })}
+          onSeen={seen}
         />
       )}
+      {phase === 'play' && (
+        <Foot {...{ state, me, theirName }} onHint={() => play({ type: 'hint', step })} onSeen={seen} />
+      )}
       {phase === 'keep' && (
-        <p className="game-note memory-hint" role="status">
+        <p className="game-note memory-foot" role="status">
           {theyKept
             ? `${theirName} has picked. You’ll see it once you have too.`
             : 'It’s a secret until you’ve both picked.'}
