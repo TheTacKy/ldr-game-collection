@@ -41,10 +41,10 @@ const TYPES: Record<string, string> = {
   four: 'drop again size askBack answerBack',
   memory: 'pack set begin turn turn turn turn seen hint keep change',
   quiz: 'pack begin answer answer answer typing mark next again change skip',
-  charades: TURNS,
+  charades: `${TURNS} replays`,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth:
-    'ready ready strip scene pack prompts timer frame filter line stop picks stroke more undo redo clear retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone',
+    'ready ready ready ready strip scene pack prompts timer frame filter line stop picks stroke more undo redo clear retakeOne retakeOne retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone retakeDone',
 };
 const WAYS: Record<string, string[]> = {
   memory: ['turns', 'together'],
@@ -110,6 +110,11 @@ function play(id: string, seed: number, steps: number) {
         state.score,
       );
       assert.ok(state.phase === 'play' || state.endsAt === null, 'the clock runs between prompts');
+    }
+    if (id === 'charades') {
+      const { mine, both, theyAsked, hear, waiting } = state.replays;
+      assert.equal(both, mine && theyAsked, 'replays without a yes from both');
+      assert.ok(typeof hear === 'boolean' && typeof waiting === 'boolean');
     }
     if (id === 'memory') {
       state.cards.forEach((card: any, i: number) => {
@@ -179,6 +184,7 @@ function play(id: string, seed: number, steps: number) {
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
       on: or(random() < 0.7),
+      heard: or(pick([undefined, undefined, true])),
       pick: or(whole(2)),
       turn: or(s.turn),
       move: or(s.moves),

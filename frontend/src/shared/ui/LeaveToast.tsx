@@ -7,12 +7,14 @@ interface Props {
   action?: string;
   /** What staying is called. */
   stay?: string;
+  /** Going isn't possible right now. */
+  disabled?: boolean;
   onStay: () => void;
   onLeave: () => void;
 }
 
 /** Asks before something ends for good. */
-export function LeaveToast({ title, text, action = 'Leave', stay = 'Stay', onStay, onLeave }: Props) {
+export function LeaveToast({ title, text, action = 'Leave', stay = 'Stay', disabled, onStay, onLeave }: Props) {
   const stayRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -38,7 +40,7 @@ export function LeaveToast({ title, text, action = 'Leave', stay = 'Stay', onSta
         <button type="button" className="button" ref={stayRef} onClick={onStay}>
           {stay}
         </button>
-        <button type="button" className="button primary" onClick={onLeave}>
+        <button type="button" className="button primary" disabled={disabled} onClick={onLeave}>
           {action}
         </button>
       </div>
