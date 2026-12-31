@@ -17,8 +17,6 @@ export interface Table {
   later(ms: number, run: () => void): () => void;
   /** A number from 0 up to 1. */
   random(): number;
-  /** The next of `size` things from a list, never the same twice in this room until all have been used. */
-  draw(list: string, size: number): number;
   /** Places in `keys` of that many different ones. New ones come first, in this room and for people's accounts. */
   deal(list: string, keys: readonly string[], count: number): number[];
   send(to: string, message: object): void;

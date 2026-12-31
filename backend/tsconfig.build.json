@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/*.test.ts", "src/games/fakeTable.ts", "src/accounts/fakePictures.ts"]
+  "exclude": ["src/**/*.test.ts", "src/rooms/chaos.ts", "src/games/fakeTable.ts", "src/accounts/fakePictures.ts"]
 }

@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { shuffled, type Game, type Table } from '../games/game.js';
+import type { Game, Table } from '../games/game.js';
 import { GAMES } from '../games/list.js';
 import { Dealer, type Recall } from './dealer.js';
 import { RoomError } from './errors.js';
@@ -54,8 +54,6 @@ export class Room {
   private visit = 0;
   /** What the game being played has planned for later. */
   private plans = new Set<() => void>();
-  /** What each list still has to give before anything comes round again. */
-  private lists = new Map<string, number[]>();
   private dealer = new Dealer(() => Math.random());
   /** The game both are standing on, and when it starts. */
   private soon: { game: string; at: number; cancel: () => void } | null = null;
@@ -300,12 +298,6 @@ export class Room {
           this.plans.delete(cancel);
           cancel();
         };
-      },
-      draw: (list, size) => {
-        let left = this.lists.get(list);
-        if (!left?.length) left = shuffled([...Array(size).keys()], Math.random);
-        this.lists.set(list, left);
-        return left.pop()!;
       },
       deal: (list, keys, count) =>
         this.dealer.deal(

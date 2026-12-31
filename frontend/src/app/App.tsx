@@ -259,7 +259,7 @@ export function App({
           title="Leave the room?"
           text={
             shown?.over
-              ? 'Photos you haven’t downloaded will be lost.'
+              ? 'Pictures you haven’t downloaded will be lost.'
               : room.host
                 ? 'The room will close for both of you.'
                 : 'You can come back with the same link.'

@@ -21,11 +21,6 @@ export function fakeTable({ visit = 1, random = () => 0 }: { visit?: number; ran
       planned.push(plan);
       return () => void (planned = planned.filter((p) => p !== plan));
     },
-    draw(list, size) {
-      const next = drawn.get(list) ?? 0;
-      drawn.set(list, next + 1);
-      return next % size;
-    },
     // In order, so that a test knows what comes next.
     deal(list, keys, count) {
       const start = drawn.get(list) ?? 0,

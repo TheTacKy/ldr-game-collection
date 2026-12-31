@@ -1,52 +1,56 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLatest } from '../../../shared/lib/useLatest';
 import type { SharedRoom } from '../../room/useRoom';
-import type { TurnsState } from '../turns/TurnsGame';
-import { apply, COLORS, countPoints, MOST_POINTS, PAGE, paint, toPage, WIDTHS } from './strokes';
+import { apply, isFull, costOf, MOST_POINTS, PAGE, paint, toPage } from './strokes';
 import type { Stroke, StrokeMessage } from './strokes';
+import { Tools, type Drawer } from './Tools';
 
 /** How often a line being drawn is passed on. */
 const SEND_MS = 50;
-/** Points closer together than this add nothing you can see. */
-const CLOSEST = 5;
+/** Points closer together than this add nothing you can see, once the line is smooth. */
+const CLOSEST = 8;
+/** A line of more numbers than this was drawn by dragging, and wasn't just a shaky click. */
+const CLICK = 8;
 
-export interface DrawingState extends TurnsState {
-  strokes: Stroke[];
-  /** One for each prompt, once the game is over. */
-  drawings?: Stroke[][];
-}
 interface Props {
   shared: SharedRoom;
-  state: DrawingState;
+  state: { turn: number; strokes: Stroke[] };
   /** Whether we're the one drawing. */
   mine: boolean;
   paused: boolean;
+  tools: Drawer;
+  /** Only a black line, to start somebody off. */
+  plain?: boolean;
+  /** Somebody else's squiggle, to make something of. */
+  given?: Stroke[];
 }
 
-/** The page being drawn on. Lines go to the other person while they're still being drawn. */
-export function Easel({ shared, state, mine, paused }: Props) {
+/** The page being drawn on. Lines go to the server while they're still being drawn. */
+export function Easel({ shared, state, mine, paused, tools, plain, given }: Props) {
   const { listen, play, connection } = shared;
   const { turn } = state;
   const canvas = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
+  const base = useLatest(given);
   /** The last point of the line under the pointer, or null between lines. */
   const pen = useRef<readonly [number, number] | null>(null);
   const waiting = useRef<number[]>([]);
-  const [color, setColor] = useState(0);
-  const [width, setWidth] = useState(0);
   const [full, setFull] = useState(false);
   const [empty, setEmpty] = useState(true);
+  /** Whether a line is being drawn, so that the page can say so. */
+  const [inking, setInking] = useState(false);
 
   const show = useCallback(() => {
     const ctx = canvas.current?.getContext('2d');
-    if (ctx) paint(ctx, strokes.current);
+    if (ctx) paint(ctx, strokes.current, base.current);
     setEmpty(!strokes.current.length);
-    setFull(countPoints(strokes.current) >= MOST_POINTS);
-  }, []);
+    setFull(isFull(strokes.current));
+  }, [base]);
 
   // Whoever watches always takes the server's drawing. Whoever draws is ahead of it, so only for a new page
   // or a new connection, and then only once the server has answered: until that, `state` is from before it.
   const from = `${turn} ${connection}`,
-    taken = useRef<{ from: string; turn: number; state: DrawingState } | null>(null);
+    taken = useRef<{ from: string; turn: number; state: Props['state'] } | null>(null);
   useEffect(() => {
     const had = taken.current;
     if (mine && had && (had.from === from || (had.turn === turn && had.state === state))) {
@@ -56,6 +60,7 @@ export function Easel({ shared, state, mine, paused }: Props) {
     taken.current = { from, turn, state };
     strokes.current = structuredClone(state.strokes);
     pen.current = null;
+    setInking(false);
     waiting.current = [];
     show();
   }, [state, mine, from, turn, show]);
@@ -87,49 +92,84 @@ export function Easel({ shared, state, mine, paused }: Props) {
     return () => clearInterval(timer);
   }, [mine, flush]);
 
+  const end = useCallback(() => {
+    pen.current = null;
+    setInking(false);
+    flush();
+  }, [flush]);
+
   /** Undoes or clears. A line still being drawn ends first, or the rest of it would join the one before. */
   const takeBack = (type: 'undo' | 'clear') => {
-    pen.current = null;
-    flush();
-    change({ type });
+    end();
+    if (strokes.current.length) change({ type });
   };
 
   const active = mine && !paused;
+  useEffect(() => {
+    if (!active) end();
+  }, [active, end]);
+  const undo = useLatest(() => takeBack('undo'));
+  useEffect(() => {
+    if (!active) return;
+    const press = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+      e.preventDefault();
+      undo.current();
+    };
+    // A click anywhere else is for something else, so it ends the line too.
+    const elsewhere = (e: globalThis.PointerEvent) => {
+      if (pen.current && e.target !== canvas.current) end();
+    };
+    addEventListener('keydown', press);
+    addEventListener('pointerdown', elsewhere, true);
+    return () => {
+      removeEventListener('keydown', press);
+      removeEventListener('pointerdown', elsewhere, true);
+    };
+  }, [active, end, undo]);
+
   const at = (e: PointerEvent<HTMLCanvasElement> | globalThis.PointerEvent, box: DOMRect) =>
     toPage(e.clientX, e.clientY, box);
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!active || e.button !== 0 || pen.current || countPoints(strokes.current) >= MOST_POINTS) return;
+    if (!active || e.button !== 0) return;
+    if (pen.current) return tools.clicks ? end() : undefined;
+    if (isFull(strokes.current)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pen.current = at(e, e.currentTarget.getBoundingClientRect());
-    change({ type: 'stroke', color, width, points: [...pen.current] });
+    setInking(true);
+    change({ type: 'stroke', ...(plain ? { color: 0, width: 0 } : tools.pen), points: [...pen.current] });
   };
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!active || !pen.current) return;
     const box = e.currentTarget.getBoundingClientRect();
     // Fast movements arrive several at a time.
     const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    let room = MOST_POINTS - costOf(strokes.current);
     for (const step of steps.length ? steps : [e.nativeEvent]) {
       const next = at(step, box);
       if (Math.hypot(next[0] - pen.current[0], next[1] - pen.current[1]) < CLOSEST) continue;
-      if (countPoints(strokes.current) >= MOST_POINTS) break;
+      if (room-- < 1) break;
       pen.current = next;
       apply(strokes.current, { type: 'more', points: [...next] });
       waiting.current.push(...next);
     }
     show();
   };
-  const up = () => {
-    pen.current = null;
-    flush();
+  const up = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!pen.current) return;
+    // After a click the line goes on until the next one. A finger can't move without touching.
+    const clicked = tools.clicks && e.type === 'pointerup' && e.pointerType !== 'touch';
+    if (!clicked || strokes.current.at(-1)!.points.length > CLICK) end();
   };
 
   return (
-    <div className="easel">
+    <div className="easel" data-mine={mine || undefined}>
       <canvas
         ref={canvas}
         {...PAGE}
         className="easel-page"
         data-active={active || undefined}
+        data-inking={(inking && tools.clicks) || undefined}
         role="img"
         aria-label={mine ? 'Your drawing' : 'The drawing so far'}
         onPointerDown={down}
@@ -137,37 +177,7 @@ export function Easel({ shared, state, mine, paused }: Props) {
         onPointerUp={up}
         onPointerCancel={up}
       />
-      {mine && (
-        <div className="easel-tools">
-          <fieldset className="options">
-            <legend className="sr-only">Colour</legend>
-            {COLORS.map(({ name, value }, i) => (
-              <label key={name} className="choice" title={name}>
-                <input type="radio" name="color" aria-label={name} checked={color === i} onChange={() => setColor(i)} />
-                <span className="swatch" style={{ background: value }} />
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="options">
-            <legend className="sr-only">Line</legend>
-            {WIDTHS.map(({ name, value }, i) => (
-              <label key={name} className="choice" title={name}>
-                <input type="radio" name="width" aria-label={name} checked={width === i} onChange={() => setWidth(i)} />
-                <span>
-                  <i className="easel-dot" style={{ width: value * 0.7 }} />
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <button type="button" className="button small" disabled={empty} onClick={() => takeBack('undo')}>
-            Undo
-          </button>
-          <button type="button" className="button small" disabled={empty} onClick={() => takeBack('clear')}>
-            Clear
-          </button>
-          {full && <p role="status">The page is full. Undo or clear to keep drawing.</p>}
-        </div>
-      )}
+      {mine && <Tools {...{ tools, plain, empty, full }} onTakeBack={takeBack} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GAMES } from '../games/list.js';
+import { GAMES, type Section } from '../games/list.js';
 import { STARTERS } from './look.js';
 import { AWAY_MS, Room, type Line } from './room.js';
 
@@ -40,8 +40,13 @@ const TYPES: Record<string, string> = {
   memory: 'pack set begin turn turn turn turn keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
   charades: TURNS,
-  drawing: `${TURNS} stroke more undo clear`,
+  drawing: `${TURNS} stroke more undo clear done done`,
   photobooth: 'ready strip scene pack prompts frame line stop picks',
+};
+const WAYS: Record<string, string[]> = {
+  memory: ['turns', 'together'],
+  charades: ['speed', 'casual', 'each'],
+  drawing: ['speed', 'casual', 'both', 'finish'],
 };
 
 /** Two people who press everything, out of order, while their connections come and go. */
@@ -117,6 +122,13 @@ function play(id: string, seed: number, steps: number) {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
       assert.ok(mayLook || state.answers === null, 'an answer was given away');
     }
+    if (id === 'drawing' && state.pressed) {
+      assert.ok(
+        state.phase === 'show' || state.phase === 'over' || !state.drawings,
+        'the other drawing was sent early',
+      );
+      assert.ok(['draw', 'squiggle'].includes(state.phase) || state.endsAt === null, 'the clock runs between drawings');
+    }
   };
   const message = (p: Someone): Record<string, unknown> => {
     const s = p.state ?? {};
@@ -126,7 +138,7 @@ function play(id: string, seed: number, steps: number) {
     const hidden = [...(s.cards ?? []).keys()].filter((i) => !s.cards[i].by);
     return {
       type: or(pick(TYPES[id]!.split(' '))),
-      way: or(id === 'memory' ? pick(['turns', 'together', s.way]) : pick(['speed', 'casual', 'each'])),
+      way: or(pick(WAYS[id] ?? [null])),
       size: or(pick(['quick', 'evening', 'long', s.size])),
       step: or(s.step),
       picked: or(s.choice?.picked),
@@ -203,16 +215,20 @@ function play(id: string, seed: number, steps: number) {
   return seen;
 }
 
-for (const { id } of GAMES)
-  test(`${id} survives people pressing everything while connections drop`, (t) => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      t.mock.method(Math, 'random', seeded(seed * 1000));
-      // Finding every pair by luck takes longer.
-      for (const phase of play(id, seed, id === 'memory' ? 6000 : 1500)) seen.add(phase);
-      t.mock.restoreAll();
-    }
-    // Otherwise this would only be testing the first page.
-    const far: Record<string, string> = { four: 'won', photobooth: 'photos' };
-    assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
-  });
+/** For the tests. A file for each section, so that they run at the same time. */
+export function tryEverything(section: Section) {
+  for (const { id } of GAMES.filter((g) => g.section === section))
+    test(`${id} survives people pressing everything while connections drop`, (t) => {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 12; seed++) {
+        t.mock.method(Math, 'random', seeded(seed * 1000));
+        // Finding every pair by luck takes longer.
+        for (const phase of play(id, seed, id === 'memory' ? 6000 : 1500)) seen.add(phase);
+        t.mock.restoreAll();
+      }
+      // Otherwise this would only be testing the first page.
+      const far: Record<string, string> = { four: 'won', photobooth: 'photos' };
+      assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
+      if (id === 'drawing') assert.ok(seen.has('squiggle') && seen.has('show'), 'never drew at the same time');
+    });
+}
