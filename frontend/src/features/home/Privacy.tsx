@@ -37,6 +37,12 @@ export function Privacy({ accounts, onClose }: { accounts: boolean; onClose: () 
         )}
         {accounts && (
           <li>
+            Your account also counts which prompts have come up in games, so that new ones come first. It never keeps
+            your answers, and you can clear it from “Your account”.
+          </li>
+        )}
+        {accounts && (
+          <li>
             Faces you don’t save to your account stay in this browser after you sign out. The site doesn’t show them to
             anybody else, but on a shared computer it’s best to delete them first.
           </li>

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { shuffled, type Game, type Table } from '../games/game.js';
 import { GAMES } from '../games/list.js';
+import { Dealer, type Recall } from './dealer.js';
 import { RoomError } from './errors.js';
 import { asObject, readStep, type Profile } from './input.js';
 import type { Look } from './look.js';
@@ -38,6 +39,8 @@ interface Person extends Profile {
   at: string | null;
   /** Choosing what to look like, so no game should start under them. */
   dressing: boolean;
+  /** What they've seen on other evenings. Guests have nothing to go by. */
+  recall?: Recall;
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest();
@@ -53,6 +56,7 @@ export class Room {
   private plans = new Set<() => void>();
   /** What each list still has to give before anything comes round again. */
   private lists = new Map<string, number[]>();
+  private dealer = new Dealer(() => Math.random());
   /** The game both are standing on, and when it starts. */
   private soon: { game: string; at: number; cancel: () => void } | null = null;
 
@@ -64,7 +68,7 @@ export class Room {
   ) {}
 
   /** Adds a person. Only they ever see the returned key. */
-  enter({ name, look }: Profile) {
+  enter({ name, look }: Profile, recall?: Recall) {
     if (this.people.length >= SEATS) throw new RoomError(409, 'This room is full.');
     const key = randomBytes(24).toString('base64url');
     const person: Person = {
@@ -81,6 +85,7 @@ export class Room {
       place: entrance(this.people.length),
       at: null,
       dressing: false,
+      recall,
     };
     this.people.push(person);
     this.tellEveryone();
@@ -302,6 +307,13 @@ export class Room {
         this.lists.set(list, left);
         return left.pop()!;
       },
+      deal: (list, keys, count) =>
+        this.dealer.deal(
+          list,
+          keys,
+          count,
+          this.people.flatMap((p) => p.recall ?? []),
+        ),
       send: (to, message) => sendTo((id) => id === to, message),
       sendAll: (message) => sendTo(() => true, message),
       sendOthers: (from, message) => sendTo((id) => id !== from, message),

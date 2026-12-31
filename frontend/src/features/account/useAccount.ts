@@ -64,12 +64,16 @@ export function useAccount(initial?: { available: boolean; known: boolean; accou
     version.current++;
     setAccount(null);
   }, []);
+  const forgetSeen = useCallback(
+    () => ask<void>('That couldn’t be cleared.', { method: 'DELETE', path: '/account/seen' }),
+    [],
+  );
   /** Keeps how they entered a room, for next time. */
   const remember = useCallback((name: string, avatar: string) => {
     version.current++;
     setAccount((now) => now && { ...now, name, avatar });
     ask('', { method: 'PUT', path: '/account/look', body: { name, avatar } }).catch(() => undefined);
   }, []);
-  return { available, known, account, signUp, signIn, signOut, remove, remember };
+  return { available, known, account, signUp, signIn, signOut, remove, forgetSeen, remember };
 }
 export type AccountHandle = ReturnType<typeof useAccount>;

@@ -33,7 +33,7 @@ const JUNK = [
   true,
 ];
 /** What each game's buttons send. */
-const TURNS = 'choose start swap got again';
+const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
   cards: 'next',
   four: 'drop again',
@@ -86,7 +86,8 @@ function play(id: string, seed: number, steps: number) {
     const known = (who: unknown) => who === null || people.some((p) => p.id === who);
     if ('performer' in state) {
       assert.ok(known(state.performer));
-      if (state.performer !== me) assert.equal(state.prompt, null, 'whoever guesses was told the answer');
+      if (state.performer !== me)
+        assert.deepEqual([state.prompt, state.offer], [null, []], 'whoever guesses was told the answer');
       assert.ok(state.left >= 0);
       assert.ok(state.phase === 'play' || state.endsAt === null, 'the clock runs between prompts');
     }
@@ -109,7 +110,11 @@ function play(id: string, seed: number, steps: number) {
     const whole = (n: number) => Math.floor(random() * n);
     return {
       type: or(pick(TYPES[id]!.split(' '))),
-      mode: or(pick(['speed', 'casual'])),
+      way: or(pick(['speed', 'casual'])),
+      picked: or(s.choice?.picked),
+      id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
+      on: or(random() < 0.7),
+      pick: or(whole(2)),
       kind: or(pick(['pictures', 'words'])),
       turn: or(s.turn),
       move: or(s.moves),

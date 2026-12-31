@@ -1,6 +1,6 @@
 import type { Table } from '../game.js';
-import { PromptTurns } from '../turns/turns.js';
-import { PROMPTS } from './prompts.js';
+import { CASUAL, PromptTurns, SPEED } from '../turns/turns.js';
+import { PACKS } from './packs/index.js';
 
 /** The page is this many units across and down, whatever size it is on each screen. */
 const PAGE = { width: 1600, height: 1000 };
@@ -33,7 +33,7 @@ export class DrawAndGuess extends PromptTurns {
   private drawings: Stroke[][] = [];
 
   constructor(table: Table) {
-    super(table, 'drawing', PROMPTS);
+    super(table, 'drawing', PACKS, [CASUAL, SPEED]);
   }
   override stateFor(id: string) {
     return { ...super.stateFor(id), strokes: this.strokes, ...(this.isOver && { drawings: this.drawings }) };

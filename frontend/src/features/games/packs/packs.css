@@ -1,0 +1,51 @@
+.packs {
+  width: 100%;
+  display: grid;
+  gap: 16px;
+  align-self: start;
+}
+.packs-group h2 {
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+.packs-group h2 .game-note {
+  font-weight: 400;
+}
+.packs-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.pack {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 54px;
+  padding: 6px 34px 6px 12px;
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pack span {
+  font-size: 0.8125rem;
+  color: var(--soft-ink);
+}
+.pack:hover:not(:disabled) {
+  background: var(--wash);
+}
+.pack[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.pack[aria-pressed='true']::after {
+  content: '✓' / '';
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  font-weight: 700;
+  translate: 0 -50%;
+}

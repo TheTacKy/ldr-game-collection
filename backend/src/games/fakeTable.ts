@@ -26,6 +26,13 @@ export function fakeTable({ visit = 1, random = () => 0 }: { visit?: number; ran
       drawn.set(list, next + 1);
       return next % size;
     },
+    // In order, so that a test knows what comes next.
+    deal(list, keys, count) {
+      const start = drawn.get(list) ?? 0,
+        most = Math.min(count, keys.length);
+      drawn.set(list, start + most);
+      return Array.from({ length: most }, (_, i) => (start + i) % keys.length);
+    },
     send,
     sendAll: (message) => players.forEach(({ id }) => send(id, message)),
     sendOthers: (from, message) => players.filter(({ id }) => id !== from).forEach(({ id }) => send(id, message)),

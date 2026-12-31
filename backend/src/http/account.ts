@@ -61,6 +61,15 @@ export function accountRoutes(
       },
     ],
     [
+      /^\/api\/account\/seen$/,
+      {
+        DELETE: async (req) => {
+          accounts.forgetSeen(tokenOf(req));
+          return [204];
+        },
+      },
+    ],
+    [
       /^\/api\/account\/look$/,
       {
         PUT: async (req) => {

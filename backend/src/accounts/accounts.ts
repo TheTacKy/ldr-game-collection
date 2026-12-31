@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { RoomError } from '../rooms/errors.js';
 import { asObject, readName } from '../rooms/input.js';
 import { Closet, isSavedId, type SavedAvatar } from './closet.js';
+import { Memory } from './memory.js';
 import { prepare } from './schema.js';
 
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -35,6 +36,7 @@ const quickHash = (token: string) => createHash('sha256').update(token).digest()
 export class Accounts {
   readonly closet: Closet;
   private db: DatabaseSync;
+  private memory: Memory;
   /** Compared against when there's no such person, so that the answer takes just as long. */
   private nobody = { salt: randomBytes(16), hash: randomBytes(32) };
 
@@ -45,6 +47,7 @@ export class Accounts {
     this.db = new DatabaseSync(file);
     prepare(this.db);
     this.closet = new Closet(this.db);
+    this.memory = new Memory(this.db);
   }
 
   async signUp(input: unknown) {
@@ -102,6 +105,15 @@ export class Accounts {
     this.db.prepare('UPDATE accounts SET name = ?, avatar = ? WHERE id = ?').run(readName(name), avatar, id);
   }
 
+  /** What this person has seen before, for a game to start with something new. Nothing for guests. */
+  recall(token: string | undefined) {
+    const account = this.who(token);
+    return account ? this.memory.recall(account.id) : undefined;
+  }
+  forgetSeen(token: string | undefined) {
+    this.memory.forget(this.owner(token));
+  }
+
   signOut(token: string | undefined) {
     if (token) this.db.prepare('DELETE FROM sessions WHERE token = ?').run(quickHash(token));
   }
@@ -116,7 +128,9 @@ export class Accounts {
 
   /** For the tests: everything that is kept. */
   dump() {
-    return ['accounts', 'sessions', 'avatars', 'faces'].map((table) => this.db.prepare(`SELECT * FROM ${table}`).all());
+    return ['accounts', 'sessions', 'avatars', 'faces', 'seen'].map((table) =>
+      this.db.prepare(`SELECT * FROM ${table}`).all(),
+    );
   }
   close() {
     this.db.close();

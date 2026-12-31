@@ -19,6 +19,8 @@ export interface Table {
   random(): number;
   /** The next of `size` things from a list, never the same twice in this room until all have been used. */
   draw(list: string, size: number): number;
+  /** Places in `keys` of that many different ones. New ones come first, in this room and for people's accounts. */
+  deal(list: string, keys: readonly string[], count: number): number[];
   send(to: string, message: object): void;
   sendAll(message: object): void;
   sendOthers(from: string, message: object): void;

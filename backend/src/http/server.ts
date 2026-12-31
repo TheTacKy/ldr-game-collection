@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Accounts } from '../accounts/accounts.js';
 import { closed, RoomError } from '../rooms/errors.js';
-import { accountRoutes } from './account.js';
+import { accountRoutes, tokenOf } from './account.js';
 import { closetRoutes } from './closet.js';
 import { iceServers } from './ice.js';
 import { Limiter, visitorAt } from './limiter.js';
@@ -62,6 +62,7 @@ const seated = <T extends object>(seat: T) => ({ ...seat, ice: iceServers(proces
 
 function routes(
   rooms: Rooms,
+  accounts: Accounts | null,
   admit: (req: IncomingMessage) => void,
 ): [path: RegExp, methods: Record<string, Handler>][] {
   return [
@@ -72,7 +73,7 @@ function routes(
         POST: async (req) => {
           const details = await readJson(req);
           admit(req);
-          return [201, seated(rooms.create(details))];
+          return [201, seated(rooms.create(details, accounts?.recall(tokenOf(req))))];
         },
       },
     ],
@@ -81,7 +82,7 @@ function routes(
       {
         POST: async (req, code) => {
           admit(req);
-          return [201, seated(rooms.join(code, await readJson(req)))];
+          return [201, seated(rooms.join(code, await readJson(req), accounts?.recall(tokenOf(req))))];
         },
       },
     ],
@@ -143,7 +144,7 @@ export function createApp({ rooms = new Rooms(), accounts = null, behindProxy = 
       throw new RoomError(429, 'Too many tries. Wait a minute, then try again.');
   };
   const table = [
-    ...routes(rooms, admitBy(entries)),
+    ...routes(rooms, accounts, admitBy(entries)),
     ...accountRoutes(accounts, { readJson, admit: admitBy(signIns), secure: behindProxy }),
     ...closetRoutes(accounts, { readJson, readBody, admit: admitBy(closets) }),
   ];

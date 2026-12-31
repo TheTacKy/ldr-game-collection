@@ -20,6 +20,7 @@ function setUp({ visit = 1 } = {}) {
     later: () => () => undefined,
     random: () => 0,
     draw: () => 0,
+    deal: () => [0],
     send,
     sendAll: (message) => players.forEach(({ id }) => send(id, message)),
     sendOthers: (from, message) => players.filter(({ id }) => id !== from).forEach(({ id }) => send(id, message)),

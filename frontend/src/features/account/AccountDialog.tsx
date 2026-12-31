@@ -23,10 +23,11 @@ const HEADINGS: Record<AccountStep, string> = {
 
 /** Signing up, in and out. Continuing as a guest is always possible. */
 export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: Props) {
-  const { account, signUp, signIn, signOut, remove } = handle;
+  const { account, signUp, signIn, signOut, remove, forgetSeen } = handle;
   const [step, setStep] = useState(start);
   const [login, setLogin] = useState({ username: '', password: '' });
   const [busy, setBusy] = useState(false);
+  const [cleared, setCleared] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -129,6 +130,20 @@ export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: P
           <button type="button" className="button" disabled={busy} onClick={() => attempt(signOut, onClose)}>
             Sign out
           </button>
+          <button
+            type="button"
+            className="button"
+            disabled={busy || cleared}
+            onClick={() =>
+              attempt(forgetSeen, () => {
+                setCleared(true);
+                setBusy(false);
+              })
+            }
+          >
+            {cleared ? 'Cleared' : 'Forget which prompts I’ve seen'}
+          </button>
+          <p className="hint">Games bring up what you haven’t seen first.</p>
           <p className="hint">Deleting your account also deletes the avatars and faces saved in it.</p>
           <ConfirmButton
             label="Delete account"

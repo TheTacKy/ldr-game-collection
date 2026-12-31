@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeTable } from '../fakeTable.js';
-import { SPEED_MS } from '../turns/turns.js';
+import { SPEED } from '../turns/turns.js';
 import { DrawAndGuess, MOST_POINTS } from './drawing.js';
 
 function setUp() {
   const table = fakeTable();
   const game = new DrawAndGuess(table.table);
   const state = (id = 'a') => game.stateFor(id) as any;
-  game.receive('a', { type: 'choose', mode: 'speed' });
+  game.receive('a', { type: 'begin', way: 'speed', picked: state().choice.picked });
   game.receive(state().performer, { type: 'start', turn: state().turn });
   const artist = state().performer as string,
     guesser = artist === 'a' ? 'b' : 'a';
@@ -59,6 +59,6 @@ test('a new prompt starts on an empty page, and every finished drawing can be lo
   draw(artist, { type: 'got' });
   assert.deepEqual([state().strokes, state().drawings], [[], undefined]);
   draw(artist, { type: 'stroke', color: 0, width: 0, points: [9, 9] }); // It's the other person's turn now.
-  pass(SPEED_MS);
+  pass(SPEED.ms);
   assert.deepEqual(state().drawings, [[{ color: 0, width: 0, points: [2, 2] }], []]);
 });

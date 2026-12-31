@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { Accounts } from '../accounts/accounts.js';
+import { STARTERS } from '../rooms/look.js';
+import { Rooms } from '../rooms/rooms.js';
 import { createApp } from './server.js';
 
 const app = createApp({ accounts: new Accounts(':memory:'), behindProxy: true });
@@ -53,4 +55,29 @@ test('a server without a place to keep accounts says so', async () => {
   assert.deepEqual(await (await fetch(bare)).json(), { available: false, account: null });
   const res = await fetch(bare, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(res.status, 404);
+});
+type Seat = ReturnType<Rooms['create']>;
+test('rooms start with what somebody’s account hasn’t seen, until they clear it', async (t) => {
+  const accounts = new Accounts(':memory:'),
+    rooms = new Rooms(),
+    other = createApp({ accounts, rooms });
+  await new Promise<void>((done) => other.server.listen(0, done));
+  t.after(() => other.close());
+  const { token } = await accounts.signUp({ username: 'ana', password: 'password-1' });
+  const at = `http://localhost:${(other.server.address() as AddressInfo).port}/api`,
+    headers = { cookie: `ldr-session=${token}`, 'content-type': 'application/json' };
+  const body = JSON.stringify({ name: 'Ana', look: STARTERS.bun });
+  const ana = (await (await fetch(`${at}/rooms`, { method: 'POST', headers, body })).json()) as Seat;
+  const leo = rooms.join(ana.code, { name: 'Leo', look: STARTERS.cap });
+  let picked = '';
+  const [live] = [ana, leo].map(({ code, key }) =>
+    rooms.connect(code, key, { send: (m: any) => (picked = m.message?.choice?.picked ?? picked), close() {} }),
+  );
+  rooms.get(ana.code)!.startGame('charades');
+  live!.receive({ type: 'state', visit: 1 });
+  live!.receive({ type: 'play', visit: 1, message: { type: 'begin', way: 'casual', picked } });
+  assert.equal(accounts.dump().at(-1)!.length, 2); // The two on offer.
+  assert.equal((await fetch(`${at}/account/seen`, { method: 'DELETE' })).status, 401);
+  assert.equal((await fetch(`${at}/account/seen`, { method: 'DELETE', headers })).status, 204);
+  assert.equal(accounts.dump().at(-1)!.length, 0);
 });

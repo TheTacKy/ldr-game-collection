@@ -1,4 +1,5 @@
 import { newCode, readCode } from './codes.js';
+import type { Recall } from './dealer.js';
 import { closed, RoomError } from './errors.js';
 import { asObject, readLook, readProfile } from './input.js';
 import { Room, type Later, type Line } from './room.js';
@@ -17,7 +18,8 @@ export class Rooms {
     private later: Later = timer,
   ) {}
 
-  create(input: unknown) {
+  /** `recall` is what they've seen before, if they have an account. */
+  create(input: unknown, recall?: Recall) {
     const profile = readProfile(input);
     if (this.rooms.size >= MAX_ROOMS)
       throw new RoomError(503, 'Every room is in use right now. Try again in a few minutes.');
@@ -25,12 +27,12 @@ export class Rooms {
     while (this.rooms.has(code)) code = newCode();
     const room = new Room(code, `${profile.name}’s room`, this.now, this.later);
     this.rooms.set(code, room);
-    return room.enter(profile);
+    return room.enter(profile, recall);
   }
 
   /** Whoever has the link can come in while there's space. */
-  join(code: string, input: unknown) {
-    return this.open(code).enter(readProfile(input));
+  join(code: string, input: unknown, recall?: Recall) {
+    return this.open(code).enter(readProfile(input), recall);
   }
 
   /** Lets someone with the link see whose door it is, without coming in. */

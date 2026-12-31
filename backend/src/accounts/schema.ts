@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { STARTERS } from '../rooms/look.js';
+import { SEEN } from './memory.js';
 
 /** How many avatars, and how many faces, somebody can keep. */
 export const MAX_KEPT = 8;
@@ -83,6 +84,7 @@ export function prepare(db: DatabaseSync) {
       saveStarters(db);
     }
     giveKeys(db);
+    db.exec(SEEN);
     db.exec(`PRAGMA user_version = ${VERSION}`);
     db.exec('COMMIT');
   } catch (error) {
