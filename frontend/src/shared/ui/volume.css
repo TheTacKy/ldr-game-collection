@@ -1,0 +1,62 @@
+/* Above the game, which the top bar otherwise paints underneath. */
+.topbar:has(.volume-panel) {
+  z-index: 6;
+}
+.volume {
+  position: relative;
+  flex: none;
+}
+.volume > .button {
+  display: grid;
+  place-items: center;
+  padding: 0 11px;
+}
+.volume svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.volume-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 12px;
+  width: 220px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+}
+.volume-panel label {
+  display: grid;
+  gap: 8px;
+  font-weight: 650;
+}
+.volume-panel input {
+  width: 100%;
+  margin: 0;
+  min-height: 28px;
+}
+.topbar .volume-panel .button {
+  margin: 0;
+}
+/* One button more than a phone has room for. */
+@media (max-width: 480px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    justify-content: flex-end;
+  }
+  /* Wherever the button lands, the panel hangs from the right of the bar. */
+  .volume {
+    position: static;
+  }
+  .volume-panel {
+    right: var(--pad);
+  }
+}
