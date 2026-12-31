@@ -26,6 +26,8 @@ interface Props {
   onDone: () => void;
   /** Missing once there is nobody to retake with. */
   onRetake?: () => void;
+  /** Asks to take one again. Missing while that can't be done, or once has been asked. */
+  onRetakeOne?: (photo: number) => void;
   onLeave: () => void;
   reactionBar: ReactNode;
   reactionLayer: ReactNode;
@@ -33,7 +35,7 @@ interface Props {
 
 export function Pick(props: Props) {
   const { photos, picks, layout, frame, caption, note, halves, nameOf } = props;
-  const { onLayout, onPick, onDone, onRetake, onLeave } = props;
+  const { onLayout, onPick, onDone, onRetake, onRetakeOne, onLeave } = props;
   const [reading, setReading] = useState(false);
   const left = layout.slots - picks.length;
   return (
@@ -72,6 +74,17 @@ export function Pick(props: Props) {
                       </span>
                     )}
                   </button>
+                  {onRetake && (
+                    <button
+                      type="button"
+                      className="retake-one"
+                      aria-label={`Retake this one, photo ${i + 1}`}
+                      disabled={!onRetakeOne}
+                      onClick={() => onRetakeOne?.(i)}
+                    >
+                      Retake this one
+                    </button>
+                  )}
                 </li>
               );
             })}

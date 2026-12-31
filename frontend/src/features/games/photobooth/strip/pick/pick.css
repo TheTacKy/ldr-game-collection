@@ -52,7 +52,10 @@
   grid-template-columns: repeat(var(--columns), 1fr);
   gap: 12px;
 }
-.contact button {
+.contact li {
+  position: relative;
+}
+.contact [aria-pressed] {
   position: relative;
   display: block;
   width: 100%;
@@ -69,13 +72,13 @@
     transform 0.5s var(--ease),
     opacity 0.2s;
 }
-.contact button:hover:not(:disabled) img {
+.contact [aria-pressed]:hover:not(:disabled) img {
   transform: scale(1.03);
 }
-.contact button:disabled {
+.contact [aria-pressed]:disabled {
   cursor: not-allowed;
 }
-.contact button:disabled img {
+.contact [aria-pressed]:disabled img {
   opacity: 0.4;
 }
 .contact [aria-pressed='true']::after {
@@ -100,10 +103,61 @@
   font-weight: 750;
   border-bottom-right-radius: 6px;
 }
+.retake-one {
+  position: absolute;
+  z-index: 1;
+  right: 8px;
+  bottom: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.retake-one:hover:not(:disabled) {
+  background: var(--wash);
+}
+.retake-one:disabled {
+  border-color: var(--wash);
+  background: var(--wash);
+  color: var(--soft-ink);
+  cursor: not-allowed;
+}
+.contact[data-many] .retake-one {
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  padding: 0;
+  font-size: 0.75rem;
+}
+@media (pointer: coarse) {
+  .retake-one {
+    min-height: 44px;
+  }
+}
 .empty {
   color: var(--soft-ink);
   font-size: 1.5rem;
   font-weight: 650;
+}
+/* Small laptops: eleven photos and a line below them still fit. */
+@media (max-height: 760px) and (min-width: 761px) {
+  .pick-choose {
+    gap: 18px;
+    padding-block: 24px;
+  }
+  .pick-preview {
+    padding-block: 24px;
+  }
+  .contact[data-many] {
+    max-width: 540px;
+  }
 }
 @media (max-width: 760px) {
   .pick-main,

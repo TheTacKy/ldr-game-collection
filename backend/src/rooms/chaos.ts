@@ -43,7 +43,8 @@ const TYPES: Record<string, string> = {
   quiz: 'pack begin answer answer answer typing mark next again change skip',
   charades: TURNS,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
-  photobooth: 'ready strip scene pack prompts frame line stop picks',
+  photobooth:
+    'ready ready strip scene pack prompts timer frame line stop picks retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone',
 };
 const WAYS: Record<string, string[]> = {
   memory: ['turns', 'together'],
@@ -133,7 +134,11 @@ function play(id: string, seed: number, steps: number) {
       assert.equal(state.board.length, state.columns * state.rows);
       assert.ok(known(state.asking) && !(state.asking && state.canAsk));
     }
-    if (id === 'photobooth') assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
+    if (id === 'photobooth') {
+      assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
+      assert.ok(!state.retake || (state.taken && known(state.retake.by) && Number.isInteger(state.retake.index)));
+      assert.ok(state.set <= state.round && [3, 5, 10].includes(state.timer));
+    }
     if (id === 'quiz') {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
       assert.ok(mayLook || state.answers === null, 'an answer was given away');
@@ -160,7 +165,7 @@ function play(id: string, seed: number, steps: number) {
       type: or(pick(TYPES[id]!.split(' '))),
       way: or(pick(WAYS[id] ?? [null])),
       size: or(pick(['quick', 'evening', 'long', s.size])),
-      seconds: or(pick([undefined, 30, 60, 90])),
+      seconds: or(pick(id === 'photobooth' ? [3, 5, 10] : [undefined, 30, 60, 90])),
       step: or(s.step),
       picked: or(s.choice?.picked),
       id: or(pick(['mix', ...(s.choice?.packs ?? []).map((p: any) => p.id)])),
@@ -168,7 +173,8 @@ function play(id: string, seed: number, steps: number) {
       pick: or(whole(2)),
       turn: or(s.turn),
       move: or(s.moves),
-      index: or(s.index),
+      // Often the photo that the other one asked for, or a retake would hardly ever begin.
+      index: or(id === 'photobooth' ? (s.retake?.index ?? whole(12)) : s.index),
       number: or(s.number),
       round: or(s.round),
       column: or(whole(s.columns ?? 7)),
@@ -178,6 +184,7 @@ function play(id: string, seed: number, steps: number) {
       right: or(random() < 0.5),
       ready: or(random() < 0.7),
       prompts: or(s.prompts),
+      timer: or(s.timer),
       frame: or(pick(['white', 'slate'])),
       line: or('Same time next week'),
       text: or(NOTE),
@@ -220,7 +227,8 @@ function play(id: string, seed: number, steps: number) {
     } else if (!p.line) connect(p);
     else if (dice < 0.05)
       connect(p); // Opened in a second tab.
-    else if (dice < 0.15) pass(random() * 4000);
+    // A whole set of photos takes half a minute, and has to be over before one is taken again.
+    else if (dice < 0.15) pass(random() * (id === 'photobooth' ? 40_000 : 4000));
     else if (dice < 0.151) pass(AWAY_MS * 4);
     else if (dice < 0.17)
       room.receive(p.person, p.line, { type: 'react', kind: pick<unknown>(random() < 0.7 ? REACTIONS : JUNK) });
@@ -235,6 +243,7 @@ function play(id: string, seed: number, steps: number) {
     if (p.state.phase) seen.add(p.state.phase);
     if (p.state.winner) seen.add('won');
     if (p.state.round % 1000 > 0) seen.add('photos');
+    if (p.state.retaken) seen.add('retaken');
   }
   // However it went, both can still go back to the space.
   for (const p of people) if (!p.line) connect(p);
@@ -258,6 +267,7 @@ export function tryEverything(section: Section) {
       // Otherwise this would only be testing the first page.
       const far: Record<string, string> = { four: 'won', photobooth: 'photos' };
       assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
+      if (id === 'photobooth') assert.ok(seen.has('retaken'), 'never took one photo again');
       if (id === 'drawing') assert.ok(seen.has('squiggle') && seen.has('show'), 'never drew at the same time');
     });
 }

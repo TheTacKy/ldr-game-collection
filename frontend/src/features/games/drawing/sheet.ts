@@ -1,4 +1,5 @@
 import { makeCanvas, toBlob } from '../../../shared/lib/draw';
+import { paintGently } from './gently';
 import { Painter } from './painter';
 import { PAGE, type Stroke } from './strokes';
 
@@ -37,8 +38,12 @@ export const captionOf = ({ prompt, by, from }: Drawing, nameOf: (id: string) =>
 export const worthKeeping = (drawings: readonly Drawing[]) =>
   drawings.filter((d) => d.strokes.length || d.from?.strokes.length);
 
-/** All the drawings on one picture, made on this device. */
-export async function composeSheet(drawings: readonly Drawing[], names: Record<string, string>): Promise<Blob> {
+/** All the drawings on one picture, made on this device. `signal` stops one that's no longer wanted. */
+export async function composeSheet(
+  drawings: readonly Drawing[],
+  names: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<Blob> {
   const { columns, cell, picture, gap, row, head, width, height } = layoutOf(drawings.length);
   const canvas = makeCanvas(width, height),
     ctx = canvas.getContext('2d')!;
@@ -56,8 +61,6 @@ export async function composeSheet(drawings: readonly Drawing[], names: Record<s
   const painter = new Painter();
   ctx.imageSmoothingQuality = 'high';
   for (const [i, drawing] of drawings.entries()) {
-    // Lots of fills take a while, and the page shouldn't freeze.
-    await new Promise((resolve) => setTimeout(resolve));
     const x = gap + (i % columns) * cell,
       y = head + Math.floor(i / columns) * row,
       scale = picture / PAGE.width,
@@ -68,7 +71,8 @@ export async function composeSheet(drawings: readonly Drawing[], names: Record<s
     ctx.clip();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    painter.draw(ctx, drawing.strokes, drawing.from?.strokes);
+    await paintGently(painter, ctx, drawing.strokes, drawing.from?.strokes, signal);
+    signal?.throwIfAborted();
     ctx.restore();
     const [title, by] = captionOf(drawing, (id) => names[id] ?? '');
     write(title!, x, y + tall + cell * 0.06, cell * 0.045, picture, true);

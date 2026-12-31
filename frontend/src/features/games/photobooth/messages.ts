@@ -12,6 +12,10 @@ export interface Booth {
   strip: StripChoice;
   scene: Scene;
   round: number;
+  /** The round of the whole set, which picks belong to. It stays when one photo is taken again. */
+  set: number;
+  /** How many seconds are counted before each photo. */
+  timer: number;
   picked: { picks: number[]; layout: string } | null;
   /** Who is ready. */
   ready: string[];
@@ -30,6 +34,10 @@ export interface Booth {
   choice: ChoiceState;
   /** Both cues of the photos that had a different one each, once they've been taken. */
   halves: Half[];
+  /** The photo one of them would like to take again, until the other has answered. */
+  retake: { index: number; by: string } | null;
+  /** The round of the last photo taken again that both of them have. */
+  retaken: number | null;
 }
 export type StripStyle = Pick<Booth, 'frame' | 'line' | 'lineBy'>;
 export interface Half {
@@ -49,10 +57,14 @@ export interface Start {
   at: number;
   /** From one photo to the next, in milliseconds. */
   every: number;
+  /** How many seconds to count. */
+  count: number;
+  /** Which photo is taken again, or null for the whole set. */
+  only: number | null;
   scene: Scene;
   strip: StripChoice;
   people: string[];
-  /** One for each photo, or none at all. */
+  /** One for each photo about to be taken, or none at all. */
   ideas: Idea[];
 }
 export interface Picks {
