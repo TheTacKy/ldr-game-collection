@@ -2,7 +2,7 @@ import { PersonTile } from '../../room/PersonTile';
 import type { GameProps } from '../screens';
 import { TurnsGame } from '../turns/TurnsGame';
 
-/** Whoever is acting is shown large. */
+/** Whoever is acting is shown large, and so is their prompt, because they're standing. */
 export function Charades(props: GameProps) {
   const { shared, camera } = props;
   return (
@@ -12,11 +12,13 @@ export function Charades(props: GameProps) {
       verb={{ you: 'act', they: 'acts' }}
       how="One acts without speaking, and the other guesses out loud."
       ways={[
-        { id: 'casual', name: 'Casual', about: 'Eight, with a minute and a half for each' },
-        { id: 'speed', name: 'Speed', about: 'As many as you can in three minutes' },
+        { id: 'casual', name: 'Casual', about: 'Eight, 90 seconds for each' },
+        { id: 'speed', name: 'Speed', about: 'Take turns for 3 minutes' },
+        { id: 'each', name: 'A minute each', about: 'One acts nonstop, then swap' },
       ]}
+      spaceBar
       stage={(_, mine) => (
-        <div className="charades-stage">
+        <div className="charades-stage" data-mine={mine || undefined}>
           <PersonTile shared={shared} camera={camera} who={mine ? 'me' : 'other'} />
         </div>
       )}

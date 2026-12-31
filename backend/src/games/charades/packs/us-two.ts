@@ -1,0 +1,35 @@
+import type { Pack } from '../../packs/pack.js';
+
+/** `{them}` becomes the name of whoever is guessing. */
+export const usTwo: Pack = {
+  id: 'us-two',
+  name: 'Us two',
+  about: 'Do an impression',
+  kind: 'personal',
+  items: [
+    'our airport goodbye',
+    'our airport hello',
+    'our first date',
+    'our first kiss',
+    'how {them} laughs',
+    'how {them} wakes up',
+    'how {them} dances',
+    'how {them} says hello on a call',
+    'how {them} takes photos',
+    'how {them} eats noodles',
+    'how {them} sulks',
+    'how {them} sleeps',
+    'how {them} sings',
+    'how {them} tells a story',
+    'how {them} reacts to a spider',
+    'giving {them} a piggyback',
+    'stealing the blanket from {them}',
+    'falling asleep on a call',
+    '“no, you hang up first”',
+    'hugging a pillow that isn’t {them}',
+    'counting the days to a visit',
+    'working out the time difference',
+    'getting lost on a trip together',
+    'packing for a visit far too early',
+  ],
+};

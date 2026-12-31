@@ -1,0 +1,30 @@
+import type { Pack } from '../../packs/pack.js';
+
+export const festivals: Pack = {
+  id: 'festivals',
+  name: 'Festivals',
+  about: 'Lunar New Year, Diwali',
+  kind: 'extra',
+  items: [
+    'a lion dance',
+    'giving out red envelopes',
+    'running from firecrackers',
+    'carrying a Mid-Autumn lantern',
+    'sharing a mooncake',
+    'a dragon boat race',
+    'throwing colours at Holi',
+    'lighting lamps for Diwali',
+    'a Songkran water fight',
+    'hanging up a wish at Tanabata',
+    'scooping goldfish at a summer festival',
+    'a deep New Year bow at Seollal',
+    'cleaning before Lunar New Year',
+    'the New Year countdown',
+    'twelve grapes at midnight',
+    'carving a pumpkin',
+    'going trick-or-treating',
+    'Santa coming down a chimney',
+    'pulling a Christmas cracker',
+    'hunting for Easter eggs',
+  ],
+};
