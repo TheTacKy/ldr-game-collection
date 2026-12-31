@@ -85,6 +85,9 @@ export class Peers {
   states(): Record<string, LinkState> {
     return Object.fromEntries([...this.peers].map(([id, peer]) => [id, peer.state]));
   }
+  get soundBlocked() {
+    return [...this.peers.values()].some((peer) => peer.soundBlocked);
+  }
   close() {
     for (const id of [...this.peers.keys()]) this.drop(id);
   }

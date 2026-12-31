@@ -32,7 +32,12 @@ export class Peer {
   readonly key: string;
   readonly video = document.createElement('video');
   private pc: RTCPeerConnection;
-  private sound = new RemoteSound();
+  /** Whether the browser is holding their voice back until this page is clicked. */
+  soundBlocked = false;
+  private sound = new RemoteSound((blocked) => {
+    this.soundBlocked = blocked;
+    this.options.onChange();
+  });
   private sender: RTCRtpSender | null = null;
   private voice: RTCRtpSender | null = null;
   private channel: PhotoChannel | null = null;

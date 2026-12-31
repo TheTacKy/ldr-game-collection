@@ -30,6 +30,8 @@ export function useRoom(room: Room | null, face: Blob | null) {
   /** Pictures of other people's own faces, for their avatars. They only live in this tab. */
   const [faces, setFaces] = useState<Record<string, Blob>>({});
   const [links, setLinks] = useState<Record<string, LinkState>>({});
+  /** Whether the browser is holding their voice back until this page is clicked. */
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [ending, setEnding] = useState<Ending | null>(null);
 
   const seat = room?.seat;
@@ -41,6 +43,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
     setFaces({});
     visit.current = null;
     setLinks({});
+    setSoundBlocked(false);
     setLost(false);
     setEnding(null);
     if (!seat) return;
@@ -74,7 +77,10 @@ export function useRoom(room: Room | null, face: Blob | null) {
     });
     const group = new Peers(seat.you, ice.current, {
       signal: (to, data) => live.send({ type: 'signal', to, data }),
-      onChange: () => setLinks((old) => (sameLinks(old, group.states()) ? old : group.states())),
+      onChange: () => {
+        setLinks((old) => (sameLinks(old, group.states()) ? old : group.states()));
+        setSoundBlocked(group.soundBlocked);
+      },
       onPhoto: (from, photo) => {
         if (photo.round === FACE_ROUND) setFaces((now) => ({ ...now, [from]: photo.blob }));
         else inbox.add(from, photo);
@@ -163,6 +169,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
     lost,
     faces,
     links,
+    soundBlocked,
     ending,
     people,
     me,

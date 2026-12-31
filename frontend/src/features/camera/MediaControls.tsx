@@ -3,7 +3,7 @@ import type { Camera } from './useCamera';
 import type { Microphone, MicState } from './useMicrophone';
 
 /** The camera and microphone, for whichever page of the room is showing. Null outside a room. */
-export const Media = createContext<{ camera: Camera; mic: Microphone } | null>(null);
+export const Media = createContext<{ camera: Camera; mic: Microphone; unheard: string | null } | null>(null);
 
 const MIC: Record<MicState, string> = {
   off: 'Turn on mic',
@@ -22,9 +22,9 @@ const PROBLEMS: Partial<Record<MicState, string>> = {
 export function MediaControls() {
   const media = useContext(Media);
   if (!media) return null;
-  const { camera, mic } = media;
+  const { camera, mic, unheard } = media;
   const cameraOn = camera.state === 'ready' || camera.state === 'starting';
-  const problem = PROBLEMS[mic.state];
+  const problem = PROBLEMS[mic.state] ?? (unheard && `Click anywhere to hear ${unheard}.`);
   return (
     <div className="media-controls">
       <button type="button" className="button small" disabled={mic.state === 'starting'} onClick={mic.toggle}>

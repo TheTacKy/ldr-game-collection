@@ -71,7 +71,9 @@ export function App({
   useEffect(() => setCamera(camera.shown), [camera.shown, setCamera]);
   const mic = useMicrophone(!!room);
   useEffect(() => setMic(mic.track), [mic.track, setMic]);
-  const media = useMemo(() => ({ camera, mic }), [camera, mic]);
+  /** Who is talking without being heard, until this page is clicked. */
+  const unheard = (shared.soundBlocked && news?.people.find((p) => p.id !== shared.me && p.mic)?.name) || null;
+  const media = useMemo(() => ({ camera, mic, unheard }), [camera, mic, unheard]);
 
   const showRoom = useCallback((made: Room) => {
     history.replaceState(null, '', addressOf(made));
