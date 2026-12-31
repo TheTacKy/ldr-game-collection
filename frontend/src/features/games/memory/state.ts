@@ -25,6 +25,12 @@ export interface MemoryState {
   last: number[];
   turn: string;
   misses: number;
+  /** Who has had their look at two wrong cards. */
+  seen: string[];
+  /** How many hints each has left. */
+  hints: Record<string, number>;
+  /** The two face-down cards a hint lights up. One goes with the card that's up. */
+  hinted: number[];
   /** The place of the card we're keeping. */
   mine: number | null;
   theyKept: boolean;

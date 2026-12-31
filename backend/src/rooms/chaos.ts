@@ -37,7 +37,7 @@ const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish resume',
   four: 'drop again',
-  memory: 'pack set begin turn turn turn turn keep change',
+  memory: 'pack set begin turn turn turn turn seen hint keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
   charades: TURNS,
   drawing: `${TURNS} stroke more undo clear done done`,
@@ -106,6 +106,8 @@ function play(id: string, seed: number, steps: number) {
         assert.ok(known(card.by));
       });
       assert.ok(state.up.every((card: unknown) => Number.isInteger(card)));
+      assert.ok(state.seen.every(known) && (state.up.length === 2 || !state.seen.length));
+      assert.ok([0, 2].includes(state.hinted.length) && state.hinted.every((i: number) => !state.cards[i].face));
       assert.ok(state.phase === 'over' || !state.kept.length, 'a kept card was given away');
     }
     if (id === 'cards') {
