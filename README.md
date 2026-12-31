@@ -112,3 +112,5 @@ Accounts, with their avatars and any faces people chose to save, are kept in one
 ## Pictures and words
 
 The avatars and icons were drawn for this site. Memory match shows emoji from each person's own device, so no emoji pictures are included here. The typeface is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License 1.1). All questions and prompts were written for this site.
+#   l d r - g a m e - c o l l e c t i o n  
+ 
