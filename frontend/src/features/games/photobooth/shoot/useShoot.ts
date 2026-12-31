@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { wait, waitUntil } from '../../../../shared/lib/draw';
+import { playSound } from '../../../../shared/lib/sounds';
 import type { Start } from '../messages';
 
 const SECOND = 1000;
@@ -34,9 +35,11 @@ export function useShoot(start: Start, shoot: Shoot) {
         for (let n = start.count; n > 0; n--) {
           await waitUntil(begins + (start.count - n) * SECOND, signal);
           setCount(n);
+          if (n <= 3) playSound('tick'); // Only the last three, however long the timer.
         }
         await waitUntil(begins + start.count * SECOND, signal);
         setCount(0);
+        playSound('shutter');
         const shot = await shootRef.current.take(i, signal);
         shot.finished.catch(() => undefined); // Dealt with below, once they're all in.
         finished.push(shot.finished);

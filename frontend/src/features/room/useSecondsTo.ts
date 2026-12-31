@@ -7,13 +7,15 @@ export function untilSecond(remaining: number) {
 
 /** Whole seconds until `at`, on this device's clock. */
 export function useSecondsTo(at: number | null) {
-  const [now, setNow] = useState(() => Date.now());
+  const [seen, setSeen] = useState(() => ({ at, now: Date.now() }));
+  // What was last seen says nothing about a new `at`, which may come long after.
+  const now = seen.at === at ? seen.now : Date.now();
   useEffect(() => {
     if (at === null) return;
     let timer = 0;
     const tick = () => {
       const now = Date.now();
-      setNow(now);
+      setSeen({ at, now });
       if (now < at) timer = window.setTimeout(tick, untilSecond(at - now));
     };
     tick();

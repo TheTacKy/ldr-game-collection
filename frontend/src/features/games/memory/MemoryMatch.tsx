@@ -1,6 +1,7 @@
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { useMemorySounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { Board } from './Board';
 import { CardFace } from './Card';
@@ -15,6 +16,7 @@ export function MemoryMatch({ shared, camera, onLeave }: GameProps) {
   const { me, play, news } = shared;
   const people = news?.people ?? [];
   const { who, theirName, seatOf } = playersOf(people, me);
+  useMemorySounds(state);
   const frame = { shared, camera, onLeave, title: 'Memory match' };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 

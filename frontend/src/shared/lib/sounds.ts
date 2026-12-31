@@ -34,6 +34,18 @@ const TUNES: Record<Exclude<SoundName, 'shutter'>, Note[]> = {
 /** The loudest a note gets, at full volume. */
 const PEAK = 0.2;
 const SILENT = 0.0001;
+/** Sounds that would start this close together are only noise, so the one that matters most is played. */
+const TOGETHER_MS = 100;
+const RANK: Record<SoundName, number> = {
+  tick: 0,
+  drop: 1,
+  shutter: 2,
+  join: 3,
+  start: 4,
+  got: 5,
+  missed: 5,
+  end: 6,
+};
 /** A sound that would start later than this is no use. */
 const TOO_LATE_MS = 300;
 const VOLUME = 'sound-volume';
@@ -92,17 +104,17 @@ if (typeof addEventListener === 'function') {
 }
 
 /** A gain that swells quickly and dies away, so that nothing clicks or startles. */
-function envelope(audio: AudioContext, from: number, length: number, peak: number) {
+function envelope(audio: AudioContext, out: AudioNode, from: number, length: number, peak: number) {
   const gain = audio.createGain();
   gain.gain.setValueAtTime(SILENT, from);
   gain.gain.exponentialRampToValueAtTime(peak, from + Math.min(0.015, length / 4));
   gain.gain.exponentialRampToValueAtTime(SILENT, from + length);
-  gain.connect(audio.destination);
+  gain.connect(out);
   return gain;
 }
 
 /** Two little bursts of hiss, like a camera opening and closing. */
-function shutter(audio: AudioContext, peak: number) {
+function shutter(audio: AudioContext, out: AudioNode, peak: number) {
   const noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.06), audio.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -114,22 +126,34 @@ function shutter(audio: AudioContext, peak: number) {
     filter.type = 'bandpass';
     filter.frequency.value = 2500;
     filter.Q.value = 0.8;
-    source.connect(filter).connect(envelope(audio, from, 0.05, peak));
+    source.connect(filter).connect(envelope(audio, out, from, 0.05, peak));
     source.start(from);
     source.stop(from + 0.05);
   }
 }
 
+let latest: { rank: number; at: number; out: GainNode } | null = null;
+
 function ring(audio: AudioContext, name: SoundName) {
+  const rank = RANK[name],
+    at = Date.now();
+  if (latest && at - latest.at < TOGETHER_MS) {
+    if (rank <= latest.rank) return;
+    // Taken away before it has been heard.
+    latest.out.disconnect();
+  }
+  const out = audio.createGain();
+  out.connect(audio.destination);
+  latest = { rank, at, out };
   const peak = PEAK * volume;
-  if (name === 'shutter') return shutter(audio, peak);
+  if (name === 'shutter') return shutter(audio, out, peak);
   // The ticking goes on for a while, so it stays further back.
   const loud = name === 'tick' ? peak / 2 : peak;
   for (const [pitch, at, length] of TUNES[name]) {
     const from = audio.currentTime + at,
       note = audio.createOscillator();
     note.frequency.value = pitch;
-    note.connect(envelope(audio, from, length, loud));
+    note.connect(envelope(audio, out, from, length, loud));
     note.start(from);
     note.stop(from + length);
   }

@@ -23,6 +23,7 @@ import { useRejoin } from '../features/room/useRejoin';
 import { useRoom } from '../features/room/useRoom';
 import { Space } from '../features/space/Space';
 import { Problem } from '../shared/lib/api';
+import { useSoundOn } from '../shared/lib/sounds';
 import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
 import { useLatest } from '../shared/lib/useLatest';
@@ -61,6 +62,8 @@ export function App({
   const now = useLatest({ screen, room, invite, ending });
   const go = (direction: Direction, to: Screen) => slide(direction, () => setScreen(to));
   useRejoin(room, ending, setRoom);
+  // Four in a row has its first round on the table as it opens. A reload finds it there, so it's quiet then.
+  useSoundOn(news?.game?.id === 'four' ? 'start' : null, news ? (news.game?.visit ?? 0) : undefined);
   const [unsaved, setUnsaved] = useState(false);
   const [lastShown, setShown] = useState<Shown | null>(null);
   // Worked out before anything is drawn, because a game that is off the page for a moment has lost its photos.

@@ -26,6 +26,8 @@ class Store {
 interface Heard {
   from: number;
   to: number;
+  /** Whether it was taken away again before anybody could hear it. */
+  cut: () => boolean;
 }
 let contexts: number, played: Heard[], loudest: number, state: string, resumed: () => Promise<void>;
 let page: EventTarget;
@@ -46,15 +48,29 @@ class FakeContext {
     setValueAtTime: () => undefined,
     exponentialRampToValueAtTime: (value: number) => void (loudest = Math.max(loudest, value)),
   });
-  private node = () => ({ connect: (to: unknown) => to });
+  private node = () => ({
+    to: null as any,
+    cut: false,
+    connect(to: any) {
+      return (this.to = to);
+    },
+    disconnect() {
+      this.cut = true;
+    },
+  });
   private source = () => {
-    const heard = { from: 0, to: 0 };
-    return {
+    const heard: Heard = { from: 0, to: 0, cut: () => false };
+    const node = {
       ...this.node(),
       frequency: this.param(),
       start: (at: number) => void played.push(Object.assign(heard, { from: at })),
       stop: (at: number) => void (heard.to = at),
     };
+    heard.cut = () => {
+      for (let next: any = node; next; next = next.to) if (next.cut) return true;
+      return false;
+    };
+    return node;
   };
   createOscillator = this.source;
   createBufferSource = this.source;
@@ -74,15 +90,17 @@ async function load(): Promise<typeof Sounds> {
   return import('./sounds');
 }
 const click = () => page.dispatchEvent(new Event('pointerdown'));
-/** The sounds one of these calls made. */
+/** The sounds one of these calls made, well after whatever came before it. */
 const during = (act: () => void) => {
+  vi.advanceTimersByTime(1000);
   const before = played.length;
   act();
-  return played.slice(before);
+  return played.slice(before).filter((heard) => !heard.cut());
 };
 const NAMES = ['join', 'start', 'got', 'missed', 'tick', 'end', 'drop', 'shutter'] as const;
 
 beforeEach(() => {
+  vi.useFakeTimers();
   contexts = 0;
   played = [];
   loudest = 0;
@@ -92,7 +110,10 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', new Store());
   vi.stubGlobal('AudioContext', FakeContext);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it('starts at half volume, and keeps what is chosen within limits', async () => {
   let sounds = await load();
@@ -150,6 +171,24 @@ it('keeps every sound short and quiet', async () => {
   }
   expect(loudest).toBeLessThanOrEqual(0.2);
 });
+it('plays only the more important of two sounds that would start together', async () => {
+  const { playSound } = await load();
+  click();
+  const notes = (...names: Parameters<typeof playSound>[0][]) => during(() => names.forEach(playSound)).length;
+  const end = notes('end');
+  expect(notes('drop', 'end')).toBe(end);
+  expect(notes('end', 'drop')).toBe(end);
+  expect(notes('tick', 'got')).toBe(notes('got'));
+  expect(notes('shutter', 'tick')).toBe(notes('shutter'));
+  expect(notes('got', 'got')).toBe(notes('got'));
+  // A moment later is its own sound.
+  const apart = during(() => {
+    playSound('end');
+    vi.advanceTimersByTime(200);
+    playSound('tick');
+  });
+  expect(apart.length).toBe(end + 1);
+});
 it('is silently nothing without audio, or without storage', async () => {
   vi.stubGlobal('AudioContext', undefined);
   vi.stubGlobal('localStorage', undefined);
@@ -159,7 +198,6 @@ it('is silently nothing without audio, or without storage', async () => {
   expect(getVolume()).toBe(0.3);
 });
 it('drops a sound that the browser holds back, rather than playing it later', async () => {
-  vi.useFakeTimers();
   const { playSound } = await load();
   click();
   state = 'suspended';
@@ -178,7 +216,6 @@ it('drops a sound that the browser holds back, rather than playing it later', as
   resumed = () => Promise.reject(new Error('blocked'));
   playSound('got');
   await vi.advanceTimersByTimeAsync(0);
-  vi.useRealTimers();
 });
 
 it('plays when something changes, but never on the first render or after a reload', async () => {

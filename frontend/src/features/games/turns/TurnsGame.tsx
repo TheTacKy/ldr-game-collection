@@ -2,6 +2,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
+import { useTurnsSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
 import { MicNote } from './MicNote';
@@ -84,6 +85,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
   const remaining = useClock(shared, state ?? { endsAt: null, left: 0 });
   const guessed = !!spaceBar && state?.phase === 'play' && state.performer === me && !paused && !shared.lost;
   useSpaceBar(guessed, state?.turn, () => play({ type: 'got', turn: state?.turn }));
+  useTurnsSounds(state, remaining);
   const frame = { shared, camera, onLeave, title: name };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 
