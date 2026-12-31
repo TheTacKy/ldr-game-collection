@@ -1,7 +1,7 @@
 import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
 import { ENCORE } from '../turns/turns.js';
 import type { Album } from './album.js';
-import { isMark, Page, type Stroke } from './page.js';
+import { isMark, Page, shown, type Stroke } from './page.js';
 
 export interface Step {
   phase: 'squiggle' | 'draw';
@@ -57,6 +57,7 @@ export abstract class DrawTogether implements Game {
       left: since === null ? left : Math.max(0, left - (this.table.now() - since)),
       // Only their own. The other drawing stays a secret until both are finished.
       strokes: this.pages.get(id)?.strokes ?? [],
+      undone: this.pages.get(id)?.undone ?? [],
       ...(step && this.extras(id, step.phase)),
       ...(phase === 'show' && { drawings: album.all.slice(-2) }),
       ...(phase === 'over' && { drawings: album.all, fresh: this.round * 2, encore: true }),
@@ -102,14 +103,14 @@ export abstract class DrawTogether implements Game {
       this.onRound();
     } else {
       this.stopClock();
-      const drawn = Object.fromEntries([...this.pages].map(([id, page]) => [id, page.strokes]));
+      const drawn = Object.fromEntries([...this.pages].map(([id, page]) => [id, shown(page.strokes)]));
       this.pages.clear();
       this.onStep(this.steps[at]!.phase, drawn, this.album);
     }
     const next = this.steps[at + 1];
     if (!next) return this.enter('show');
     this.enter(next.phase);
-    this.pages = new Map(this.table.players().map((p) => [p.id, new Page()]));
+    this.pages = new Map(this.table.players().map((p) => [p.id, new Page(next.phase === 'squiggle')]));
     this.left = next.ms;
     this.runClock();
   }

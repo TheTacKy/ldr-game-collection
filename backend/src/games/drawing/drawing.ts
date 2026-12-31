@@ -4,7 +4,7 @@ import { Album } from './album.js';
 import { BothAtOnce } from './both.js';
 import { FinishMine } from './finish.js';
 import { PACKS } from './packs/index.js';
-import { isMark, Page } from './page.js';
+import { isMark, Page, shown } from './page.js';
 import type { DrawTogether } from './together.js';
 
 /** Draw it, while the other person guesses out loud. Or both draw at once, which is handed over to `together`. */
@@ -25,6 +25,7 @@ export class DrawAndGuess extends PromptTurns {
     return {
       ...state,
       strokes: this.page.strokes,
+      undone: this.page.undone,
       ...(this.isOver && { drawings: this.album.all, fresh: state.done }),
     };
   }
@@ -65,7 +66,7 @@ export class DrawAndGuess extends PromptTurns {
   }
   protected override onDone() {
     const { prompt, performer, got } = this.turns('').last!;
-    this.album.add({ prompt, by: performer, got, strokes: this.page.strokes });
+    this.album.add({ prompt, by: performer, got, strokes: shown(this.page.strokes) });
     this.page = new Page();
   }
 

@@ -1,54 +1,76 @@
 /** The page is this many units across and down on every screen. The server checks the same limits. */
 export const PAGE = { width: 1600, height: 1000 };
 export const MOST_POINTS = 8000;
-export const COLORS = [
-  { name: 'Black', value: '#1c1e20' },
-  { name: 'Red', value: '#c8372d' },
-  { name: 'Blue', value: '#1f62b5' },
-  { name: 'Green', value: '#2a7f45' },
-  { name: 'Yellow', value: '#e6a817' },
-  { name: 'Pink', value: '#ee7fae' },
-  { name: 'Purple', value: '#7b4bb0' },
-  { name: 'Brown', value: '#86542f' },
-] as const;
-const PAPER = '#fff';
-/** What rubs out: a wide line in the colour of the page, so that undo works on it too. */
-export const ERASER = { color: COLORS.length, width: 2 };
-export const WIDTHS = [
-  { name: 'Thin', value: 10 },
-  { name: 'Thick', value: 34 },
-  { name: 'Eraser', value: 80 },
-] as const;
 /** What a line costs beside its points. */
 const LINE_COST = 4;
+const FILL_COST = 100;
 
+export type Tool = 'brush' | 'eraser' | 'fill' | 'line' | 'box' | 'oval' | 'solidBox' | 'solidOval' | 'clear';
 export interface Stroke {
-  color: number;
+  tool: Tool;
+  /** #rrggbb */
+  color: string;
   width: number;
-  /** x, y, x, y… */
+  /** How solid it is, in percent. */
+  alpha: number;
+  /** x, y, x, y… Two opposite corners for a shape. */
   points: number[];
 }
 export type StrokeMessage =
-  ({ type: 'stroke' } & Stroke) | { type: 'more'; points: number[] } | { type: 'undo' } | { type: 'clear' };
+  | ({ type: 'stroke' } & Stroke)
+  | { type: 'more'; points: number[] }
+  | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'clear' };
+export interface Sketch {
+  strokes: Stroke[];
+  /** What undo took away, with the last one first to come back. */
+  undone: Stroke[];
+}
+/** What every squiggle is drawn with. */
+export const SQUIGGLE = { tool: 'brush', color: '#1c1e20', width: 10, alpha: 100 } as const;
+/** Kept as a stroke, so that undo brings the page back. */
+const CLEAR: Stroke = { tool: 'clear', color: '#ffffff', width: 4, alpha: 100, points: [] };
+
+/** What can be seen: everything after the last `clear`. */
+export const shown = (strokes: readonly Stroke[]) =>
+  strokes.slice(strokes.findLastIndex((s) => s.tool === 'clear') + 1);
+/** Whether it's a line that follows the pointer. */
+const isFreehand = (stroke?: Stroke) => stroke?.tool === 'brush' || stroke?.tool === 'eraser';
 
 /** Changes the drawing in place, the same way on both sides. */
-export function apply(strokes: Stroke[], message: StrokeMessage) {
+export function apply({ strokes, undone }: Sketch, message: StrokeMessage) {
   switch (message.type) {
-    case 'stroke':
-      return void strokes.push({ color: message.color, width: message.width, points: [...message.points] });
+    case 'stroke': {
+      const { tool, color, width, alpha, points } = message;
+      strokes.push({ tool, color, width, alpha, points: [...points] });
+      undone.length = 0;
+      return;
+    }
     case 'more':
-      return void strokes.at(-1)?.points.push(...message.points);
+      if (isFreehand(strokes.at(-1))) strokes.at(-1)!.points.push(...message.points);
+      return;
     case 'undo':
-      return void strokes.pop();
-    case 'clear':
-      strokes.length = 0;
+      if (strokes.length) undone.push(strokes.pop()!);
+      return;
+    case 'redo':
+      if (undone.length) strokes.push(undone.pop()!);
+      return;
+    case 'clear': {
+      const left = shown(strokes);
+      if (!left.length) return;
+      // Only one cleared page is remembered.
+      strokes.splice(0, strokes.length - left.length);
+      strokes.push({ ...CLEAR, points: [] });
+      undone.length = 0;
+    }
   }
 }
-/** How much of the page is used up, counted like the server does. */
+/** What these take up, counted like the server does. */
 export const costOf = (strokes: readonly Stroke[]) =>
-  strokes.reduce((sum, s) => sum + LINE_COST + s.points.length / 2, 0);
-/** Whether there's room for one more line. */
-export const isFull = (strokes: readonly Stroke[]) => costOf(strokes) + LINE_COST + 1 > MOST_POINTS;
+  strokes.reduce((sum, s) => sum + (s.tool === 'fill' ? FILL_COST : LINE_COST + s.points.length / 2), 0);
+/** Whether there's no room for one more line. */
+export const isFull = (strokes: readonly Stroke[]) => costOf(shown(strokes)) + LINE_COST + 1 > MOST_POINTS;
 
 /** Where on the page something on the screen is, even just outside its edge. */
 export function toPage(x: number, y: number, box: { left: number; top: number; width: number; height: number }) {
@@ -57,7 +79,7 @@ export function toPage(x: number, y: number, box: { left: number; top: number; w
 }
 
 type Pen = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'quadraticCurveTo'>;
-/** One smooth line: it bends at each point and passes halfway between them. */
+/** One smooth line through two or more points: it bends at each point and passes halfway between them. */
 export function trace(pen: Pen, points: readonly number[]) {
   const last = points.length - 2;
   pen.moveTo(points[0]!, points[1]!);
@@ -68,20 +90,5 @@ export function trace(pen: Pen, points: readonly number[]) {
       (points[i]! + points[i + 2]!) / 2,
       (points[i + 1]! + points[i + 3]!) / 2,
     );
-  // To itself, after a single tap, which leaves a dot.
   pen.lineTo(points[last]!, points[last + 1]!);
-}
-
-/** `given` is somebody else's squiggle. It stays on top, so that it can't be rubbed out. */
-export function paint(ctx: CanvasRenderingContext2D, strokes: readonly Stroke[], given: readonly Stroke[] = []) {
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, PAGE.width, PAGE.height);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const { color, width, points } of [...strokes, ...given]) {
-    ctx.strokeStyle = color === ERASER.color ? PAPER : (COLORS[color]?.value ?? COLORS[0].value);
-    ctx.lineWidth = WIDTHS[width]?.value ?? WIDTHS[0].value;
-    ctx.beginPath();
-    trace(ctx, points);
-    ctx.stroke();
-  }
 }

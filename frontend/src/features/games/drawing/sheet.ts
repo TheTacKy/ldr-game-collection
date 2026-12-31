@@ -1,5 +1,6 @@
 import { makeCanvas, toBlob } from '../../../shared/lib/draw';
-import { PAGE, paint, type Stroke } from './strokes';
+import { Painter } from './painter';
+import { PAGE, type Stroke } from './strokes';
 
 export interface Drawing {
   /** What it was meant to be, where there was a prompt. */
@@ -52,7 +53,11 @@ export async function composeSheet(drawings: readonly Drawing[], names: Record<s
   const date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   write(`Drawn by ${Object.values(names).join(' and ')}`, gap, 80, 48, width - gap * 2, true);
   write(date, gap, 130, 30, width - gap * 2);
-  drawings.forEach((drawing, i) => {
+  const painter = new Painter();
+  ctx.imageSmoothingQuality = 'high';
+  for (const [i, drawing] of drawings.entries()) {
+    // Lots of fills take a while, and the page shouldn't freeze.
+    await new Promise((resolve) => setTimeout(resolve));
     const x = gap + (i % columns) * cell,
       y = head + Math.floor(i / columns) * row,
       scale = picture / PAGE.width,
@@ -63,11 +68,11 @@ export async function composeSheet(drawings: readonly Drawing[], names: Record<s
     ctx.clip();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
-    paint(ctx, drawing.strokes, drawing.from?.strokes);
+    painter.draw(ctx, drawing.strokes, drawing.from?.strokes);
     ctx.restore();
     const [title, by] = captionOf(drawing, (id) => names[id] ?? '');
     write(title!, x, y + tall + cell * 0.06, cell * 0.045, picture, true);
     write(by!, x, y + tall + cell * 0.11, cell * 0.036, picture);
-  });
+  }
   return toBlob(canvas);
 }

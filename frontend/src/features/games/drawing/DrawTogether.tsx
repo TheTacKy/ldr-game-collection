@@ -5,10 +5,11 @@ import { clock, useClock } from '../turns/useClock';
 import { Easel } from './Easel';
 import { creditOf, Picture } from './Picture';
 import type { Drawing } from './sheet';
-import type { Stroke } from './strokes';
+import type { Sketch, Stroke } from './strokes';
 import type { Drawer } from './Tools';
 
-export interface TogetherState {
+/** `strokes` are our own. The other person's only come once both are finished. */
+export interface TogetherState extends Sketch {
   phase: 'ready' | 'squiggle' | 'draw' | 'show';
   way: 'both' | 'finish';
   turn: number;
@@ -18,8 +19,6 @@ export interface TogetherState {
   pressed: string[];
   endsAt: number | null;
   left: number;
-  /** Our own. The other person's only comes once both are finished. */
-  strokes: Stroke[];
   prompt?: string;
   pack?: string;
   /** Their squiggle, to make something of. */

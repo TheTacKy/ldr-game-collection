@@ -32,6 +32,7 @@ const JUNK = [
   [[]],
   true,
 ];
+const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'solidOval'];
 /** What each game's buttons send. */
 const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
@@ -40,7 +41,7 @@ const TYPES: Record<string, string> = {
   memory: 'pack set begin turn turn turn turn keep change',
   quiz: 'pack begin answer answer answer mark next again change skip',
   charades: TURNS,
-  drawing: `${TURNS} stroke more undo clear done done`,
+  drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth: 'ready strip scene pack prompts frame line stop picks',
 };
 const WAYS: Record<string, string[]> = {
@@ -122,6 +123,9 @@ function play(id: string, seed: number, steps: number) {
       const mayLook = state.phase === 'reveal' || (state.phase === 'mark' && state.subject === me);
       assert.ok(mayLook || state.answers === null, 'an answer was given away');
     }
+    if (id === 'drawing' && state.strokes)
+      for (const s of [...state.strokes, ...state.undone])
+        assert.ok(s.tool === 'clear' || (TOOLS.includes(s.tool) && s.points.length), 'a bad stroke was kept');
     if (id === 'drawing' && state.pressed) {
       assert.ok(
         state.phase === 'show' || state.phase === 'over' || !state.drawings,
@@ -159,9 +163,11 @@ function play(id: string, seed: number, steps: number) {
       prompts: or(s.prompts),
       frame: or(pick(['white', 'slate'])),
       line: or('Same time next week'),
-      color: or(whole(5)),
-      width: or(whole(2)),
-      points: or([whole(1600), whole(1000)]),
+      tool: or(pick(TOOLS)),
+      color: or(pick(['#1c1e20', '#c8372d'])),
+      width: or(4 + whole(117)),
+      alpha: or(10 + whole(91)),
+      points: or(Array.from({ length: 1 + whole(2) }, () => [whole(1601), whole(1001)]).flat()),
       picks: or([0, 1]),
       layout: or('1x4'),
       strip: or({ layout: '2x2' }),

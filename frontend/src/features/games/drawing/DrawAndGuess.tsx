@@ -8,10 +8,10 @@ import { TurnsGame, type TurnsState } from '../turns/TurnsGame';
 import { DrawTogether, type TogetherState } from './DrawTogether';
 import { Easel } from './Easel';
 import { Gallery, type GalleryState } from './Gallery';
-import type { Stroke } from './strokes';
+import type { Sketch } from './strokes';
 import { useTools } from './Tools';
 
-type DrawingState = Omit<TurnsState, 'phase'> & { phase: 'choose' | 'ready' | 'play'; strokes: Stroke[] };
+type DrawingState = Omit<TurnsState, 'phase'> & { phase: 'choose' | 'ready' | 'play' } & Sketch;
 type State = DrawingState | TogetherState | GalleryState;
 
 /** Shows the turn-taking game, or drawing at the same time, or the end of either. All of them start on its pack screen. */
@@ -22,7 +22,7 @@ export function DrawAndGuess(props: GameProps) {
   if (state?.phase === 'over') return <Gallery {...props} state={state} />;
   if (state && 'pressed' in state) return <DrawTogether {...props} {...{ state, tools }} />;
   return (
-    <TurnsGame<TurnsState & { strokes: Stroke[] }>
+    <TurnsGame<TurnsState & Sketch>
       {...props}
       shared={shared}
       name="Draw and guess"

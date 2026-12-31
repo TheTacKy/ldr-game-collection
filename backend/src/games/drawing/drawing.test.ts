@@ -3,11 +3,14 @@ import { test } from 'node:test';
 import { fakeTable } from '../fakeTable.js';
 import { checkPacks } from '../packs/checkPacks.js';
 import { CASUAL, SPEED } from '../turns/turns.js';
+import { Album, MOST_KEPT } from './album.js';
 import { BOTH_ROUNDS, BOTH_STEPS } from './both.js';
 import { DrawAndGuess } from './drawing.js';
 import { FINISH_ROUNDS, FINISH_STEPS } from './finish.js';
 import { PACKS } from './packs/index.js';
-import { costOf, LINE_COST, MOST_POINTS } from './page.js';
+import { costOf, LINE_COST, MOST_POINTS, shown } from './page.js';
+
+const BLACK = { tool: 'brush', color: '#1c1e20', width: 10, alpha: 100 };
 
 function setUp(way = 'speed') {
   const table = fakeTable();
@@ -15,8 +18,7 @@ function setUp(way = 'speed') {
   const state = (id = 'a') => game.stateFor(id) as any;
   const begin = (which = way) => game.receive('a', { type: 'begin', way: which, picked: state().choice.picked });
   const send = (id: string, message: object) => game.receive(id, { turn: state().turn, ...message });
-  const line = (id: string, points: unknown, more = {}) =>
-    send(id, { type: 'stroke', color: 0, width: 0, points, ...more });
+  const line = (id: string, points: unknown, more = {}) => send(id, { type: 'stroke', ...BLACK, points, ...more });
   const both = () => {
     const { turn } = state();
     for (const id of ['a', 'b']) game.receive(id, { type: 'done', turn });
@@ -37,7 +39,7 @@ function taking() {
     stroke: (points: unknown, more = {}) => line(artist, points, more),
   };
 }
-const dot = (...points: number[]) => ({ color: 0, width: 0, points });
+const dot = (...points: number[]) => ({ ...BLACK, points });
 
 test('every pack is ready to play', () => {
   checkPacks(PACKS, { least: 24, longest: 48, texts: (item) => [item] });
@@ -56,13 +58,36 @@ test('lines appear for the other person as they are drawn', () => {
 });
 test('only the person drawing can draw, and only sensible lines count', () => {
   const { state, guesser, draw, stroke } = taking();
-  draw(guesser, { type: 'stroke', color: 0, width: 0, points: [1, 1] });
+  draw(guesser, { type: 'stroke', ...BLACK, points: [1, 1] });
   for (const points of [[], [1], [1, 'x'], [-1, 5], [1, 5000], [0.5, 1], 'no', null]) stroke(points);
-  stroke([1, 1], { color: 9 });
-  stroke([1, 1], { width: 3 });
   assert.deepEqual(state().strokes, []);
-  stroke([1, 1], { color: 8, width: 2 }); // The eraser.
-  assert.equal(state().strokes.length, 1);
+});
+test('a bad tool, colour, width, alpha or point count is ignored', () => {
+  const { state, artist, draw, stroke } = taking();
+  const two = [1, 1, 2, 2];
+  for (const tool of ['pen', 'clear', 'constructor', 0, null, undefined]) stroke([1, 1], { tool });
+  for (const color of ['#FFFFFF', '#fff', 'red', '#1c1e20ff', '#1c1e20\n', 0, null, ['#1c1e20']])
+    stroke([1, 1], { color });
+  for (const width of [3, 121, 10.5, '10', null]) stroke([1, 1], { width });
+  for (const alpha of [9, 101, 50.5, '50', null]) stroke([1, 1], { alpha });
+  stroke(two, { tool: 'fill' });
+  for (const tool of ['line', 'box', 'oval', 'solidBox', 'solidOval'])
+    for (const points of [
+      [1, 1],
+      [...two, 3, 3],
+    ])
+      stroke(points, { tool });
+  assert.deepEqual(state().strokes, []);
+  const fine = [
+    { ...BLACK, tool: 'eraser', width: 120, points: [1, 1, 2, 2, 3, 3] },
+    { ...BLACK, tool: 'brush', width: 4, alpha: 10, points: [1, 1] },
+    ...['line', 'box', 'oval', 'solidBox', 'solidOval'].map((tool) => ({ ...BLACK, tool, points: two })),
+    { ...BLACK, tool: 'fill', points: [1600, 1000] },
+  ];
+  for (const { points, ...more } of fine) stroke(points, more);
+  // Only a brush or an eraser goes on.
+  draw(artist, { type: 'more', points: [5, 5] });
+  assert.deepEqual(state().strokes, fine);
 });
 test('undo takes back one line, and clear takes them all', () => {
   const { last, state, artist, guesser, draw, stroke } = taking();
@@ -73,7 +98,68 @@ test('undo takes back one line, and clear takes them all', () => {
   assert.deepEqual(state().strokes, [dot(1, 1), dot(2, 2)]);
   assert.ok(last(guesser, 'undo'));
   draw(artist, { type: 'clear' });
+  assert.deepEqual(shown(state().strokes), []);
+  assert.ok(last(guesser, 'clear'));
+  draw(artist, { type: 'more', points: [4, 4] });
+  assert.deepEqual(shown(state().strokes), []);
+});
+test('undo brings back a cleared page', () => {
+  const { state, artist, draw, stroke } = taking();
+  draw(artist, { type: 'clear' }); // Nothing to clear.
   assert.deepEqual(state().strokes, []);
+  stroke([1, 1]);
+  stroke([2, 2]);
+  draw(artist, { type: 'clear' });
+  draw(artist, { type: 'clear' });
+  draw(artist, { type: 'undo' });
+  assert.deepEqual(state().strokes, [dot(1, 1), dot(2, 2)]);
+});
+test('redo puts back what undo took, until something new is drawn', () => {
+  const { last, state, artist, guesser, draw, stroke } = taking();
+  stroke([1, 1]);
+  stroke([2, 2]);
+  draw(artist, { type: 'clear' });
+  for (let i = 0; i < 5; i++) draw(artist, { type: 'undo' });
+  assert.deepEqual(state().strokes, []);
+  draw(artist, { type: 'redo' });
+  draw(artist, { type: 'redo' });
+  assert.ok(last(guesser, 'redo'));
+  assert.deepEqual(state().strokes, [dot(1, 1), dot(2, 2)]);
+  draw(artist, { type: 'redo' });
+  assert.deepEqual(shown(state().strokes), []);
+  draw(artist, { type: 'undo' });
+  draw(artist, { type: 'undo' });
+  stroke([3, 3]);
+  draw(artist, { type: 'redo' });
+  assert.deepEqual(state().strokes, [dot(1, 1), dot(3, 3)]);
+  draw(artist, { type: 'undo' });
+  draw(artist, { type: 'clear' });
+  assert.deepEqual(state().undone, []);
+});
+test('a second clear forgets the page before the first', () => {
+  const { state, artist, draw, stroke } = taking();
+  stroke([1, 1]);
+  draw(artist, { type: 'clear' });
+  stroke([2, 2]);
+  draw(artist, { type: 'clear' });
+  for (let i = 0; i < 4; i++) draw(artist, { type: 'undo' });
+  assert.deepEqual(state().strokes, []);
+  for (let i = 0; i < 4; i++) draw(artist, { type: 'redo' });
+  draw(artist, { type: 'undo' });
+  assert.deepEqual(state().strokes, [dot(2, 2)]);
+});
+test('redo survives a reload', () => {
+  const { state, artist, guesser, draw, stroke } = taking();
+  stroke([1, 1]);
+  stroke([2, 2]);
+  draw(artist, { type: 'undo' });
+  for (const id of [artist, guesser])
+    assert.deepEqual([state(id).strokes, state(id).undone], [[dot(1, 1)], [dot(2, 2)]]);
+  const alone = setUp('both');
+  alone.both();
+  alone.line('a', [1, 1]);
+  alone.send('a', { type: 'undo' });
+  assert.deepEqual([alone.state('a').undone, alone.state('b').undone], [[dot(1, 1)], []]);
 });
 test('a drawing can only get so big, and undoing makes room again', () => {
   const { state, artist, draw, stroke } = taking();
@@ -83,9 +169,31 @@ test('a drawing can only get so big, and undoing makes room again', () => {
   assert.ok(costOf(state().strokes) <= MOST_POINTS);
   for (let i = 0; i < 200; i++) stroke([1, 1]);
   assert.ok(costOf(state().strokes) <= MOST_POINTS);
+});
+test('a full page can be cleared and drawn on', () => {
+  const { state, artist, draw, stroke } = taking();
+  const most = Math.floor(MOST_POINTS / (1 + LINE_COST));
+  for (let i = 0; i < most + 9; i++) stroke([1, 1]);
+  assert.equal(state().strokes.length, most);
   draw(artist, { type: 'clear' });
-  for (let i = 0; i < MOST_POINTS; i++) stroke([1, 1]);
-  assert.equal(state().strokes.length, Math.floor(MOST_POINTS / (1 + LINE_COST)));
+  for (let i = 0; i < most + 9; i++) stroke([2, 2]);
+  assert.deepEqual(shown(state().strokes), Array(most).fill(dot(2, 2)));
+});
+test('the 81st fill is refused', () => {
+  const { state, stroke } = taking();
+  for (let i = 0; i < 81; i++) stroke([i, i], { tool: 'fill' });
+  assert.equal(state().strokes.length, 80);
+  stroke([1, 1]);
+  assert.equal(state().strokes.length, 80);
+});
+test('finished drawings leave out what was cleared', () => {
+  const { state, artist, draw, stroke, pass } = taking();
+  stroke([1, 1]);
+  draw(artist, { type: 'clear' });
+  stroke([2, 2]);
+  draw(artist, { type: 'got' });
+  pass(SPEED.ms);
+  assert.deepEqual(state().drawings[0].strokes, [dot(2, 2)]);
 });
 test('a new prompt starts on an empty page, and every finished drawing can be looked back at', () => {
   const { state, artist, guesser, draw, stroke, pass } = taking();
@@ -96,7 +204,7 @@ test('a new prompt starts on an empty page, and every finished drawing can be lo
   stroke([2, 2]);
   draw(artist, { type: 'got' });
   assert.deepEqual([state().strokes, state().drawings], [[], undefined]);
-  draw(artist, { type: 'stroke', color: 0, width: 0, points: [9, 9] }); // It's the other person's turn now.
+  draw(artist, { type: 'stroke', ...BLACK, points: [9, 9] }); // It's the other person's turn now.
   pass(SPEED.ms);
   const [first, second] = state().drawings;
   assert.deepEqual(first, { prompt, by: artist, got: true, strokes: [dot(2, 2)] });
@@ -136,8 +244,8 @@ for (const kind of ['long lines', 'dots'])
         if (state().phase === 'ready') send(state().performer, { type: 'start' });
         const artist = state().performer;
         if (kind === 'dots')
-          for (let j = 0; j < MOST_POINTS / 5; j++) line(artist, [1600, 1000], { color: 8, width: 2 });
-        else for (let j = 0; j < MOST_POINTS / 200; j++) line(artist, far, { color: 8, width: 2 });
+          for (let j = 0; j < MOST_POINTS / 5; j++) line(artist, [1600, 1000], { tool: 'eraser', width: 120 });
+        else for (let j = 0; j < MOST_POINTS / 200; j++) line(artist, far, { tool: 'eraser', width: 120 });
         send(artist, { type: 'got' });
         drawn++;
       }
@@ -155,6 +263,15 @@ for (const kind of ['long lines', 'dots'])
     // Thinner, but none of them lost.
     assert.equal(drawings.filter((d: any) => d.strokes.length).length, 75);
   });
+test('only brush and eraser lines get thinner in the album', () => {
+  const album = new Album();
+  const shape = { ...BLACK, tool: 'box' as const, points: [1, 1, 9, 9] },
+    long = { ...BLACK, tool: 'brush' as const, points: Array(MOST_KEPT * 2 + 200).fill(1) };
+  album.add({ prompt: null, by: 'a', strokes: [shape, long, { ...shape, tool: 'fill', points: [5, 5] }] });
+  const [first, second, third] = album.all[0]!.strokes;
+  assert.deepEqual([first!.points, third!.points], [shape.points, [5, 5]]);
+  assert.ok(second!.points.length < long.points.length);
+});
 
 test('both at once: the same prompt for both, and nothing about the other’s drawing before the end', () => {
   const { state, sent, line, both, send, pass, last } = setUp('both');
@@ -252,6 +369,26 @@ test('finish mine: they swap squiggles, and both drawings show who did what', ()
   for (let i = 1; i < FINISH_ROUNDS; i++) for (let j = 0; j < 3; j++) both();
   both();
   assert.deepEqual([state().phase, state().fresh], ['over', FINISH_ROUNDS * 2]);
+});
+test('the squiggle is always one black line', () => {
+  const { state, line, both } = setUp('finish');
+  both();
+  line('a', [1, 1, 2, 2], { tool: 'solidBox', color: '#c8372d', width: 120, alpha: 20 });
+  line('a', [3, 3], { tool: 'fill', color: 'red', width: null, alpha: undefined });
+  assert.deepEqual(state('a').strokes, [dot(1, 1, 2, 2), dot(3, 3)]);
+  both();
+  assert.deepEqual(state('b').given, [dot(1, 1, 2, 2), dot(3, 3)]);
+  line('a', [1, 1], { color: '#c8372d' });
+  assert.equal(state('a').strokes[0].color, '#c8372d');
+});
+test('a cleared squiggle isn’t handed over', () => {
+  const { state, line, both, send } = setUp('finish');
+  both();
+  line('a', [1, 1]);
+  send('a', { type: 'clear' });
+  line('a', [2, 2]);
+  both();
+  assert.deepEqual(state('b').given, [dot(2, 2)]);
 });
 
 test('a way that isn’t chosen from the pack screen doesn’t start', () => {

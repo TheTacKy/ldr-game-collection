@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useLatest } from '../../../shared/lib/useLatest';
 import type { SharedRoom } from '../../room/useRoom';
-import { apply, isFull, costOf, MOST_POINTS, PAGE, paint, toPage } from './strokes';
-import type { Stroke, StrokeMessage } from './strokes';
+import { Painter } from './painter';
+import { apply, costOf, isFull, MOST_POINTS, PAGE, shown, SQUIGGLE, toPage } from './strokes';
+import type { Sketch, Stroke, StrokeMessage } from './strokes';
 import { Tools, type Drawer } from './Tools';
 
 /** How often a line being drawn is passed on. */
@@ -14,7 +15,7 @@ const CLICK = 8;
 
 interface Props {
   shared: SharedRoom;
-  state: { turn: number; strokes: Stroke[] };
+  state: Sketch & { turn: number };
   /** Whether we're the one drawing. */
   mine: boolean;
   paused: boolean;
@@ -30,22 +31,26 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   const { listen, play, connection } = shared;
   const { turn } = state;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const strokes = useRef<Stroke[]>([]);
+  const [painter] = useState(() => new Painter());
+  const sketch = useRef<Sketch>({ strokes: [], undone: [] });
   const base = useLatest(given);
   /** The last point of the line under the pointer, or null between lines. */
   const pen = useRef<readonly [number, number] | null>(null);
   const waiting = useRef<number[]>([]);
   const [full, setFull] = useState(false);
+  const [untouched, setUntouched] = useState(true);
   const [empty, setEmpty] = useState(true);
   /** Whether a line is being drawn, so that the page can say so. */
   const [inking, setInking] = useState(false);
 
   const show = useCallback(() => {
     const ctx = canvas.current?.getContext('2d');
-    if (ctx) paint(ctx, strokes.current, base.current);
-    setEmpty(!strokes.current.length);
-    setFull(isFull(strokes.current));
-  }, [base]);
+    const { strokes } = sketch.current;
+    if (ctx) painter.draw(ctx, strokes, base.current);
+    setUntouched(!strokes.length);
+    setEmpty(!shown(strokes).length);
+    setFull(isFull(strokes));
+  }, [base, painter]);
 
   // Whoever watches always takes the server's drawing. Whoever draws is ahead of it, so only for a new page
   // or a new connection, and then only once the server has answered: until that, `state` is from before it.
@@ -58,7 +63,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
       return;
     }
     taken.current = { from, turn, state };
-    strokes.current = structuredClone(state.strokes);
+    sketch.current = structuredClone({ strokes: state.strokes, undone: state.undone });
     pen.current = null;
     setInking(false);
     waiting.current = [];
@@ -69,15 +74,15 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
     () =>
       listen((message) => {
         if (mine || message.turn !== turn) return;
-        if (!['stroke', 'more', 'undo', 'clear'].includes(message.type)) return;
-        apply(strokes.current, message as unknown as StrokeMessage);
+        if (!['stroke', 'more', 'undo', 'redo', 'clear'].includes(message.type)) return;
+        apply(sketch.current, message as unknown as StrokeMessage);
         show();
       }),
     [listen, mine, turn, show],
   );
 
   const change = (message: StrokeMessage) => {
-    apply(strokes.current, message);
+    apply(sketch.current, message);
     play({ ...message, turn });
     show();
   };
@@ -101,7 +106,8 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   /** Undoes or clears. A line still being drawn ends first, or the rest of it would join the one before. */
   const takeBack = (type: 'undo' | 'clear') => {
     end();
-    if (strokes.current.length) change({ type });
+    const { strokes } = sketch.current;
+    if (type === 'undo' ? strokes.length : shown(strokes).length) change({ type });
   };
 
   const active = mine && !paused;
@@ -133,24 +139,24 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   const down = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!active || e.button !== 0) return;
     if (pen.current) return tools.clicks ? end() : undefined;
-    if (isFull(strokes.current)) return;
+    if (isFull(sketch.current.strokes)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pen.current = at(e, e.currentTarget.getBoundingClientRect());
     setInking(true);
-    change({ type: 'stroke', ...(plain ? { color: 0, width: 0 } : tools.pen), points: [...pen.current] });
+    change({ type: 'stroke', ...(plain ? SQUIGGLE : tools.pen), points: [...pen.current] });
   };
   const move = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!active || !pen.current) return;
     const box = e.currentTarget.getBoundingClientRect();
     // Fast movements arrive several at a time.
     const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
-    let room = MOST_POINTS - costOf(strokes.current);
+    let room = MOST_POINTS - costOf(shown(sketch.current.strokes));
     for (const step of steps.length ? steps : [e.nativeEvent]) {
       const next = at(step, box);
       if (Math.hypot(next[0] - pen.current[0], next[1] - pen.current[1]) < CLOSEST) continue;
       if (room-- < 1) break;
       pen.current = next;
-      apply(strokes.current, { type: 'more', points: [...next] });
+      apply(sketch.current, { type: 'more', points: [...next] });
       waiting.current.push(...next);
     }
     show();
@@ -159,7 +165,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
     if (!pen.current) return;
     // After a click the line goes on until the next one. A finger can't move without touching.
     const clicked = tools.clicks && e.type === 'pointerup' && e.pointerType !== 'touch';
-    if (!clicked || strokes.current.at(-1)!.points.length > CLICK) end();
+    if (!clicked || sketch.current.strokes.at(-1)!.points.length > CLICK) end();
   };
 
   return (
@@ -177,7 +183,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
         onPointerUp={up}
         onPointerCancel={up}
       />
-      {mine && <Tools {...{ tools, plain, empty, full }} onTakeBack={takeBack} />}
+      {mine && <Tools {...{ tools, plain, untouched, empty, full }} onTakeBack={takeBack} />}
     </div>
   );
 }

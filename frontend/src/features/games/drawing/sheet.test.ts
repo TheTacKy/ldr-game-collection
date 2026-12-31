@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
+import { SQUIGGLE } from './strokes';
 import { captionOf, layoutOf, worthKeeping, type Drawing } from './sheet';
 
 const names = (id: string) => ({ a: 'Maya', b: 'Leo' })[id] ?? '';
-const strokes = [{ color: 0, width: 0, points: [1, 1] }];
+const strokes = [{ ...SQUIGGLE, points: [1, 1] }];
 
 it('fits any number of drawings on one picture that a browser can make', () => {
   for (const count of [1, 2, 3, 8, 9, 40, 200]) {

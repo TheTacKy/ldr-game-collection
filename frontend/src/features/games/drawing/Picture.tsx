@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
+import { Painter } from './painter';
 import type { Drawing } from './sheet';
-import { PAGE, paint } from './strokes';
+import { PAGE } from './strokes';
 
 /** A finished drawing. */
 export function Picture({ drawing: { strokes, from }, label }: { drawing: Drawing; label: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (ctx) paint(ctx, strokes, from?.strokes);
+    if (ctx) new Painter().draw(ctx, strokes, from?.strokes);
   }, [strokes, from]);
   return <canvas ref={ref} className="drawing-picture" {...PAGE} role="img" aria-label={label} />;
 }
