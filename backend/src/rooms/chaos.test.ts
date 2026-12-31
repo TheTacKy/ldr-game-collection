@@ -35,7 +35,7 @@ const JUNK = [
 /** What each game's buttons send. */
 const TURNS = 'pack begin start swap hint got pass encore again';
 const TYPES: Record<string, string> = {
-  cards: 'next',
+  cards: 'pack begin take side next keep skip bring change last finish resume',
   four: 'drop again',
   memory: 'choose turn again',
   quiz: 'answer mark next again',
@@ -97,6 +97,10 @@ function play(id: string, seed: number, steps: number) {
         assert.ok(known(card.by));
       });
     if (id === 'memory') assert.ok(state.up.every((card: unknown) => Number.isInteger(card)));
+    if (id === 'cards') {
+      assert.ok(known(state.picker) && state.saved <= 10);
+      assert.ok(state.mine !== null || state.theirs === null, 'a side was given away');
+    }
     if (id === 'four') {
       const [a, b] = people.map((p) => state.board.filter((owner: string) => owner === p.id).length);
       assert.ok(Math.abs(a! - b!) <= 1 && a! + b! === state.moves);
@@ -192,5 +196,5 @@ for (const { id } of GAMES)
     }
     // Otherwise this would only be testing the first page.
     const far: Record<string, string> = { four: 'won', photobooth: 'photos', memory: 'play' };
-    if (id !== 'cards') assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
+    assert.ok(seen.has(far[id] ?? 'over'), `only got to: ${[...seen].join()}`);
   });
