@@ -270,7 +270,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       )}
       {phase === 'play' && (
         <>
-          <div className="turns-last turns-clue">
+          <div className="turns-last turns-clue" data-room={state.clock !== 'prompt' || undefined}>
             <p className="game-note" role="status">
               {clueLine(pack ?? '', hint, mine ? theirName : null)}
               {/* Where the next one comes at once, this is the only place to see what they gave up on. */}

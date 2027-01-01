@@ -131,15 +131,17 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   /** Stops where it was, when nobody knows where the pointer was let go. */
   const lose = () => (draft.current ? drop() : end());
 
+  const active = mine && !paused,
+    { clicks } = tools;
   /** Undoes, redoes or clears. A line still being drawn ends first, or the rest of it would join the one before. */
   const revise = (type: Revision) => {
+    // Once we're done, the server takes no more, so this page mustn't change either.
+    if (!active) return;
     end();
     const { strokes, undone } = sketch.current;
     if ((type === 'undo' ? strokes : type === 'redo' ? undone : shown(strokes)).length) change({ type });
   };
 
-  const active = mine && !paused,
-    { clicks } = tools;
   useEffect(() => {
     if (active) return;
     drop();
@@ -249,6 +251,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
           {...{ tools, plain, untouched, redoable, empty }}
           full={full ? 'all' : noFill && tools.tool === 'fill' ? 'fills' : null}
           onRevise={revise}
+          locked={!active}
         />
       )}
     </div>

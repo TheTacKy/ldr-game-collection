@@ -97,7 +97,7 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
           {sheet && download?.note && <p className="game-note">{download.note}</p>}
           {failed && <p role="alert">The picture couldn’t be made. Take a screenshot instead.</p>}
         </div>
-        <ol className="gallery-list">
+        <ol className="gallery-list" data-many={latest.length > 8 || undefined}>
           {latest.map((drawing, i) => (
             <li key={i}>
               <button type="button" className="drawing-open" onClick={() => setOpen(i)}>

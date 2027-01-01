@@ -71,10 +71,12 @@ interface Props {
   /** What there's no room for any more. */
   full: 'all' | 'fills' | null;
   onRevise: (type: Revision) => void;
+  /** The page may not change just now. */
+  locked?: boolean;
 }
 
 /** Everything around the page. */
-export function Tools({ tools, only, plain, untouched, redoable, empty, full, onRevise }: Props) {
+export function Tools({ tools, only, plain, untouched, redoable, empty, full, onRevise, locked }: Props) {
   const { tool, filled, color, width, alpha, clicks } = tools;
   return (
     <div className="easel-tools">
@@ -144,7 +146,7 @@ export function Tools({ tools, only, plain, untouched, redoable, empty, full, on
           type="button"
           className="button small"
           title="Undo (U or Ctrl+Z)"
-          disabled={untouched}
+          disabled={locked || untouched}
           onClick={() => onRevise('undo')}
         >
           Undo
@@ -153,12 +155,12 @@ export function Tools({ tools, only, plain, untouched, redoable, empty, full, on
           type="button"
           className="button small"
           title="Redo (Ctrl+Y)"
-          disabled={!redoable}
+          disabled={locked || !redoable}
           onClick={() => onRevise('redo')}
         >
           Redo
         </button>
-        <button type="button" className="button small" disabled={empty} onClick={() => onRevise('clear')}>
+        <button type="button" className="button small" disabled={locked || empty} onClick={() => onRevise('clear')}>
           Clear
         </button>
         <label className="easel-tick" title="For trackpads: click once to start a line, and again to end it">

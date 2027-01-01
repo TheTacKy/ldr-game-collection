@@ -295,8 +295,19 @@
   justify-content: flex-start;
   text-align: left;
 }
+/* They stay in view where there are too many pictures to fit. */
 .gallery > .actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   align-items: center;
+  padding-block: 4px;
+  margin-block: -4px;
+  background: var(--paper);
+}
+/* Six across, so that twelve still fit. */
+.gallery-list[data-many] {
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
 }
 .gallery-save {
   display: grid;

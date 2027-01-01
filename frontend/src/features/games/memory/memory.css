@@ -164,10 +164,11 @@ button.memory-card:not([aria-disabled='true']):hover .memory-front {
 .memory-mark[data-seat='0'] {
   background: var(--ink);
 }
+/* In a top corner, because names are at the bottom. The other one is the tick's. */
 .memory-card .memory-mark {
   position: absolute;
-  right: 5px;
-  bottom: 5px;
+  left: 5px;
+  top: 5px;
   width: 12px;
   height: 12px;
 }

@@ -116,6 +116,11 @@
 .turns-clue > .button {
   flex: none;
 }
+/* Where “Not that one” comes and goes during play, its room is always there, so that the page doesn't jump. */
+.turns-clue[data-room] {
+  min-height: 44px;
+}
+.game-play:has(> .turns-clue[data-room]),
 .game-play:has(> .turns-clue > .button) {
   --oops-room: 30px;
 }
