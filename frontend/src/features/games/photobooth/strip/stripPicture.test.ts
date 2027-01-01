@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LAYOUTS } from './layouts';
-import { directionOf, fitSize, FRAMES, stripLayout, STRIP, stripCaption } from './stripPicture';
+import { directionOf, fitSize, FRAMES, pageOf, stripLayout, STRIP, stripCaption } from './stripPicture';
 
 describe('layouts', () => {
   it('has unique ids and always offers spare photos', () => {
@@ -14,6 +14,24 @@ describe('layouts', () => {
     const last = slots.at(-1)!;
     expect(last.x + last.size + STRIP.margin).toBe(width);
     expect(last.y + last.size + STRIP.footer).toBe(height);
+  });
+});
+
+describe('the page to draw on', () => {
+  it('is as large as the server thinks', () => {
+    const sizes = Object.fromEntries(LAYOUTS.map((l) => [l.id, pageOf(l).height]));
+    expect(sizes).toEqual({
+      '1x1': 1120,
+      '1x2': 2062,
+      '1x3': 2974,
+      '1x4': 3887,
+      '2x1': 616,
+      '2x2': 1090,
+      '2x3': 1564,
+      '3x1': 434,
+      '3x2': 753,
+      '3x3': 1072,
+    });
   });
 });
 

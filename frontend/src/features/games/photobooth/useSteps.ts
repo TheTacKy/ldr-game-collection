@@ -31,7 +31,8 @@ export function useSteps({ screen, canGoBack, go, picked }: Options) {
     if (screen) downs[screen]?.();
   };
   useScrollSteps((direction) => {
-    if (document.querySelector('dialog[open]')) return;
+    // While drawing on the strip, the wheel is for the brush and a swipe is a line.
+    if (document.querySelector('dialog[open], .doodles-page')) return;
     (direction === 'up' ? up : down)?.();
   });
   return { up, down };

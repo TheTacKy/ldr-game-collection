@@ -78,9 +78,14 @@ export const isFull = (strokes: readonly Stroke[], tool: Tool = 'brush') =>
   costOf(shown(strokes)) + leastCost(tool) > MOST_POINTS;
 
 /** Where on the page something on the screen is, even just outside its edge. */
-export function toPage(x: number, y: number, box: { left: number; top: number; width: number; height: number }) {
+export function toPage(
+  x: number,
+  y: number,
+  box: { left: number; top: number; width: number; height: number },
+  page = PAGE,
+) {
   const on = (share: number, size: number) => Math.round(Math.min(1, Math.max(0, share)) * size);
-  return [on((x - box.left) / box.width, PAGE.width), on((y - box.top) / box.height, PAGE.height)] as const;
+  return [on((x - box.left) / box.width, page.width), on((y - box.top) / box.height, page.height)] as const;
 }
 
 type Pen = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'quadraticCurveTo'>;

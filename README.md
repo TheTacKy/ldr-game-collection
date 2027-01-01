@@ -14,7 +14,7 @@ An avatar is drawn from parts you pick, or wears a cut-out of your own face, wit
 
 Most games have packs of prompts to pick from together, such as Food, Anime, Festivals or Growing up. The more personal ones only join in once you have both ticked them. Prompts you haven't had yet come up more often, and an account remembers which those are.
 
-In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown of 3, 5 or 10 seconds fires both cameras at the same moment. If you both agree, you can take a single photo again. Then you download the strip.
+In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown of 3, 5 or 10 seconds fires both cameras at the same moment. If you both agree, you can take a single photo again. On the strip you choose a filter and a frame colour, and can both draw on it at once. Then you download it, and most browsers also make a short clip of the moments before each photo, which stays on your own device.
 
 ## Run it
 

@@ -18,6 +18,7 @@ import { Pick } from './strip/pick/Pick';
 import { usePicks } from './strip/pick/usePicks';
 import { RetakeToast } from './strip/retake/RetakeToast';
 import { Retaking } from './strip/retake/retaking';
+import { useDoodles } from './strip/result/useDoodles';
 import { Result } from './strip/result/Result';
 import { usePhotos } from './strip/result/usePhotos';
 import { FRAMES, stripCaption } from './strip/stripPicture';
@@ -40,6 +41,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   /** The one photo being taken again. */
   const [again, setAgain] = useState<Start | null>(null);
   const { photos, show: showPhotos, replace: replacePhoto } = usePhotos();
+  const [clip, setClip] = useState<Blob | null>(null);
   const hasPhotos = photos.length > 0;
   useEffect(() => {
     onUnsaved(hasPhotos);
@@ -67,6 +69,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         setStart(next);
         setStrip(next.strip);
         showPhotos([]);
+        setClip(null);
         clearPicks();
         setNotice('');
         setScreen('shoot');
@@ -149,6 +152,16 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
     if (isHost && screen && booth && !sameStrip(booth.strip, strip)) play({ type: 'strip', strip });
   }, [isHost, screen, booth, strip, play]);
 
+  const book = useDoodles(shared);
+  /** The layout they want instead, while asking whether what's drawn may go. */
+  const [otherLayout, setOtherLayout] = useState<string | null>(null);
+  const keepLayout = useCallback(() => setOtherLayout(null), []);
+  useEffect(keepLayout, [screen, keepLayout]);
+  const chooseLayout = (id: string) => {
+    if (id !== book.sheet) book.turnTo(id);
+    choose(picks, id);
+  };
+
   const cutout = useCutout(camera.state === 'ready');
 
   const sayReady = useCallback(
@@ -190,6 +203,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   const retakeAll = () =>
     slide('up', () => {
       showPhotos([]);
+      setClip(null);
       clearPicks();
       setNotice('');
       setScreen('lobby');
@@ -281,7 +295,14 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         />
       )}
       {screen === 'shoot' && (again ?? start) && (
-        <Shoot {...live} start={(again ?? start)!} onDone={finishShoot} onStop={stopShoot} onTaken={noteTaken} />
+        <Shoot
+          {...live}
+          start={(again ?? start)!}
+          onDone={finishShoot}
+          onClip={setClip}
+          onStop={stopShoot}
+          onTaken={noteTaken}
+        />
       )}
       {screen === 'pick' && (
         <Pick
@@ -289,7 +310,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           {...reactions}
           halves={booth?.halves ?? []}
           nameOf={nameFor}
-          onLayout={({ id }) => choose(picks, id)}
+          onLayout={({ id }) => (book.hasMarks && id !== book.sheet ? setOtherLayout(id) : chooseLayout(id))}
           onPick={(next) => choose(next, strip.layout)}
           onDone={() => go('down', 'result')}
           onRetakeOne={over || problem || retake ? undefined : askRetake}
@@ -298,6 +319,10 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {screen === 'result' && (
         <Result
           {...strips}
+          filter={style.filter}
+          book={book}
+          canDraw={over || !shared.lost}
+          clip={clip}
           {...reactions}
           line={style.line}
           lineIsTheirs={style.lineBy !== shared.me}
@@ -313,6 +338,19 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           problem={retake.by === me ? '' : problem}
           onYes={() => askRetake(retake.index)}
           onNo={() => retaking.withdraw(booth.round, booth.retake!.index)}
+        />
+      )}
+      {otherLayout && screen === 'pick' && (
+        <LeaveToast
+          title="Change the layout?"
+          text="What you’ve both drawn on the strip will be lost."
+          action="Change it"
+          stay="Keep it"
+          onStay={keepLayout}
+          onLeave={() => {
+            keepLayout();
+            chooseLayout(otherLayout);
+          }}
         />
       )}
       {asking && (

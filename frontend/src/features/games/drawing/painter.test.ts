@@ -81,6 +81,27 @@ it('the eraser is always solid, in the colour of the paper or as a hole', () => 
   expect(values('globalCompositeOperation')).toEqual(['destination-out']);
   expect(values('globalAlpha')).toEqual([1]);
 });
+it('draws its lines at another size, instead of enlarging the picture', () => {
+  const painter = new Painter({ width: 8, height: 5 }, null, 1.5);
+  const screen = new FakeContext({}) as unknown as CanvasRenderingContext2D & FakeContext;
+  painter.draw(screen, [stroke({ points: [1, 1, 6, 3] }), fill({ points: [3, 3] })]);
+  const pages = made.map(({ canvas }) => canvas as HTMLCanvasElement);
+  expect(pages.map(({ width, height }) => [width, height])).toEqual([
+    [12, 8],
+    [12, 8],
+  ]);
+  expect(all()).toContainEqual(['scale', 1.5, 1.5]);
+  expect(all()).toContainEqual(['lineTo', 6, 3]);
+  // So that every one of its pixels lands on one of the screen's, once that is scaled as much.
+  const [, , ...place] = screen.calls.find(([name]) => name === 'drawImage')!;
+  expect(place).toEqual([0, 0, 8, 8 / 1.5]);
+  painter.letGo();
+  expect(pages.map(({ width, height }) => width + height)).toEqual([0, 0]);
+});
+it('at the ordinary size nothing is scaled', () => {
+  setUp()([stroke({ points: [1, 1, 6, 3] }), fill()]);
+  expect(count('scale')).toBe(0);
+});
 it('fills with the colour, as see-through as it should be', () => {
   setUp()([fill({ color: '#ff0000', alpha: 50 })]);
   expect([...values('putImageData')[0].data.slice(0, 4)]).toEqual([255, 128, 128, 255]);

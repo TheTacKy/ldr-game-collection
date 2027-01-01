@@ -1,4 +1,6 @@
+import type { Sketch, StrokeMessage } from '../drawing/strokes';
 import type { ChoiceState } from '../packs/PackPicker';
+import type { Filter } from './strip/filters';
 import type { Scene, SceneChange } from './scene/scene';
 
 /** What goes on the strip: its layout, and the small print under the photos. */
@@ -25,6 +27,8 @@ export interface Booth {
   taken: boolean;
   /** The id of the strip's colour. */
   frame: string;
+  /** What is done to the photos on the strip. */
+  filter: Filter;
   /** Their own words on the strip, and who wrote them. */
   line: string;
   lineBy: string | null;
@@ -38,8 +42,13 @@ export interface Booth {
   retake: { index: number; by: string } | null;
   /** The round of the last photo taken again that both of them have. */
   retaken: number | null;
+  /** What each of them drew on the strip, and the layout it was drawn on. */
+  doodles: Record<string, Sketch>;
+  sheet: string;
 }
-export type StripStyle = Pick<Booth, 'frame' | 'line' | 'lineBy'>;
+export type StripStyle = Pick<Booth, 'frame' | 'filter' | 'line' | 'lineBy'>;
+/** One change to it. */
+export type StyleChange = { frame: string } | { filter: Filter } | { line: string };
 export interface Half {
   photo: number;
   /** By person. */
@@ -73,9 +82,12 @@ export interface Picks {
   picks: number[];
   layout: string;
 }
+/** Something the other person drew on the strip. */
+export type DoodleMark = StrokeMessage & { by: string; round: number; layout: string };
 export type BoothMessage =
   | ({ type: 'booth' } & Booth)
   | ({ type: 'start' } & Start)
   | ({ type: 'picks' } & Picks)
+  | DoodleMark
   | { type: 'scene'; change: SceneChange }
   | { type: 'stop'; round: number };

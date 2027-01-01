@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SharedRoom } from '../../room/useRoom';
 import { useLatest } from '../../../shared/lib/useLatest';
-import type { Booth, BoothMessage, Picks, Start, StripStyle } from './messages';
+import type { Booth, BoothMessage, Picks, Start, StripStyle, StyleChange } from './messages';
 import { changeScene, EMPTY_SCENE, type Scene, type SceneChange } from './scene/scene';
 
 const DRAG_EVERY_MS = 50;
@@ -21,9 +21,9 @@ export function useBooth(shared: SharedRoom, events: BoothEvents) {
   const latest = useLatest(events);
   const [booth, setBooth] = useState<Booth | null>(null);
   const [scene, setScene] = useState<Scene>(EMPTY_SCENE);
-  const [style, setStyle] = useState<StripStyle>({ frame: 'white', line: '', lineBy: null });
+  const [style, setStyle] = useState<StripStyle>({ frame: 'white', filter: 'none', line: '', lineBy: null });
   /** Changes to it that couldn't be sent, for when the connection is back. */
-  const unsent = useRef<{ frame?: string; line?: string }>({});
+  const unsent = useRef<Partial<Pick<StripStyle, 'frame' | 'filter' | 'line'>>>({});
   const dragging = useRef<{ timer: number; latest: SceneChange | null }>({ timer: 0, latest: null });
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export function useBooth(shared: SharedRoom, events: BoothEvents) {
         case 'booth':
           setBooth(message);
           setScene(message.scene);
-          setStyle({ frame: message.frame, line: message.line, lineBy: message.lineBy });
+          setStyle({ frame: message.frame, filter: message.filter, line: message.line, lineBy: message.lineBy });
           return latest.current.onBooth(message);
         case 'scene':
           return setScene((now) => changeScene(now, message.change));
@@ -53,7 +53,7 @@ export function useBooth(shared: SharedRoom, events: BoothEvents) {
   }, [listen, startPhotos, toLocal, latest]);
   const sendStyle = useCallback(() => {
     for (const [type, value] of Object.entries(unsent.current))
-      if (play({ type, [type]: value })) delete unsent.current[type as 'frame' | 'line'];
+      if (play({ type, [type]: value })) delete unsent.current[type as 'frame' | 'filter' | 'line'];
   }, [play]);
   // This page may open after the server has spoken, so it always asks.
   useEffect(() => {
@@ -86,7 +86,7 @@ export function useBooth(shared: SharedRoom, events: BoothEvents) {
   );
   /** Shown here at once. When both change something, the server's order decides. */
   const changeStyle = useCallback(
-    (wanted: { frame: string } | { line: string }) => {
+    (wanted: StyleChange) => {
       setStyle((now) => ({ ...now, ...wanted, ...('line' in wanted && { lineBy: me }) }));
       Object.assign(unsent.current, wanted);
       sendStyle();

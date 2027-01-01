@@ -1,5 +1,5 @@
 /** The page is this many units across and down, whatever size it is on each screen. */
-const PAGE = { width: 1600, height: 1000 };
+export const PAGE = { width: 1600, height: 1000 };
 /** What starting a line costs beside its points, so that lots of dots can't take more room than long lines. */
 export const LINE_COST = 4;
 /** Filling an area is slow to draw, so a page takes at most 80. */
@@ -76,11 +76,11 @@ export function apply(sketch: Sketch, message: StrokeMessage) {
 
 const whole = (value: unknown, least: number, most: number): value is number =>
   Number.isInteger(value) && (value as number) >= least && (value as number) <= most;
-const readPoints = (input: unknown): number[] | null =>
+const readPoints = (input: unknown, page: typeof PAGE): number[] | null =>
   Array.isArray(input) &&
   input.length > 0 &&
   input.length % 2 === 0 &&
-  input.every((n, i) => whole(n, 0, i % 2 ? PAGE.height : PAGE.width))
+  input.every((n, i) => whole(n, 0, i % 2 ? page.height : page.width))
     ? input
     : null;
 const SHAPES: readonly unknown[] = ['line', 'box', 'oval', 'solidBox', 'solidOval'];
@@ -97,7 +97,10 @@ export class Page implements Sketch {
   readonly undone: Stroke[] = [];
 
   /** A `plain` page is for a squiggle, which is always a black line. */
-  constructor(private plain = false) {}
+  constructor(
+    private plain = false,
+    private size = PAGE,
+  ) {}
 
   /** `stroke` starts a line and `more` goes on with it. Returns what to pass on. */
   take(input: Record<string, unknown>): StrokeMessage | null {
@@ -108,7 +111,7 @@ export class Page implements Sketch {
 
   private read({ type, tool, color, width, alpha, points: input }: Record<string, unknown>): StrokeMessage | null {
     if (type === 'undo' || type === 'redo' || type === 'clear') return { type };
-    const points = readPoints(input);
+    const points = readPoints(input, this.size);
     if (!points) return null;
     const room = MOST_POINTS - costOf(shown(this.strokes));
     if (type === 'more') return goesOn(this) && points.length / 2 <= room ? { type, points } : null;

@@ -10,13 +10,13 @@ export const WIDTH = { min: 4, max: 120, start: 10 };
 export const ALPHA = { min: 10, max: 100, step: 5 };
 
 /** What somebody draws with. Kept for the whole game, so that the next page starts with the same. */
-export function useTools() {
+export function useTools(startWidth = WIDTH.start) {
   const [tool, choose] = useState<ToolChoice>('brush');
   /** What to go back to once a colour is picked from the page. */
   const [before, setBefore] = useState<Exclude<ToolChoice, 'pick'>>('brush');
   const [filled, setFilled] = useState(false);
   const [color, mix] = useState(PALETTE.find((c) => c.name === 'Black')!.value);
-  const [width, resize] = useState(WIDTH.start);
+  const [width, resize] = useState(startWidth);
   const [alpha, setAlpha] = useState(ALPHA.max);
   const [recent, setRecent] = useState<readonly string[]>([]);
   /** A click starts a line and another one ends it, instead of holding the button down. */

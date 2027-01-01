@@ -27,12 +27,19 @@ export class Painter {
   /** Everything: the picture, the stroke still being drawn, and the squiggle. */
   private whole: CanvasRenderingContext2D;
   private given: Stroke[] = [];
+  /** How large its pages are. Everything else is in the page's own units. */
+  private pixels: { width: number; height: number };
 
-  /** Without `paper` the page is see-through, and what's drawn goes over whatever is there already. */
+  /**
+   * Without `paper` the page is see-through, and what's drawn goes over whatever is there already. `scale` is how many
+   * pixels it has for each unit, for a context that is scaled as much.
+   */
   constructor(
-    private size: { width: number; height: number } = PAGE,
+    size: { width: number; height: number } = PAGE,
     private paper: string | null = '#ffffff',
+    private scale = 1,
   ) {
+    this.pixels = { width: Math.ceil(size.width * scale), height: Math.ceil(size.height * scale) };
     this.picture = this.newPage();
     this.whole = this.newPage();
     this.copy(null, this.picture);
@@ -61,16 +68,23 @@ export class Painter {
     this.copy(picture, whole);
     if (last && this.done.length < all.length) this.ink(whole, last);
     for (const stroke of this.given) this.ink(whole, stroke);
-    ctx.drawImage(whole.canvas, 0, 0, this.size.width, this.size.height);
+    const { width, height } = this.pixels;
+    ctx.drawImage(whole.canvas, 0, 0, width / this.scale, height / this.scale);
+  }
+  /** Gives its memory back at once, instead of when the browser gets round to it. It can't draw after this. */
+  letGo() {
+    for (const { canvas } of [this.picture, this.whole, ...this.kept.map((k) => k.picture)])
+      Object.assign(canvas, { width: 0, height: 0 });
+    this.kept = [];
   }
 
   private newPage() {
-    const { width, height } = this.size;
+    const { width, height } = this.pixels;
     return makeCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
   }
   /** Replaces a page with another one, or with an empty one. */
   private copy(from: CanvasRenderingContext2D | null, to: CanvasRenderingContext2D) {
-    const { width, height } = this.size;
+    const { width, height } = this.pixels;
     to.clearRect(0, 0, width, height);
     if (from) to.drawImage(from.canvas, 0, 0);
     else if (this.paper !== null) {
@@ -105,6 +119,7 @@ export class Painter {
     const erases = tool === 'eraser',
       [x, y, x2, y2] = points as [number, number, number, number];
     ctx.save();
+    if (this.scale !== 1) ctx.scale(this.scale, this.scale);
     if (erases && this.paper === null) ctx.globalCompositeOperation = 'destination-out';
     ctx.globalAlpha = erases ? 1 : alpha / 100;
     ctx.fillStyle = ctx.strokeStyle = erases ? (this.paper ?? '#000000') : color;
@@ -126,9 +141,10 @@ export class Painter {
     ctx.restore();
   }
 
-  private fill({ color, alpha, points: [x, y] }: Stroke) {
+  private fill({ color, alpha, points }: Stroke) {
     const { picture, whole, given } = this,
-      { width, height } = this.size;
+      { width, height } = this.pixels,
+      [x, y] = points.map((n) => Math.floor(n * this.scale));
     const page = picture.getImageData(0, 0, width, height);
     let seen = page;
     if (given.length) {
