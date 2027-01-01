@@ -80,7 +80,7 @@ Add it to `OPTIONS` in `frontend/src/features/avatar/look.ts`, draw it in `peopl
 - Rooms only pass on how somebody looks. The picture of a face goes directly from one browser to the other.
 - Deleting a face, or an account, removes its rows and overwrites them in the file. Copies you made of the file yourself still have them.
 
-Live video and photos go directly between the people in the room and are never uploaded. Charades only records replays once both people have said yes, without sound, and each browser holds its clips in memory until either person stops replays, plays again or goes back, which deletes them for both. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
+Live video and photos go directly between the people in the room and are never uploaded. Charades only records replays once both people have said yes, without sound, and each browser holds its clips in memory until either person stops replays, plays again or goes back, which deletes them for both. Reloading or leaving the page loses your own. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 
 ## Room codes
 

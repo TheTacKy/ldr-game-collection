@@ -1,6 +1,10 @@
+import { smallCopy, type Copy } from './smallCopy';
+
 /** The longest a clip can be. */
 export const CLIP_MS = 30_000;
 export const MAX_CLIPS = 20;
+/** Anything smaller is only the beginning of a file, which can't be played. One picture takes more. */
+const LEAST_BYTES = 1000;
 /** Every so often a second recording starts. A little under half a clip, so that two of these still fit in one. */
 const STEP_MS = CLIP_MS / 2 - 50;
 /** How long a full recording is still the best one: clocks run out at 30, 60 and 90 seconds, or just after. */
@@ -47,7 +51,13 @@ export class Replays {
   private awaited = new Map<number, Take>();
   private clips = new Map<number, Clip>();
 
-  constructor(private onChange: (clips: readonly Clip[]) => void) {}
+  /** What the recorders are fed, made from `track`. */
+  private copy: Copy | null = null;
+
+  constructor(
+    private onChange: (clips: readonly Clip[]) => void,
+    private copyOf: (track: MediaStreamTrack) => Copy = smallCopy,
+  ) {}
 
   /** Follows the game while replays are `on`, and otherwise stops and lets go of everything. */
   update(on: boolean, track: MediaStreamTrack | null, moment: Moment) {
@@ -84,6 +94,7 @@ export class Replays {
   /** Stops recording and lets go of every clip. */
   clear() {
     this.halt().forEach(discard);
+    this.letGo();
     this.awaited.forEach(discard);
     this.awaited.clear();
     if (!this.clips.size) return;
@@ -94,9 +105,10 @@ export class Replays {
 
   private record(track: MediaStreamTrack) {
     try {
+      this.copy ??= this.copyOf(track);
       const mimeType = TYPES.find((type) => MediaRecorder.isTypeSupported(type));
       // Only the picture goes in, so there is never any sound.
-      const recorder = new MediaRecorder(new MediaStream([track]), {
+      const recorder = new MediaRecorder(new MediaStream([this.copy.track]), {
         mimeType,
         videoBitsPerSecond: BITS_PER_SECOND,
       });
@@ -123,6 +135,12 @@ export class Replays {
     return takes;
   }
 
+  /** Once the recorders have stopped, as they'd lose their end without it. */
+  private letGo() {
+    this.copy?.stop();
+    this.copy = null;
+  }
+
   /** Makes a clip of what was being recorded. */
   private finish() {
     const { done: index } = this.at,
@@ -131,6 +149,8 @@ export class Replays {
       // A timer that ran late may have left one too long.
       take = takes.find(({ since, full = now }) => full - since <= CLIP_MS && now - full <= HOLD_MS);
     takes.filter((t) => t !== take).forEach(discard);
+    if (take && !take.ended) stop(take);
+    this.letGo();
     if (!take) return;
     this.awaited.set(index, take);
     take.onEnd = () => {
@@ -139,11 +159,10 @@ export class Replays {
       this.keep(index, new Blob(take.chunks, { type: take.recorder.mimeType }));
     };
     if (take.ended) take.onEnd();
-    else stop(take);
   }
 
   private keep(index: number, blob: Blob) {
-    if (!blob.size) return;
+    if (blob.size < LEAST_BYTES) return;
     this.drop(index);
     this.clips.set(index, { index, blob, url: URL.createObjectURL(blob) });
     while (this.clips.size > MAX_CLIPS) this.drop(this.clips.keys().next().value!);

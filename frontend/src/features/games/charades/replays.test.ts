@@ -4,6 +4,8 @@ import { canRecord, extensionOf, MAX_CLIPS, Replays, type Clip } from './replays
 /** Records nothing, but hands over what it has when it is stopped, a moment later, as a browser does. */
 class FakeRecorder {
   static made: FakeRecorder[] = [];
+  /** Whether any picture arrives while it records. */
+  static pictures = true;
   /** How many were going whenever one started. */
   static busiest: number[] = [];
   static isTypeSupported = (type: string) => type.startsWith('video/webm');
@@ -31,7 +33,11 @@ class FakeRecorder {
     this.state = 'inactive';
     const seconds = (Date.now() - this.born) / 1000;
     setTimeout(() => {
-      this.ondataavailable?.({ data: new Blob([`${seconds}`], { type: this.mimeType }) });
+      this.ondataavailable?.({
+        data: new Blob([FakeRecorder.pictures ? `${seconds}`.padEnd(3000) : 'header'.padEnd(110)], {
+          type: this.mimeType,
+        }),
+      });
       this.onstop?.();
     });
   }
@@ -41,6 +47,8 @@ const track = { kind: 'video' } as MediaStreamTrack;
 const urls = new Set<string>();
 let clips: readonly Clip[] = [];
 let replays: Replays;
+/** The small copies of the picture that were made to record from. */
+let copies: { of: MediaStreamTrack; track: MediaStreamTrack; live: boolean }[];
 const settle = () => vi.advanceTimersByTime(1);
 /** Acts prompt number `done` for so many seconds, and finishes it. */
 const act = (done: number, seconds = 5) => {
@@ -55,6 +63,7 @@ beforeEach(() => {
   let made = 0;
   FakeRecorder.made = [];
   FakeRecorder.busiest = [];
+  FakeRecorder.pictures = true;
   urls.clear();
   clips = [];
   vi.stubGlobal('MediaRecorder', FakeRecorder);
@@ -65,7 +74,20 @@ beforeEach(() => {
     return url;
   });
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void urls.delete(url));
-  replays = new Replays((now) => (clips = now));
+  copies = [];
+  replays = new Replays(
+    (now) => (clips = now),
+    (of) => {
+      const copy = {
+        of,
+        track: { kind: 'video' } as MediaStreamTrack,
+        live: true,
+        stop: () => void (copy.live = false),
+      };
+      copies.push(copy);
+      return copy;
+    },
+  );
 });
 afterEach(() => {
   replays.clear();
@@ -74,11 +96,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('makes one clip for each prompt, of the picture only', () => {
+it('makes one clip for each prompt, of a copy of the picture only', () => {
   act(0);
   act(1);
   expect(clips.map((c) => c.index)).toEqual([0, 1]);
-  expect(FakeRecorder.made.every((r) => r.stream.tracks.length === 1 && r.stream.tracks[0] === track)).toBe(true);
+  expect(
+    FakeRecorder.made.every((r, i) => r.stream.tracks.length === 1 && r.stream.tracks[0] === copies[i]!.track),
+  ).toBe(true);
   expect(FakeRecorder.running).toEqual([]);
 });
 it('keeps at most the last 30 seconds', async () => {
@@ -155,7 +179,7 @@ it('drops what was acted before a swap', async () => {
   replays.follow(null, { turn: 3, done: 1 });
   settle();
   expect(clips.length).toBe(1);
-  expect(await clips[0]!.blob.text()).toBe('2');
+  expect(Number(await clips[0]!.blob.text())).toBe(2);
 });
 it('stops while somebody is away, and what was recorded until then goes with a swap', () => {
   replays.follow(track, { turn: 1, done: 0 });
@@ -194,4 +218,19 @@ it('knows whether this browser can record', () => {
 });
 it('names the file after what is in it', () => {
   expect([extensionOf('video/webm;codecs=vp8'), extensionOf('video/mp4')]).toEqual(['webm', 'mp4']);
+});
+it('makes no clip when no picture came, only the beginning of a file', () => {
+  act(0);
+  FakeRecorder.pictures = false;
+  act(1);
+  expect([clips.map((c) => c.index), urls.size]).toEqual([[0], 1]);
+});
+it('makes one copy of the picture for each prompt, and stops it with the recording', () => {
+  replays.follow(track, { turn: 1, done: 0 });
+  vi.advanceTimersByTime(50_000);
+  expect(copies.map(({ of, live }) => [of === track, live])).toEqual([[true, true]]);
+  replays.follow(track, { turn: 2, done: 1 });
+  expect(copies.map(({ live }) => live)).toEqual([false, true]);
+  replays.clear();
+  expect(copies.map(({ live }) => live)).toEqual([false, false]);
 });

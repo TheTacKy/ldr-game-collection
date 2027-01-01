@@ -49,7 +49,7 @@ test('a clock for each prompt or person can be 30, 60 or 90 seconds', () => {
       assert.equal(state().seconds, seconds ?? usual);
     }
 });
-const NONE = { mine: false, both: false, theyAsked: false, hear: false, waiting: false };
+const NONE = { mine: false, both: false, theyAsked: false, hear: false, waiting: false, ended: false };
 /** Charades, with what each person is told about replays. */
 function withReplays() {
   const table = fakeTable();
@@ -82,7 +82,7 @@ test('replays: one no ends it for both', () => {
     say(id, false);
     // Neither yes is kept, so nothing records again until both have said so again.
     for (const who of ['a', 'b']) {
-      assert.deepEqual(replays(who), { ...NONE, hear: who !== id, waiting: who === id });
+      assert.deepEqual(replays(who), { ...NONE, hear: who !== id, waiting: who === id, ended: true });
       assert.equal(sent.find((m) => m.to === who)?.replays.both, false);
     }
     say(id, true);
@@ -132,12 +132,13 @@ test('replays: whoever said no is told until the other page has heard it, and on
   assert.deepEqual(
     [replays('a'), replays('b')],
     [
-      { ...NONE, waiting: true },
-      { ...NONE, hear: true },
+      { ...NONE, waiting: true, ended: true },
+      { ...NONE, hear: true, ended: true },
     ],
   );
   heard('b');
-  assert.deepEqual([replays('a'), replays('b')], [NONE, NONE]);
+  // The same for both, so neither is told who it was.
+  for (const id of ['a', 'b']) assert.deepEqual(replays(id), { ...NONE, ended: true });
   sent.length = 0;
   heard('b');
   assert.equal(sent.length, 0);
@@ -162,4 +163,16 @@ test('replays: nobody waits for somebody who has left', () => {
     assert.equal(replays('a').waiting, false);
   }
   assert.equal(replays('c').hear, false);
+});
+test('replays: a yes puts an earlier end behind them, and taking back a question ends nothing', () => {
+  const { replays, say, heard } = withReplays();
+  say('a', true);
+  say('a', false);
+  assert.equal(replays('b').ended, false);
+  for (const id of ['a', 'b']) say(id, true);
+  say('b', false);
+  heard('a');
+  assert.deepEqual([replays('a').ended, replays('b').ended], [true, true]);
+  say('a', true);
+  assert.deepEqual([replays('a').ended, replays('b').ended], [false, false]);
 });

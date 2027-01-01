@@ -3,11 +3,17 @@ import { Media } from '../../camera/MediaControls';
 import type { SharedRoom } from '../../room/useRoom';
 import { playersOf } from '../frame/players';
 
+interface Props {
+  shared: SharedRoom;
+  /** This person isn’t meant to speak right now. */
+  silent?: boolean;
+}
+
 /** Guessing is out loud, so says when somebody can’t be heard. */
-export function MicNote({ shared: { news, me } }: { shared: SharedRoom }) {
+export function MicNote({ shared: { news, me }, silent }: Props) {
   const mic = useContext(Media)?.mic;
   const { other, theirName } = playersOf(news?.people ?? [], me);
-  if (mic && mic.state !== 'on' && mic.state !== 'starting')
+  if (!silent && mic && mic.state !== 'on' && mic.state !== 'starting')
     return (
       <div className="mic-note">
         <p role="status">Your mic is off, so {theirName} can’t hear you</p>

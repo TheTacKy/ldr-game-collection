@@ -8,6 +8,8 @@ interface Turns {
   done: number;
   last: { got: boolean } | null;
   endsAt: number | null;
+  /** How long the clock was set to. */
+  seconds?: number | null;
 }
 /** Taking a “got it” back leaves `done` as it was, so it says nothing. */
 export function useTurnsSounds(state: Turns | null, seconds: number) {
@@ -17,7 +19,8 @@ export function useTurnsSounds(state: Turns | null, seconds: number) {
   useSoundOn(state?.done && !over ? (state.last?.got ? 'got' : 'missed') : null, state?.done);
   useSoundOn(over ? 'end' : null, state && over);
   // Not while the clock is stopped, so that the same second isn’t ticked twice.
-  useTick(playing && state.endsAt !== null ? seconds : undefined);
+  // Ten seconds of ticking would be a third of a short go.
+  useTick(playing && state.endsAt !== null ? seconds : undefined, state?.seconds && state.seconds <= 30 ? 5 : 10);
 }
 
 export function useTogetherSounds({ phase, endsAt }: { phase: string; endsAt: number | null }, seconds: number) {
