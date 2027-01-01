@@ -3,11 +3,11 @@ import { createPortal } from 'react-dom';
 import { useDialog } from '../../../shared/lib/useDialog';
 import { outcome } from '../turns/words';
 import { paintGently } from './gently';
-import { Painter } from './painter';
 import { creditOf, keyOf, painted } from './Picture';
 import { replayOf } from './replay';
 import type { Drawing } from './sheet';
 import { PAGE } from './strokes';
+import { usePainter } from './usePainter';
 import { useSteady } from './useSteady';
 
 interface Props {
@@ -28,7 +28,7 @@ export function BigPicture(props: Props) {
 function Dialog({ drawings, at, who, onShow, onClose }: Props) {
   const ref = useDialog();
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [painter] = useState(() => new Painter());
+  const painter = usePainter();
   const [watching, setWatching] = useState(false);
   const drawing = useSteady(drawings[at]!);
 
@@ -41,7 +41,7 @@ function Dialog({ drawings, at, who, onShow, onClose }: Props) {
       const ready = painted.get(keyOf(drawing));
       if (ready) return ctx.drawImage(ready, 0, 0);
       const stop = new AbortController();
-      paintGently(painter, ctx, strokes, from?.strokes, stop.signal).catch(reportError);
+      paintGently(painter(), ctx, strokes, from?.strokes, stop.signal).catch(reportError);
       return () => stop.abort();
     }
     const replay = replayOf(strokes);
@@ -50,7 +50,7 @@ function Dialog({ drawings, at, who, onShow, onClose }: Props) {
     const step = (now: number) => {
       const { part, done } = replay(Math.max(0, now - last));
       last = now;
-      painter.draw(ctx, part, from?.strokes);
+      painter().draw(ctx, part, from?.strokes);
       if (done) setWatching(false);
       else next = requestAnimationFrame(step);
     };

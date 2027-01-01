@@ -145,7 +145,8 @@ button.memory-card:not([aria-disabled='true']):hover .memory-front {
   min-height: 0;
 }
 .memory-name {
-  font-size: min(17cqw, calc(150cqw / var(--widest)), 24cqh, 1.75rem);
+  /* At least 12 px, as long as the widest word stays on its card. */
+  font-size: max(min(0.75rem, calc(162cqw / var(--widest))), min(17cqw, calc(150cqw / var(--widest)), 24cqh, 1.75rem));
   font-weight: 700;
   line-height: 1.15;
   text-align: center;

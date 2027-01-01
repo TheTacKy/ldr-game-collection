@@ -45,7 +45,11 @@ export function Volume() {
         className="button small"
         aria-label="Sounds"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={(e) => {
+          // After a mouse click it lets go of the keyboard, or the space bar would press it again.
+          if (e.detail) e.currentTarget.blur();
+          setOpen(!open);
+        }}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />

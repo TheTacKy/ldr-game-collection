@@ -5,8 +5,8 @@ export interface SavedCard {
 }
 export const MOST_SAVED = 200;
 const KEY = 'ldr-saved-cards';
-/** For browsers that refuse to store anything, until the page closes. */
-let unstored: SavedCard[] = [];
+/** The whole list, while the browser refuses to store it. It lasts until the page closes. */
+let unstored: SavedCard[] | null = null;
 
 const isCard = (value: unknown): value is SavedCard => {
   const { text, pack } = (value ?? {}) as Partial<SavedCard>;
@@ -15,11 +15,12 @@ const isCard = (value: unknown): value is SavedCard => {
 
 /** The newest first. */
 export function loadSaved(): SavedCard[] {
+  if (unstored) return unstored;
   let stored: string | null;
   try {
     stored = localStorage.getItem(KEY);
   } catch {
-    return unstored;
+    return [];
   }
   try {
     const list: unknown = JSON.parse(stored ?? '[]');
@@ -34,13 +35,14 @@ export function loadSaved(): SavedCard[] {
   }
 }
 function store(list: SavedCard[]) {
-  unstored = list.slice(0, MOST_SAVED);
+  const kept = list.slice(0, MOST_SAVED);
   try {
-    localStorage.setItem(KEY, JSON.stringify(unstored));
+    localStorage.setItem(KEY, JSON.stringify(kept));
+    unstored = null;
   } catch {
-    // They still have it on this page.
+    unstored = kept;
   }
-  return unstored;
+  return kept;
 }
 const without = (text: string) => loadSaved().filter((card) => card.text !== text);
 

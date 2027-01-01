@@ -46,3 +46,20 @@ it('lasts until the page closes when the browser stores nothing', () => {
   expect(saveCard(card(2))).toEqual([card(2), card(1)]);
   expect(loadSaved()).toHaveLength(2);
 });
+it('keeps every new card when the storage is full, and stores them once there is room', () => {
+  saveCard(card(1));
+  let full = true;
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (full) throw new Error('Full');
+      items.set(key, value);
+    },
+  });
+  saveCard(card(2));
+  expect(saveCard(card(3))).toEqual([card(3), card(2), card(1)]);
+  expect(loadSaved()).toHaveLength(3);
+  full = false;
+  removeCard(card(1).text);
+  expect(JSON.parse(items.get(KEY)!)).toEqual([card(3), card(2)]);
+});
