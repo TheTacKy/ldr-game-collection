@@ -14,7 +14,12 @@ export function asEnded<State extends TurnsState>(state: State, finished: readon
     phase === 'over'
       ? state.history
       : [
-          ...finished.map(({ prompt, pack, performer }) => ({ prompt, pack, performer })),
+          // What was played before a reload is unknown. Its place stays, as clips are found by number.
+          ...Array.from(finished, (one?: Done) => ({
+            prompt: one?.prompt ?? '',
+            pack: one?.pack ?? '',
+            performer: one?.performer ?? '',
+          })),
           ...(phase === 'play' ? [{ prompt: prompt ?? 'Unfinished', pack: '', performer }] : []),
         ];
   return { ...state, phase: 'over', history, encore: false, canOops: false, endsAt: null };

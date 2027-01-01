@@ -335,15 +335,18 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
             </div>
           )}
           <ol className="turns-history" data-pictures={!!memento || undefined}>
-            {history.map(({ prompt: was, performer: by, got }, i) => (
-              <li key={i}>
-                {memento?.(state, i)}
-                <strong>{nameIn(was, by)}</strong>
-                <span className="game-note">
-                  {by === me ? 'You' : theirName} {got !== undefined && ` · ${outcome(got)}`}
-                </span>
-              </li>
-            ))}
+            {history.map(
+              ({ prompt: was, performer: by, got }, i) =>
+                was && (
+                  <li key={i}>
+                    {memento?.(state, i)}
+                    <strong>{nameIn(was, by)}</strong>
+                    <span className="game-note">
+                      {by === me ? 'You' : theirName} {got !== undefined && ` · ${outcome(got)}`}
+                    </span>
+                  </li>
+                ),
+            )}
           </ol>
           <div className="actions">
             {encore && (

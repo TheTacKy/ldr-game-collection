@@ -37,3 +37,7 @@ it('notes what is finished by its number, and forgets it with a new game', () =>
   expect([later.length, later[2]]).toEqual([3, done('Tea')]);
   expect(noteFinished(finished, state({}))).toEqual([]);
 });
+it('leaves a gap for what was played before a reload, so that the rest keep their number', () => {
+  const { history } = asEnded(state({ done: 3 }), noteFinished([], state({ done: 3, last: done('Tea') })));
+  expect(history.map(({ prompt }) => prompt)).toEqual(['', '', 'Tea']);
+});
