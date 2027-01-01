@@ -23,7 +23,6 @@ const FLASH_MS = 1200;
 const IDEA_MS = 1000;
 /** From one photo to the next, with a count of three. */
 export const EVERY_MS = 3000 + FLASH_MS;
-export const WITH_IDEAS_MS = EVERY_MS + IDEA_MS;
 /** A little longer than a device waits for the other's photo. */
 const RETAKE_LIMIT_MS = 35_000;
 /** More rounds than anybody takes in one visit, so no two visits share a round number. */
@@ -42,6 +41,8 @@ export class Photobooth implements Game {
   private set: number;
   /** How many seconds are counted before each photo. */
   private timer = 3;
+  /** Whether each of their devices also films the moments before each photo. Only once both are ready with it on. */
+  private clip = false;
   /** Until the host has chosen a strip. */
   private fresh = true;
   /** Whether either of them may have photos to lose. */
@@ -74,7 +75,7 @@ export class Photobooth implements Game {
   }
 
   stateFor(id: string) {
-    const { strip, scene, round, set, timer, picked, fresh, taken, frame, line, lineBy, ideas, retake } = this;
+    const { strip, scene, round, set, timer, clip, picked, fresh, taken, frame, line, lineBy, ideas, retake } = this;
     return {
       type: 'booth',
       strip,
@@ -82,6 +83,7 @@ export class Photobooth implements Game {
       round,
       set,
       timer,
+      clip,
       picked,
       ready: [...this.ready],
       fresh,
@@ -146,11 +148,12 @@ export class Photobooth implements Game {
         // A late "ready" from the round that just started must not count towards the next one.
         if (message.round !== this.round) return;
         if (message.ready !== true) this.ready.delete(from);
-        // Nor may anybody be ready for ideas or a timer they haven't seen.
+        // Nor may anybody be ready for ideas, a timer or a clip they haven't seen.
         else if (
           message.picked === this.ideas.choice.picked &&
           message.prompts === this.ideas.on &&
-          message.timer === this.timer
+          message.timer === this.timer &&
+          message.clip === this.clip
         )
           this.ready.add(from);
         else return;
@@ -191,6 +194,11 @@ export class Photobooth implements Game {
       case 'timer':
         if (!isTimer(message.seconds) || message.seconds === this.timer) return;
         this.timer = message.seconds;
+        this.ready.clear();
+        return this.tellEveryone();
+      case 'clip':
+        if (typeof message.on !== 'boolean' || message.on === this.clip) return;
+        this.clip = message.on;
         this.ready.clear();
         return this.tellEveryone();
       case 'frame':
@@ -285,13 +293,15 @@ export class Photobooth implements Game {
   /** Sends both off to take the whole set, or `only` one of it. */
   private start(only: number | null, pace: ReturnType<Photobooth['pace']>) {
     const { table, round, ideas } = this,
-      { scene, strip, people } = this.shoot;
+      { scene, strip, people } = this.shoot,
+      // One photo on its own is never filmed.
+      clip = only === null && this.clip;
     this.ready.clear();
     this.tellEveryone();
     for (const id of people) {
       const all = ideas.forPerson(id);
       const mine = only === null ? all : all.slice(only, only + 1);
-      table.send(id, { type: 'start', round, only, ...pace, scene, strip, people, ideas: mine });
+      table.send(id, { type: 'start', round, only, ...pace, clip, scene, strip, people, ideas: mine });
     }
   }
 

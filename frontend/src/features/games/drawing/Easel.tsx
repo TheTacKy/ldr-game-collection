@@ -3,10 +3,10 @@ import { useLatest } from '../../../shared/lib/useLatest';
 import type { SharedRoom } from '../../room/useRoom';
 import { Cursor } from './Cursor';
 import { penStep, useKeys, useWheel, type Pointer } from './input';
-import { Painter } from './painter';
 import { corners } from './shape';
 import { apply, costOf, isFull, MOST_POINTS, PAGE, shown, SQUIGGLE, toPage } from './strokes';
 import type { Sketch, Stroke, StrokeMessage } from './strokes';
+import { usePainter } from './usePainter';
 import { Tools, type Drawer, type Revision } from './Tools';
 
 /** How often a line being drawn is passed on. */
@@ -38,7 +38,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   const { listen, play, connection } = shared;
   const { turn } = state;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [painter] = useState(() => new Painter());
+  const painter = usePainter();
   const sketch = useRef<Sketch>({ strokes: [], undone: [] });
   const base = useLatest(given);
   /** The pointer that's drawing and the last point of its line, or null between lines. */
@@ -58,7 +58,7 @@ export function Easel({ shared, state, mine, paused, tools, plain, given }: Prop
   const show = useCallback(() => {
     const ctx = canvas.current?.getContext('2d');
     const { strokes, undone } = sketch.current;
-    if (ctx) painter.draw(ctx, draft.current ? [...strokes, draft.current] : strokes, base.current);
+    if (ctx) painter().draw(ctx, draft.current ? [...strokes, draft.current] : strokes, base.current);
     setUntouched(!strokes.length);
     setRedoable(undone.length > 0);
     setEmpty(!shown(strokes).length);

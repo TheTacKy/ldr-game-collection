@@ -27,3 +27,14 @@ export function nextShown(shown: Shown | null, { news, ending, unsaved }: Now): 
   const chosen = !ending && !!news && news.people.length > 1;
   return shown && unsaved && !chosen ? { ...shown, over: true } : null;
 }
+
+/** Whether a game has just gone because the other person left, which nobody here was asked about. */
+export const endedAlone = (before: Shown | null, after: Shown | null, { news, ending }: Omit<Now, 'unsaved'>) =>
+  !!before && !before.over && !after && !ending && !!news && news.people.length < 2;
+
+/** What leaving the room means, and what would be `lost` with it, as a sentence or nothing. */
+export function leaveText({ over, host, lost }: { over: boolean; host: boolean; lost: string }) {
+  if (over) return lost;
+  const room = host ? 'The room will close for both of you.' : 'You can come back with the same link.';
+  return lost ? `${room} ${lost}` : room;
+}

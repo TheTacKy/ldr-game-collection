@@ -32,9 +32,11 @@ export interface Standing {
   done: number;
   /** Clips held here. */
   clips: number;
+  /** The other person has gone for good, so there is nobody left to record. */
+  over: boolean;
 }
 
-export function consent({ able, said, refused, acting, lost, paused, filmed, seen, done, clips }: Standing) {
+export function consent({ able, said, refused, acting, lost, paused, filmed, seen, done, clips, over }: Standing) {
   // A no that this page missed counts first, even if both have said yes again since.
   const on = able && !!said?.both && !refused && !said.hear;
   const waiting = !!said?.waiting;
@@ -46,9 +48,9 @@ export function consent({ able, said, refused, acting, lost, paused, filmed, see
     on,
     mine: !!said?.mine && !refused,
     theyAsked: !!said?.theyAsked && !refused,
-    record: on && acting && !lost && !paused,
+    record: on && acting && !lost && !paused && !over,
     /** The picture goes straight between the two, so the other side may record until it hears that something changed. */
-    sign: (agreed && acting && filmed) || (waiting && seen),
+    sign: !over && ((agreed && acting && filmed) || (waiting && seen)),
     /** A no that the server or the other page hasn't confirmed. */
     stopping: (refused && agreed) || (waiting && !said.both) || hearing,
     waiting,
@@ -56,6 +58,6 @@ export function consent({ able, said, refused, acting, lost, paused, filmed, see
     ended: !!said?.ended && !said.hear && !waiting,
     deleted: acting || done > 0,
     /** The other person may have clips even when this one doesn't, as after a reload. */
-    atStake: clips > 0 || (on && done > 0),
+    atStake: clips > 0 || (on && done > 0 && !over),
   };
 }

@@ -40,7 +40,7 @@ export function useMargins({ width }: Pick<Floor, 'width'>, people: number) {
           left: units(inner.left - outer.left - half - GAP),
           right: units(outer.right - inner.right - half - GAP),
           top: units(inner.top - (bar?.bottom ?? outer.top) - tall),
-          bottom: units(outer.bottom - inner.bottom - GAP),
+          bottom: 0, // Their feet stay on the floor.
         },
         page: { left: units(inner.left - outer.left), right: units(outer.right - inner.right) },
         scale,

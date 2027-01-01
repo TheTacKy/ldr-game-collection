@@ -42,8 +42,8 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
 
   useEffect(() => {
     if (!kept) return;
-    onUnsaved(true);
-    return () => onUnsaved(false);
+    onUnsaved('Drawings you haven’t downloaded will be lost.');
+    return () => onUnsaved('');
   }, [kept, onUnsaved]);
   useEffect(() => {
     if (!kept) return;
@@ -63,7 +63,7 @@ export function Gallery({ shared, camera, onLeave, over, onUnsaved, state }: Gam
 
   return (
     <GameFrame
-      {...{ shared, camera, onLeave }}
+      {...{ shared, camera, onLeave, over }}
       title="Draw and guess"
       status={score === undefined ? 'Look what you made' : `You got ${score} together`}
       busy={kept > 0 && !saved && !over}

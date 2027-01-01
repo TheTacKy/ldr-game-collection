@@ -25,6 +25,8 @@ interface Props {
   camera: Camera;
   /** Our own face, if our avatar wears it. */
   face: Blob | null;
+  /** The last game ended because the other person left. */
+  endedAlone: boolean;
   onLeave: () => void;
 }
 
@@ -32,7 +34,7 @@ interface Props {
 const CONTROLS = 'button, a, input, label, select, textarea, dialog, [role="dialog"], .toast, .reaction-bar';
 
 /** Where an evening happens between games: see each other, walk about, and stand on a game together to start it. */
-export function Space({ room, shared, camera, face, onLeave }: Props) {
+export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props) {
   const { floor } = room,
     { spots } = floor;
   const { news, places, me, send, toLocal } = shared;
@@ -86,7 +88,10 @@ export function Space({ room, shared, camera, face, onLeave }: Props) {
           <PersonTile shared={shared} camera={camera} who="other" />
           <div className="space-side">
             <p className="space-status" role="status">
-              {starting ? `${starting.name} starts in ${seconds}` : statusLine(people, me, spots)}
+              {starting
+                ? `${starting.name} starts in ${seconds}`
+                : statusLine(people, me, spots) ||
+                  (endedAlone && !other ? 'The other person left, so the game has ended.' : '')}
             </p>
             <p className="hint">Click anywhere or use the arrow keys to walk. Stand on a game together to start it.</p>
             {news && !other && <InviteButton code={room.seat.code} />}

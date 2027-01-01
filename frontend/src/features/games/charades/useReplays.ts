@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { useLeaveWarning } from '../../../shared/lib/leaveWarning';
+import { canRecord } from '../../../shared/lib/recording';
 import type { Camera } from '../../camera/useCamera';
 import { pictureOf } from '../../room/PersonTile';
 import type { SharedRoom } from '../../room/useRoom';
 import { playersOf } from '../frame/players';
 import type { TurnsState } from '../turns/TurnsGame';
 import { consent, type Said } from './consent';
-import { canRecord, Replays, type Clip } from './replays';
+import { Replays, type Clip } from './replays';
 
 export interface CharadesState extends TurnsState {
   replays: Said;
@@ -29,7 +31,7 @@ const noteRefused = (visit: number | null) => {
 };
 
 /** Records whoever is acting while both want that, and lets go of it all as soon as one of them doesn't. */
-export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesState | null) {
+export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesState | null, over: boolean) {
   const { play, news, me, lost } = shared;
   const visit = news?.game?.visit;
   const [able] = useState(canRecord);
@@ -52,7 +54,9 @@ export function useReplays(shared: SharedRoom, camera: Camera, state: CharadesSt
     seen: camera.state === 'ready',
     done,
     clips: clips.length,
+    over,
   });
+  useLeaveWarning(clips.length > 0);
   const { on, record } = standing;
   const track = record ? pictureOf({ shared, camera, who }) : null;
   useEffect(() => {

@@ -41,7 +41,7 @@ export function Ending({ state: { history, score, both }, say, me, theirName }: 
         </p>
         <div className="actions">
           <button type="button" className="button" onClick={() => say('change')}>
-            Change
+            Change packs or length
           </button>
           <button type="button" className="button primary" onClick={() => say('again')}>
             Play again

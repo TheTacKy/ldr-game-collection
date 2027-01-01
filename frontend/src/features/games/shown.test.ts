@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nextShown, type Shown } from './shown';
+import { endedAlone, leaveText, nextShown, type Shown } from './shown';
 
 const game = { id: 'photobooth', visit: 3 };
 const playing: Shown = { ...game, over: false };
@@ -27,4 +27,20 @@ it('keeps unsaved photos when the room ends, also while finding a way back in', 
 });
 it('goes back when one of them chose to, because they were asked first', () => {
   expect(nextShown(playing, { news: { game: null, people: both }, ending: null, unsaved: true })).toBeNull();
+});
+
+it('says why the game is gone when the other person left, and only then', () => {
+  const alone = { news: { game: null, people: [{}] }, ending: null };
+  expect(endedAlone(playing, null, alone)).toBe(true);
+  expect(endedAlone(null, null, alone)).toBe(false);
+  expect(endedAlone(playing, { ...playing, over: true }, alone)).toBe(false);
+  expect(endedAlone({ ...playing, over: true }, null, alone)).toBe(false);
+  expect(endedAlone(playing, null, { ...alone, news: { game: null, people: both } })).toBe(false);
+  expect(endedAlone(playing, null, { ...alone, ending: 'closed' })).toBe(false);
+});
+it('names what would be lost by leaving the room', () => {
+  const lost = 'Photos you haven’t downloaded will be lost.';
+  expect(leaveText({ over: true, host: true, lost })).toBe(lost);
+  expect(leaveText({ over: false, host: true, lost })).toBe(`The room will close for both of you. ${lost}`);
+  expect(leaveText({ over: false, host: false, lost: '' })).toBe('You can come back with the same link.');
 });

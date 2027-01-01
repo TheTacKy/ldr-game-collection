@@ -14,7 +14,7 @@ import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
 import { SCREENS } from '../features/games/screens';
 import { GameBoundary } from '../features/games/GameBoundary';
-import { nextShown, type Shown } from '../features/games/shown';
+import { endedAlone, leaveText, nextShown, type Shown } from '../features/games/shown';
 import { Home } from '../features/home/Home';
 import { LostBanner } from '../features/room/LostBanner';
 import { RoomOver } from '../features/room/RoomOver';
@@ -64,11 +64,17 @@ export function App({
   useRejoin(room, ending, setRoom);
   // Four in a row has its first round on the table as it opens. A reload finds it there, so it's quiet then.
   useSoundOn(news?.game?.id === 'four' ? 'start' : null, news ? (news.game?.visit ?? 0) : undefined);
-  const [unsaved, setUnsaved] = useState(false);
+  /** What the game says would be lost by leaving, and whether it stays open for that. */
+  const [unsaved, setUnsaved] = useState({ lost: '', stays: false });
+  const noteUnsaved = useCallback((lost: string, stays = true) => setUnsaved({ lost, stays: !!lost && stays }), []);
   const [lastShown, setShown] = useState<Shown | null>(null);
   // Worked out before anything is drawn, because a game that is off the page for a moment has lost its photos.
-  const shown = room && nextShown(lastShown, { news, ending, unsaved });
-  if (shown !== lastShown) setShown(shown);
+  const shown = room && nextShown(lastShown, { news, ending, unsaved: unsaved.stays });
+  const [alone, setAlone] = useState(false);
+  if (shown !== lastShown) {
+    setShown(shown);
+    setAlone(endedAlone(lastShown, shown, { news, ending }));
+  }
 
   const camera = useCamera(!!room || screen === 'enter');
   useEffect(() => setCamera(camera.shown), [camera.shown, setCamera]);
@@ -241,14 +247,22 @@ export function App({
                   title={room.title}
                   isHost={room.host}
                   over={shown.over}
-                  onUnsaved={setUnsaved}
+                  onUnsaved={noteUnsaved}
                   onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
                 />
               </Suspense>
             </GameBoundary>
           ) : (
             <ChangeLook value={openLook}>
-              <Space key={room.seat.you} room={room} shared={shared} camera={camera} face={face} onLeave={askToLeave} />
+              <Space
+                key={room.seat.you}
+                room={room}
+                shared={shared}
+                camera={camera}
+                face={face}
+                endedAlone={alone}
+                onLeave={askToLeave}
+              />
               <DressingNote shared={shared} />
               {dressing && !ending && (
                 <RoomLook shared={shared} closet={closet} camera={camera} onWear={wear} onClose={closeLook} />
@@ -260,13 +274,7 @@ export function App({
       {inside && asking && (
         <LeaveToast
           title="Leave the room?"
-          text={
-            shown?.over
-              ? 'Pictures you haven’t downloaded will be lost.'
-              : room.host
-                ? 'The room will close for both of you.'
-                : 'You can come back with the same link.'
-          }
+          text={leaveText({ over: !!shown?.over, host: room.host, lost: shown ? unsaved.lost : '' })}
           onStay={stay}
           onLeave={goHome}
         />

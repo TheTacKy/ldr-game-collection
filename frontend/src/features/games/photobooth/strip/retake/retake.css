@@ -4,3 +4,12 @@
   translate: none;
   width: min(520px, calc(100vw - 2 * var(--pad)));
 }
+/* Within the bar at the top, so that it covers neither the page's heading nor the buttons on the right. */
+@media (min-width: 1000px) {
+  .retake-toast {
+    top: 2px;
+    width: min(520px, calc(100vw - 2 * var(--pad) - 520px));
+    padding-block: 8px;
+    line-height: 1.25;
+  }
+}

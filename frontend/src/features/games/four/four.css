@@ -165,6 +165,32 @@
 .four-key .piece {
   width: 26px;
 }
+/* On a small laptop the board gives way, so that the buttons stay beside it. */
+@media (min-width: 900px) {
+  .four-play {
+    flex-wrap: nowrap;
+  }
+  .four-stage {
+    height: calc(100dvh - 170px);
+    aspect-ratio: auto;
+    container-type: size;
+  }
+  .four-board {
+    width: min(100cqw, calc(100cqh * var(--columns) / (var(--rows) + 1)));
+  }
+  .four-side {
+    flex: none;
+  }
+}
+/* Under the cameras, clear of the board's bottom row. */
+@media (min-width: 761px) {
+  body:has(.four-board) .lost > p {
+    left: auto;
+    right: var(--pad);
+    translate: none;
+    max-width: clamp(200px, 22vw, 340px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .piece[data-new] {
     animation: none;

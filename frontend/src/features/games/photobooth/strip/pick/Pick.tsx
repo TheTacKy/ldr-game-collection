@@ -28,6 +28,8 @@ interface Props {
   onRetake?: () => void;
   /** Asks to take one again. Missing while that can't be done, or once has been asked. */
   onRetakeOne?: (photo: number) => void;
+  /** Why it can't be done right now, or nothing. */
+  noRetake: string;
   onLeave: () => void;
   reactionBar: ReactNode;
   reactionLayer: ReactNode;
@@ -35,7 +37,7 @@ interface Props {
 
 export function Pick(props: Props) {
   const { photos, picks, layout, frame, caption, note, halves, nameOf } = props;
-  const { onLayout, onPick, onDone, onRetake, onRetakeOne, onLeave } = props;
+  const { onLayout, onPick, onDone, onRetake, onRetakeOne, noRetake, onLeave } = props;
   const [reading, setReading] = useState(false);
   const left = layout.slots - picks.length;
   return (
@@ -100,6 +102,7 @@ export function Pick(props: Props) {
               {note}
             </p>
           )}
+          {onRetake && noRetake && <p className="hint">You can’t retake a single one yet. {noRetake}</p>}
         </section>
         <section className="pick-preview" aria-label="Your photo strip">
           <LayoutPicker layouts={LAYOUTS.filter((l) => l.slots <= photos.length)} value={layout} onChange={onLayout} />

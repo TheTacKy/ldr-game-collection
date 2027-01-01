@@ -55,5 +55,3 @@ export async function recordClip(
     letGo();
   }
 }
-
-export const clipName = (clip: Blob) => `photobooth-clip.${clip.type.includes('mp4') ? 'mp4' : 'webm'}`;

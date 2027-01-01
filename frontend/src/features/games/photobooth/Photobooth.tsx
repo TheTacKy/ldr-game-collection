@@ -29,6 +29,7 @@ const BEFORE_PHOTOS: Screen[] = ['layout', 'lobby'];
 /** Where picks from the others belong. Elsewhere they'd change the next set of photos. */
 const WITH_PHOTOS: Screen[] = ['shoot', 'pick', 'result'];
 const DEFAULT_STRIP: StripChoice = { layout: '1x4', title: true, date: true };
+const PHOTOS_LOST = 'Photos you haven’t downloaded will be lost.';
 const sameStrip = (a: StripChoice, b: StripChoice) => a.layout === b.layout && a.title === b.title && a.date === b.date;
 
 /** Choose a strip, pose together, then pick the best photos. */
@@ -44,8 +45,8 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   const [clip, setClip] = useState<Blob | null>(null);
   const hasPhotos = photos.length > 0;
   useEffect(() => {
-    onUnsaved(hasPhotos);
-    return () => onUnsaved(false);
+    onUnsaved(hasPhotos ? PHOTOS_LOST : '');
+    return () => onUnsaved('');
   }, [hasPhotos, onUnsaved]);
   const [notice, setNotice] = useState('');
   const [asking, setAsking] = useState(false);
@@ -173,9 +174,10 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         picked: booth?.choice.picked,
         prompts: booth?.prompts,
         timer: booth?.timer,
+        clip: booth?.clip,
       });
     },
-    [play, booth?.round, booth?.choice.picked, booth?.prompts, booth?.timer],
+    [play, booth?.round, booth?.choice.picked, booth?.prompts, booth?.timer, booth?.clip],
   );
   const stopShoot = useCallback(
     (why = '') => {
@@ -261,7 +263,10 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
   const askRetake = (index: number) => play({ type: 'retakeOne', round: booth?.round, index });
   const retake = booth?.retake;
   const strips = { photos, picks: shownPicks, layout, frame, caption, note, onRetake, onLeave };
-  const reactions = { reactionBar: <ReactionBar shared={shared} />, reactionLayer: <ReactionLayer shared={shared} /> };
+  const reactions = {
+    reactionBar: !over && <ReactionBar shared={shared} />,
+    reactionLayer: <ReactionLayer shared={shared} />,
+  };
   const live = { shared, camera, cutout, onLeave };
   return (
     <>
@@ -314,6 +319,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
           onPick={(next) => choose(next, strip.layout)}
           onDone={() => go('down', 'result')}
           onRetakeOne={over || problem || retake ? undefined : askRetake}
+          noRetake={problem}
         />
       )}
       {screen === 'result' && (
@@ -356,11 +362,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       {asking && (
         <LeaveToast
           title="Go back to the space?"
-          text={
-            over
-              ? 'Photos you haven’t downloaded will be lost.'
-              : 'You’ll both go back, and photos you haven’t downloaded will be lost.'
-          }
+          text={over ? PHOTOS_LOST : 'You’ll both go back, and photos you haven’t downloaded will be lost.'}
           action="Go back"
           onStay={stay}
           onLeave={leave}

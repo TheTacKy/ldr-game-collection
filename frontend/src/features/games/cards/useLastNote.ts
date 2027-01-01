@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLeaveWarning } from '../../../shared/lib/leaveWarning';
 import type { SharedRoom } from '../../room/useRoom';
+import type { GameProps } from '../screens';
 import { askBefore, unsentNote, writingMessage } from './lastNote';
 import type { CardsState } from './QuestionCards';
 
@@ -10,6 +11,7 @@ export function useLastNote(
   { play, connection }: SharedRoom,
   theirName: string,
   onLeave: () => void,
+  onUnsaved: GameProps['onUnsaved'],
 ) {
   /** Kept outside the form, so that it's still there if the other person keeps going for a moment. */
   const [draft, setDraft] = useState('');
@@ -23,6 +25,11 @@ export function useLastNote(
 
   const unsent = unsentNote(noteSent, draft);
   useLeaveWarning(unsent);
+  // Without anybody to leave it to, there's no reason to stay.
+  useEffect(() => {
+    onUnsaved(unsent ? `You haven’t left your note to ${theirName} yet. It’ll be lost.` : '', false);
+    return () => onUnsaved('');
+  }, [unsent, theirName, onUnsaved]);
   const question = askBefore(theirName, unsent, theirWriting);
   const nothingToAsk = !question;
   // Otherwise it would come back by itself with the next note.

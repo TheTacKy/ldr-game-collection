@@ -5,9 +5,11 @@ import type { Booth } from '../messages';
 import { BackgroundPicker } from '../scene/BackgroundPicker';
 import { Movers } from '../scene/Movers';
 import { isLinked } from '../linked';
+import { ClipChoice } from './ClipChoice';
 import { People } from './People';
 import { TimerPicker } from './TimerPicker';
 import { ScenePreview } from '../scene/ScenePreview';
+import { canRecord } from '../../../../shared/lib/recording';
 import { TopBar } from '../../../../shared/ui/TopBar';
 import { nameOf } from '../../../room/people';
 import { arrange, type Scene, type SceneChange } from '../scene/scene';
@@ -33,6 +35,7 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
   const { news, people, me, links } = shared;
   const whoIsReady = booth?.ready ?? [];
   const [choosing, setChoosing] = useState(false);
+  const [able] = useState(canRecord);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layers = arrange(scene, people),
     on = camera.state === 'ready';
@@ -44,11 +47,11 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
   };
 
   const ready = whoIsReady.includes(me);
-  const able = on && !preparing && isLinked(shared);
+  const mayStart = on && !preparing && isLinked(shared);
   // Somebody whose camera or connection drops out must not be counted as ready.
   useEffect(() => {
-    if (ready && !able) onReady(false);
-  }, [ready, able, onReady]);
+    if (ready && !mayStart) onReady(false);
+  }, [ready, mayStart, onReady]);
 
   const hint = !on
     ? ''
@@ -96,6 +99,7 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
           {booth && (
             <TimerPicker seconds={booth.timer} onChange={(seconds) => shared.play({ type: 'timer', seconds })} />
           )}
+          {booth && <ClipChoice on={booth.clip} able={able} onChange={(on) => shared.play({ type: 'clip', on })} />}
           <p className="hint" role="status">
             {hint}
           </p>
@@ -104,7 +108,7 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
             <button
               type="button"
               className={`button big${ready ? '' : ' primary'}`}
-              disabled={!able}
+              disabled={!mayStart}
               onClick={() => onReady(!ready)}
             >
               {ready ? 'Undo ready' : 'Ready'}

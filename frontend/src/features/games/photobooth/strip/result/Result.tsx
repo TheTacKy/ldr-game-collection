@@ -37,7 +37,7 @@ interface Props {
   /** What's drawn on the strip, and whether our marks can be sent. */
   book: DoodleBook;
   canDraw: boolean;
-  /** Missing if this browser couldn't film one. */
+  /** Missing unless they chose to film one and this browser could. */
   clip: Blob | null;
   reactionBar: ReactNode;
   reactionLayer: ReactNode;

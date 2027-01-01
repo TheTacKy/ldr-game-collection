@@ -18,6 +18,8 @@ export interface Booth {
   set: number;
   /** How many seconds are counted before each photo. */
   timer: number;
+  /** Whether the moments before each photo are filmed too. */
+  clip: boolean;
   picked: { picks: number[]; layout: string } | null;
   /** Who is ready. */
   ready: string[];
@@ -70,6 +72,8 @@ export interface Start {
   count: number;
   /** Which photo is taken again, or null for the whole set. */
   only: number | null;
+  /** Whether the moments before each photo are filmed too, which both were ready for. */
+  clip: boolean;
   scene: Scene;
   strip: StripChoice;
   people: string[];

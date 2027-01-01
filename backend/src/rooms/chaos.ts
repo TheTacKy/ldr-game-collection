@@ -44,7 +44,7 @@ const TYPES: Record<string, string> = {
   charades: `${TURNS} replays`,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth:
-    'ready ready ready ready strip scene pack prompts timer frame filter line stop picks stroke more undo redo clear retakeOne retakeOne retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone retakeDone',
+    'ready ready ready ready strip scene pack prompts timer clip frame filter line stop picks stroke more undo redo clear retakeOne retakeOne retakeOne retakeOne retakeNo retakeDone retakeDone retakeDone retakeDone',
 };
 const WAYS: Record<string, string[]> = {
   memory: ['turns', 'together'],
@@ -142,7 +142,7 @@ function play(id: string, seed: number, steps: number) {
     if (id === 'photobooth') {
       assert.ok(state.taken || !state.halves.length, 'a secret cue was given away');
       assert.ok(!state.retake || (state.taken && known(state.retake.by) && Number.isInteger(state.retake.index)));
-      assert.ok(state.set <= state.round && [3, 5, 10].includes(state.timer));
+      assert.ok(state.set <= state.round && [3, 5, 10].includes(state.timer) && typeof state.clip === 'boolean');
       assert.ok(['none', 'mono', 'pastel'].includes(state.filter));
       for (const { strokes, undone } of Object.values<any>(state.doodles))
         for (const { tool, points } of [...strokes, ...undone]) {
@@ -200,6 +200,7 @@ function play(id: string, seed: number, steps: number) {
       ready: or(random() < 0.7),
       prompts: or(s.prompts),
       timer: or(s.timer),
+      ...(id === 'photobooth' && { clip: or(s.clip) }),
       frame: or(pick(['white', 'slate'])),
       line: or('Same time next week'),
       text: or(NOTE),

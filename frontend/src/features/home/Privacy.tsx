@@ -22,6 +22,11 @@ export function Privacy({ accounts, onClose }: { accounts: boolean; onClose: () 
           relay passes them on, still encrypted.
         </li>
         <li>
+          Charades only records replays, and the photobooth only films a short clip, if you both choose it. They have no
+          sound, a sign shows while it happens, and they stay in each of your browsers, never on our server. Replays go
+          when either of you stops them, plays again or goes back. A clip goes with its photos.
+        </li>
+        <li>
           If your avatar wears your own face, the cut-out picture goes straight to the other person too. Avatars and
           faces you save stay in this browser until you delete them{accounts ? ', unless you have an account' : ''}.
         </li>

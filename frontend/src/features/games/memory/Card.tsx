@@ -5,7 +5,11 @@ import { useFlip } from './useFlip';
 
 /** About how wide a word is, in ordinary letters. */
 const widthOf = (word: string) =>
-  [...word].reduce((sum, letter) => sum + (/[fijlrt.,!’]/.test(letter) ? 0.65 : /[mwA-Z]/.test(letter) ? 1.3 : 1), 0);
+  [...word].reduce(
+    (sum, letter) =>
+      sum + (/[fijlrt.,!’]/.test(letter) ? 0.65 : /[mwMW]/.test(letter) ? 1.3 : /[A-Z]/.test(letter) ? 1.15 : 1),
+    0,
+  );
 
 /** Both sides of a card on the board, which turns over as its face comes and goes. */
 export function Sides({ face }: { face: Face | null }) {
