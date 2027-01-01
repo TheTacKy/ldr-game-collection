@@ -50,7 +50,7 @@ export function GameFrame(props: Props) {
   const stopped = !over && (paused || shared.lost);
   return (
     <div className="page game">
-      <TopBar title={title} onBack={() => (busy ? setAsking(true) : onLeave())} />
+      <TopBar mediaOnVideo title={title} onBack={() => (busy ? setAsking(true) : onLeave())} />
       <main className="game-main">
         <h1 className="sr-only">{title}</h1>
         <div className="game-table">
@@ -67,7 +67,7 @@ export function GameFrame(props: Props) {
         </div>
         <aside className="game-people" aria-label="Cameras">
           <PersonTile shared={shared} camera={camera} who="other" />
-          <PersonTile shared={shared} camera={camera} who="me" />
+          <PersonTile shared={shared} camera={camera} who="me" controls />
           {!over && <ReactionBar shared={shared} />}
           {underCameras}
         </aside>

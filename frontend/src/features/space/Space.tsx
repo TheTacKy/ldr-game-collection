@@ -80,11 +80,11 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
 
   return (
     <div ref={pageRef} className="page space" onClick={walkHere}>
-      <TopBar title={room.title} onLeave={onLeave} />
+      <TopBar mediaOnVideo title={room.title} onLeave={onLeave} />
       <main className="space-main">
         <h1 className="sr-only">{room.title}</h1>
         <div className="space-top">
-          <PersonTile shared={shared} camera={camera} who="me" />
+          <PersonTile shared={shared} camera={camera} who="me" controls />
           <PersonTile shared={shared} camera={camera} who="other" />
           <div className="space-side">
             <p className="space-status" role="status">

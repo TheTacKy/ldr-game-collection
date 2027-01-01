@@ -1,4 +1,5 @@
 import { cameraMessage } from '../camera/CameraMessage';
+import { MediaButtons } from '../camera/MediaControls';
 import type { Camera } from '../camera/useCamera';
 import { ReactionLayer } from '../reactions/ReactionLayer';
 import { PersonVideo } from './PersonVideo';
@@ -10,6 +11,8 @@ interface Props {
   camera: Camera;
   /** Whose picture. The other one says it's waiting while nobody is there. */
   who: 'me' | 'other';
+  /** On your own: has the mic and camera buttons, which then say whether the mic is off. */
+  controls?: boolean;
 }
 
 const otherIn = ({ news, me }: SharedRoom) => news?.people.find((p) => p.id !== me);
@@ -25,7 +28,7 @@ export function pictureOf({ shared, camera, who }: Props): MediaStreamTrack | nu
 
 /** One person's live picture, or why there isn't one. */
 export function PersonTile(props: Props) {
-  const { shared, camera, who } = props;
+  const { shared, camera, who, controls } = props;
   const { news, me, links } = shared;
   const track = pictureOf(props);
   const person = who === 'me' ? news?.people.find((p) => p.id === me) : otherIn(shared);
@@ -34,12 +37,13 @@ export function PersonTile(props: Props) {
     return (
       <PersonVideo
         name={person && nameOf(person, me)}
-        muted={person && !person.mic}
+        muted={person && !person.mic && !controls}
         track={track}
         mirrored
         message={cameraMessage(camera.state)}
       >
         {reactions}
+        {controls && <MediaButtons />}
       </PersonVideo>
     );
   const link = person && links[person.id];

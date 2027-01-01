@@ -13,17 +13,19 @@ interface Props {
   onLeave?: () => void;
   /** In a game: ends it and goes back to the space, for both. */
   onBack?: () => void;
+  /** Your own video is on this page, with the mic and camera buttons on it. */
+  mediaOnVideo?: boolean;
   children?: ReactNode;
 }
 
-export function TopBar({ title = APP_NAME, onUp, onLeave, onBack, children }: Props) {
+export function TopBar({ title = APP_NAME, onUp, onLeave, onBack, mediaOnVideo, children }: Props) {
   return (
     <header className="topbar">
       <span className="wordmark">{title}</span>
       {onUp && <StepButton direction="up" onStep={onUp} />}
       {children}
       <ChangeLookButton />
-      <MediaControls />
+      <MediaControls onVideo={mediaOnVideo} />
       <Volume />
       {onLeave && (
         <button type="button" className="button small" onClick={onLeave}>

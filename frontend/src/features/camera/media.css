@@ -1,0 +1,87 @@
+.media-controls {
+  position: relative;
+  display: flex;
+}
+.media-buttons {
+  display: flex;
+  gap: 8px;
+}
+.media-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.media-button:hover:not(:disabled) {
+  background: var(--wash);
+}
+.media-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.media-button.is-off {
+  color: var(--problem);
+  border-color: var(--problem);
+}
+.media-button svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* On your own video: small and round, in the corner that the name never reaches. */
+.person-video > .media-buttons {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 8px;
+  gap: 6px;
+}
+.person-video .media-button,
+.person-video .media-button:hover:not(:disabled) {
+  width: 36px;
+  height: 36px;
+  color: #fff;
+  background: rgb(28 30 32 / 0.8);
+  border: 0;
+  border-radius: 50%;
+}
+.person-video .media-button:hover:not(:disabled) {
+  background: #000;
+}
+.person-video .media-button.is-off {
+  background: var(--problem);
+}
+.person-video .media-button.is-off:hover:not(:disabled) {
+  background: #7f1b1f;
+}
+.person-video .media-button svg {
+  width: 20px;
+}
+.person-video .media-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.media-problem {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  max-width: min(420px, 80vw);
+  padding: 12px 16px;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 8px;
+}
