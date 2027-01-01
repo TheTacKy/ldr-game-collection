@@ -11,9 +11,11 @@ import { PersonTile } from '../room/PersonTile';
 import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useSecondsTo } from '../room/useSecondsTo';
+import { HowToDialog } from './HowToDialog';
 import { NoteDialog } from './NoteDialog';
 import { noteOn, statusLine, waitingLine } from './status';
 import { inside, toFloor } from './margins';
+import { useHowTo } from './useHowTo';
 import { useMargins } from './useMargins';
 import { useWalk } from './useWalk';
 import { standOn } from './walk';
@@ -46,6 +48,7 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
   const soon = news?.soon ?? null;
   const seconds = useSecondsTo(soon && toLocal(soon.at));
   const starting = spots.find((s) => s.id === soon?.game);
+  const howTo = useHowTo({ ready: !!news, note: !!news?.notes.length, counting: !!starting });
   useSoundOn(other?.here ? 'join' : null, news && !!other?.here);
   useTick(starting ? seconds : 0);
 
@@ -95,7 +98,12 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
             <p className="sr-only" role="status">
               {waitingLine(people, me, spots)}
             </p>
-            {news && !other && <InviteButton code={room.seat.code} />}
+            <div className="space-actions">
+              {news && !other && <InviteButton code={room.seat.code} />}
+              <button type="button" className="button" onClick={howTo.show}>
+                How to play
+              </button>
+            </div>
             {other && <ReactionBar shared={shared} />}
           </div>
         </div>
@@ -147,6 +155,7 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
           })}
         </div>
       </main>
+      {howTo.open && <HowToDialog onClose={howTo.close} />}
       {!!news?.notes.length && (
         <NoteDialog notes={news.notes} lost={shared.lost} onClose={() => send({ type: 'opened' })} />
       )}

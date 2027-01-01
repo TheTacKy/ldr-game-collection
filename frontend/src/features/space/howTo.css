@@ -1,0 +1,316 @@
+.how-to {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px 24px 24px;
+  cursor: default;
+}
+.how-to:focus-visible {
+  outline: none;
+}
+.how-to-top,
+.how-to-pages {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.how-to-top {
+  grid-template-columns: 1fr auto;
+  margin-bottom: 12px;
+}
+.how-to-top h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.how-to-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px -6px 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.how-to-close:hover {
+  background: var(--wash);
+}
+.how-to-close svg,
+.how-to-arrow svg {
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.how-to-words {
+  margin: 16px 0 18px;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.how-to-arrow {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  padding: 0;
+}
+.how-to-pages > :last-child {
+  justify-self: end;
+}
+.how-to-dots {
+  display: flex;
+  gap: 10px;
+}
+.how-to-dots i {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+.how-to-dots i[data-here] {
+  background: var(--ink);
+}
+
+/* The three pictures share one clock: a click, a walk, and then what comes of it. */
+@property --walked {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+.how-to-scene {
+  --clock: 7s infinite;
+  --walked: 1;
+  height: auto;
+  background: var(--wash);
+  border-radius: 8px;
+  animation: how-to-walked var(--clock) linear;
+}
+/* An avatar fills whatever it's in. */
+.how-to-person {
+  overflow: visible;
+  width: 64px;
+  height: 100px;
+}
+.how-to-scene text {
+  font-size: 24px;
+  font-weight: 650;
+  fill: var(--ink);
+}
+.how-to-walker {
+  transform: translate(calc((1 - var(--walked)) * var(--away-x)), calc((1 - var(--walked)) * var(--away-y)));
+  animation: how-to-again var(--clock) linear;
+}
+.how-to-walker .avatar {
+  animation: how-to-stride var(--clock) linear;
+}
+.how-to-trail {
+  animation: how-to-trail var(--clock) linear;
+}
+.how-to-trail circle {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  opacity: clamp(0, (var(--at) - var(--walked)) * 1000, 1);
+}
+.how-to-ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  animation: how-to-ring var(--clock) ease-out;
+}
+.how-to-pointer {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  animation: how-to-press var(--clock) ease-in-out;
+}
+.how-to-game {
+  fill: var(--surface);
+  stroke: var(--soft-ink);
+  stroke-width: 2;
+}
+.is-together .how-to-game {
+  stroke: var(--ink);
+  stroke-width: 6;
+  animation: how-to-ready var(--clock) linear;
+}
+.how-to-waiting {
+  fill: var(--ink);
+  animation: how-to-after var(--clock) linear;
+}
+.how-to-waiting path {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.how-to-scene .how-to-count text {
+  font-size: 64px;
+  font-weight: 750;
+  text-anchor: middle;
+  animation: how-to-after var(--clock) linear;
+}
+.how-to-count text:nth-child(2) {
+  animation-name: how-to-two;
+}
+.how-to-count text:nth-child(3) {
+  animation-name: how-to-one;
+}
+@keyframes how-to-walked {
+  0%,
+  18% {
+    --walked: 0;
+  }
+  50%,
+  97% {
+    --walked: 1;
+  }
+  97.01%,
+  100% {
+    --walked: 0;
+  }
+}
+/* Out of sight while they go back to where they began. */
+@keyframes how-to-again {
+  0%,
+  94% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+@keyframes how-to-stride {
+  0%,
+  17% {
+    --stride: 0;
+  }
+  20%,
+  48% {
+    --stride: 1;
+  }
+  51%,
+  100% {
+    --stride: 0;
+  }
+}
+@keyframes how-to-trail {
+  0%,
+  12% {
+    opacity: 0;
+  }
+  14%,
+  94% {
+    opacity: 1;
+  }
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes how-to-ring {
+  0%,
+  9% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  17%,
+  22% {
+    opacity: 1;
+    transform: none;
+  }
+  26%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes how-to-press {
+  6%,
+  12% {
+    transform: none;
+  }
+  9% {
+    transform: scale(0.84);
+  }
+}
+@keyframes how-to-ready {
+  0%,
+  51% {
+    stroke: var(--soft-ink);
+    stroke-width: 2;
+  }
+  53%,
+  94% {
+    stroke: var(--ink);
+    stroke-width: 6;
+  }
+  97%,
+  100% {
+    stroke: var(--soft-ink);
+    stroke-width: 2;
+  }
+}
+@keyframes how-to-after {
+  0%,
+  53% {
+    opacity: 0;
+  }
+  55%,
+  94% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes how-to-two {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  67%,
+  94% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes how-to-one {
+  0%,
+  77% {
+    opacity: 0;
+  }
+  79%,
+  94% {
+    opacity: 1;
+  }
+  97%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .how-to-scene,
+  .how-to-scene * {
+    animation: none !important;
+  }
+  /* About to set off, with the whole line of dots ahead. */
+  .how-to-scene.is-anywhere {
+    --walked: 0;
+  }
+}
