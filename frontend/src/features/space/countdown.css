@@ -8,10 +8,10 @@
   gap: 8px;
   padding: var(--pad);
   text-align: center;
-  color: #fff;
-  text-shadow: 0 2px 16px rgb(28 30 32 / 0.7);
-  /* Dark enough for white words over a white camera picture, and the page still shows. */
-  background: rgb(28 30 32 / 0.68);
+  /* The page stays as it is, so that it's clear you can still walk. A white rim keeps the words clear of whatever is under them. */
+  color: var(--ink);
+  -webkit-text-stroke: 8px #fff;
+  paint-order: stroke fill;
   pointer-events: none;
 }
 .countdown-game {
@@ -25,6 +25,7 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  -webkit-text-stroke-width: 20px;
 }
 .countdown-stop {
   font-size: 1.25rem;
