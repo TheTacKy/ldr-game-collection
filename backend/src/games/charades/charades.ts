@@ -12,6 +12,9 @@ export class Charades extends PromptTurns {
   /** Whose page may still be recording, because it hasn't confirmed that the other person said no. */
   private unheard = new Set<string>();
 
+  /** A no has ended replays for both, and nobody has asked for them since. */
+  private ended = false;
+
   constructor(table: Table) {
     super(table, 'charades', PACKS, [{ ...CASUAL, lengths: LENGTHS }, SPEED, { ...EACH, lengths: LENGTHS }]);
   }
@@ -26,6 +29,7 @@ export class Charades extends PromptTurns {
       theyAsked,
       hear: this.unheard.has(id),
       waiting: this.unheard.has(other),
+      ended: this.ended,
     };
     return { ...super.stateFor(id), replays };
   }
@@ -44,6 +48,7 @@ export class Charades extends PromptTurns {
     if (typeof on !== 'boolean' || on === this.replays.has(from)) return;
     // A no always counts, even while the other person is away.
     if (on && isPaused(this.table)) return;
+    this.ended = !on && (this.ended || this.replays.size > 1);
     if (on) this.replays.add(from);
     else {
       const other = this.table.players().find((p) => p.id !== from);

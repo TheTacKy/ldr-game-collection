@@ -8,6 +8,8 @@ export interface Said {
   hear: boolean;
   /** This person said no, and the other page hasn't confirmed that it stopped. */
   waiting: boolean;
+  /** A no has ended replays for both, and nobody has asked for them since. */
+  ended: boolean;
 }
 /** Everything that decides whether the acting may be recorded. */
 export interface Standing {
@@ -38,6 +40,7 @@ export function consent({ able, said, refused, acting, lost, paused, filmed, see
   const waiting = !!said?.waiting;
   // As far as the other person's side knows. While our connection is lost, their yes may have come since.
   const agreed = able && !!said && (said.both || (said.mine && lost));
+  const hearing = !!said?.hear && !said.both;
   return {
     able,
     on,
@@ -47,8 +50,11 @@ export function consent({ able, said, refused, acting, lost, paused, filmed, see
     /** The picture goes straight between the two, so the other side may record until it hears that something changed. */
     sign: (agreed && acting && filmed) || (waiting && seen),
     /** A no that the server or the other page hasn't confirmed. */
-    stopping: (refused && agreed) || (waiting && !said.both),
+    stopping: (refused && agreed) || (waiting && !said.both) || hearing,
     waiting,
+    /** Over on both sides, with every clip gone. `deleted` is whether there can have been any. */
+    ended: !!said?.ended && !said.hear && !waiting,
+    deleted: acting || done > 0,
     /** The other person may have clips even when this one doesn't, as after a reload. */
     atStake: clips > 0 || (on && done > 0),
   };

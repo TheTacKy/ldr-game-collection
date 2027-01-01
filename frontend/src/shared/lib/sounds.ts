@@ -191,7 +191,7 @@ export function useSoundOn(name: SoundName | null, key: unknown) {
   }, [key]);
 }
 
-/** A tick for each of the last ten seconds on a clock. Undefined when no clock is running. */
-export function useTick(seconds: number | undefined) {
-  useSoundOn(seconds !== undefined && seconds >= 1 && seconds <= 10 ? 'tick' : null, seconds);
+/** A tick for each of the last seconds on a clock, which is ten or `from`. Undefined when no clock is running. */
+export function useTick(seconds: number | undefined, from = 10) {
+  useSoundOn(seconds !== undefined && seconds >= 1 && seconds <= from ? 'tick' : null, seconds);
 }

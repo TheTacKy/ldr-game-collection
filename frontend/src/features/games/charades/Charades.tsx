@@ -36,6 +36,7 @@ export function Charades(props: GameProps) {
         },
       ]}
       spaceBar
+      silent
       underCameras={
         state && (
           <ReplayChoice
@@ -43,6 +44,7 @@ export function Charades(props: GameProps) {
             paused={paused || shared.lost}
             lost={shared.lost}
             over={state.phase === 'over'}
+            playing={state.phase === 'play'}
           />
         )
       }

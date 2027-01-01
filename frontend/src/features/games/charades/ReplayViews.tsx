@@ -11,11 +11,28 @@ interface ChoiceProps {
   lost: boolean;
   /** The game has ended, so the clips are there to watch. */
   over: boolean;
+  /** A prompt is being acted out, so there's only room for a few words. */
+  playing: boolean;
 }
 
 /** Asks for replays, answers when the other person asked, and says when it is recording. */
-export function ReplayChoice({ replays, theirName, paused, lost, over }: ChoiceProps) {
-  const { able, on, mine, theyAsked, recording, sign, stopping, waiting, atStake, clips, agree, refuse } = replays;
+export function ReplayChoice({ replays, theirName, paused, lost, over, playing }: ChoiceProps) {
+  const {
+    able,
+    on,
+    mine,
+    theyAsked,
+    recording,
+    sign,
+    stopping,
+    waiting,
+    ended,
+    deleted,
+    atStake,
+    clips,
+    agree,
+    refuse,
+  } = replays;
   if (!able) return null;
   // A clicked button lets go of the keyboard, or the space bar would press it again.
   const press = (run: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
@@ -38,7 +55,11 @@ export function ReplayChoice({ replays, theirName, paused, lost, over }: ChoiceP
             ? `Replays start if ${theirName} says yes too`
             : theyAsked
               ? `${theirName} wants to record replays`
-              : 'Want replays of the acting?';
+              : ended
+                ? deleted
+                  ? 'Replays are off. The clips are deleted.'
+                  : 'Replays are off.'
+                : 'Want replays of the acting?';
   return (
     <div className="replay-choice">
       <p role="status" data-recording={sign || recording || undefined}>
@@ -51,8 +72,8 @@ export function ReplayChoice({ replays, theirName, paused, lost, over }: ChoiceP
       ) : null}
       {mine && over && !!clips.length && (
         <p className="game-note">
-          Download any you want to keep. They’re deleted for both of you when either of you stops replays, plays again
-          or goes back.
+          Download any to keep. If either of you stops replays, plays again or goes back, they’re deleted for both.
+          Reloading or leaving the page loses yours.
         </p>
       )}
       {!mine && !stopping && (
@@ -61,8 +82,9 @@ export function ReplayChoice({ replays, theirName, paused, lost, over }: ChoiceP
             {theyAsked ? 'Yes, record us' : 'Record replays'}
           </button>
           <p className="game-note">
-            Only if you both say yes, and with no sound. Clips stay on your own devices until either of you stops
-            replays, plays again or goes back.
+            {playing
+              ? 'Only if you both say yes, and with no sound.'
+              : 'Only if you both say yes, and with no sound. Clips stay on your own devices until either of you stops replays, plays again or goes back. Reloading or leaving the page loses yours.'}
           </p>
         </>
       )}

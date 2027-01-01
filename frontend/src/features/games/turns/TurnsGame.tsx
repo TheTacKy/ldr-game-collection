@@ -77,6 +77,8 @@ interface Props<State> extends GameProps {
   atStake?: string;
   /** The space bar means “got it”, for a performer who isn't sitting at the keyboard. */
   spaceBar?: boolean;
+  /** The performer doesn't speak, so their mic may be off. */
+  silent?: boolean;
 }
 
 /** One has a secret prompt and the other guesses out loud. They add up one score together. */
@@ -155,7 +157,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       }
       underCameras={
         <>
-          {phase === 'play' && <MicNote shared={shared} />}
+          {phase === 'play' && <MicNote shared={shared} silent={props.silent && mine} />}
           {props.underCameras}
         </>
       }

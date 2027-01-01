@@ -2,11 +2,12 @@ import { renderToString } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { consent, type Standing } from './consent';
 import { ReplayChoice } from './ReplayViews';
+import type { Clip } from './replays';
 
 /** Both said yes, and somebody is acting with their camera on. */
 const PLAYING: Standing = {
   able: true,
-  said: { mine: true, both: true, theyAsked: true, hear: false, waiting: false },
+  said: { mine: true, both: true, theyAsked: true, hear: false, waiting: false, ended: false },
   refused: false,
   acting: true,
   lost: false,
@@ -17,7 +18,7 @@ const PLAYING: Standing = {
   clips: 0,
 };
 const now = (change: Partial<Standing> = {}) => consent({ ...PLAYING, ...change });
-const NOBODY = { mine: false, both: false, theyAsked: false, hear: false, waiting: false };
+const NOBODY = { mine: false, both: false, theyAsked: false, hear: false, waiting: false, ended: false };
 const MINE = { ...NOBODY, mine: true };
 
 it('records only while both have said yes, this person hasn’t taken it back, and somebody acts', () => {
@@ -63,10 +64,17 @@ it('has something to lose once a prompt is done, even with no clips of its own',
 });
 
 const nothing = () => undefined;
-const draw = (change: Partial<Standing> = {}) => {
-  const replays = { ...now(change), clips: [], recording: now(change).record, agree: nothing, refuse: nothing, clear: nothing }; // prettier-ignore
+const draw = (change: Partial<Standing> = {}, over = false, clips: Clip[] = []) => {
+  const replays = { ...now(change), clips, recording: now(change).record, agree: nothing, refuse: nothing, clear: nothing }; // prettier-ignore
   return renderToString(
-    <ReplayChoice {...{ replays }} theirName="Leo" paused={false} lost={!!change.lost} over={false} />,
+    <ReplayChoice
+      {...{ replays }}
+      theirName="Leo"
+      paused={false}
+      lost={!!change.lost}
+      over={over}
+      playing={now(change).sign}
+    />,
   );
 };
 it('shows no choice without a recorder', () => {
@@ -92,4 +100,25 @@ it('says that the other side may still record, while that is so', () => {
 it('says that stopping deletes for both, even with no clips here', () => {
   expect(draw({ acting: false, done: 1 })).toContain('Stop and delete for both');
   expect(draw({ acting: false })).toContain('Turn off');
+});
+it('says the same neutral thing to both after a no, and only once the clips are gone', () => {
+  const ENDED = { ...NOBODY, ended: true };
+  const off = 'Replays are off. The clips are deleted.';
+  expect(draw({ said: ENDED })).toContain(off);
+  expect(draw({ said: ENDED, acting: false, done: 2 })).toContain(off);
+  expect(draw({ said: ENDED })).not.toContain('Leo');
+  for (const change of [{ said: { ...ENDED, hear: true } }, { said: { ...ENDED, waiting: true } }])
+    expect(draw(change)).not.toContain('The clips are deleted');
+  expect(draw({ said: { ...ENDED, hear: true } })).toContain('Stopping for both of you');
+  // Nothing was recorded, so there was nothing to delete.
+  const early = draw({ said: ENDED, acting: false });
+  expect(early).toContain('Replays are off.');
+  expect(early).not.toContain('The clips are deleted');
+});
+it('says what makes clips go, also that reloading or leaving the page does', () => {
+  const clip = { index: 0, blob: new Blob(), url: '' };
+  for (const words of [draw({ said: NOBODY, acting: false }), draw({ acting: false, done: 1 }, true, [clip])]) {
+    expect(words).toMatch(/stop.*play.*again.*go/);
+    expect(words).toContain('Reloading or leaving the page loses yours.');
+  }
 });

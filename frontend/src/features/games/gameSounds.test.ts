@@ -125,6 +125,15 @@ it('turns: ticks only while the clock runs, so not again after a pause, and noth
     games.useTurnsSounds({ phase: 'play', done: 0, last: null, endsAt: running ? 1 : null }, seconds);
   expect(heard(use, [at(6), at(5), at(5, false), at(5), at(4)]).join(' ')).toBe('- tick - - tick');
 });
+it('turns: a 30 second go ticks for its last 5 seconds, and longer ones for 10', () => {
+  const ticks = (seconds: number) => {
+    react.mount();
+    const use = (left: number) =>
+      games.useTurnsSounds({ phase: 'play', done: 0, last: null, endsAt: 1, seconds }, left);
+    return heard(use, [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]).filter((sound) => sound === 'tick').length;
+  };
+  expect([30, 60, 90, 180].map(ticks)).toEqual([5, 10, 10, 10]);
+});
 it('drawing together: start for each thing to draw, and ticks', () => {
   const at = (phase: string, seconds = 90) => ({ phase, seconds });
   const use = ({ phase, seconds }: ReturnType<typeof at>) =>
