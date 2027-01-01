@@ -61,7 +61,7 @@ export function Walker({ name, look, face, start, where, subscribe, path, floor,
   });
   return (
     <>
-      {dots.length > 0 && <PathDots dots={dots} passed={passed} other={other} floor={floor} />}
+      {dots.length > 0 && <PathDots dots={dots} passed={passed} floor={floor} />}
       <div ref={body} className={`walker${other ? ' is-other' : ''}`} data-away={away || undefined}>
         <span ref={label} className="walker-name">
           {name}

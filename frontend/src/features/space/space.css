@@ -91,13 +91,8 @@
   overflow: visible;
   pointer-events: none;
 }
-/* Filled for you and hollow for the other person, with a rim that keeps both clear of whatever is under them. */
+/* White in a black outline, for both people, which stays clear of whatever is under it. */
 .path circle {
-  fill: var(--ink);
-  stroke: var(--surface);
-  stroke-width: 1.5;
-}
-.path.is-other circle {
   fill: var(--surface);
   stroke: var(--ink);
   stroke-width: 2.5;
