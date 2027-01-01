@@ -361,7 +361,7 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
       )}
       {asking && (
         <LeaveToast
-          title="Go back to the space?"
+          title="Go back to the lobby?"
           text={over ? PHOTOS_LOST : 'You’ll both go back, and photos you haven’t downloaded will be lost.'}
           action="Go back"
           onStay={stay}

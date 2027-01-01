@@ -75,7 +75,7 @@ export function GameFrame(props: Props) {
       {!asking && question}
       {asking && (
         <LeaveToast
-          title="Go back to the space?"
+          title="Go back to the lobby?"
           text={over ? (atStake ?? '') : `You’ll both go back, and this game will end.${atStake ? ` ${atStake}` : ''}`}
           action="Go back"
           onStay={stay}

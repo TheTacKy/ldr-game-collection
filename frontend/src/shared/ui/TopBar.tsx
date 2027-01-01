@@ -34,7 +34,7 @@ export function TopBar({ title = APP_NAME, onUp, onLeave, onBack, mediaOnVideo, 
       )}
       {onBack && (
         <button type="button" className="button small" onClick={onBack}>
-          Back to space
+          Back to lobby
         </button>
       )}
     </header>

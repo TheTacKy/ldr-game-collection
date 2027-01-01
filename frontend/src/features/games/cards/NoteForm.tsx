@@ -29,7 +29,7 @@ export function NoteForm({ sent, theirs, theyWrite, theirName, draft, onDraft, o
           />
           <div className="note-form-end">
             <p id="last-note-hint" className="game-note">
-              It opens once you’re both back in the space. {draft.length} of {NOTE_MAX}
+              It opens once you’re both back in the lobby. {draft.length} of {NOTE_MAX}
             </p>
             <button type="button" className="button" disabled={!draft.trim()} onClick={onSend}>
               Leave note
@@ -39,7 +39,7 @@ export function NoteForm({ sent, theirs, theyWrite, theirName, draft, onDraft, o
       )}
       <p role="status">
         {sent && `Your note is waiting for ${theirName}. `}
-        {theirs && `${theirName} has left you a note. Go back to the space together to open it.`}
+        {theirs && `${theirName} has left you a note. Go back to the lobby together to open it.`}
         {theyWrite && `${theirName} is writing you a note…`}
       </p>
     </div>

@@ -16,7 +16,7 @@ Most games have packs of prompts to pick from together, such as Food, Anime, Fes
 
 In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown of 3, 5 or 10 seconds fires both cameras at the same moment. If you both agree, you can take a single photo again. On the strip you choose a filter and a frame colour, and can both draw on it at once. Then you download it. In the lobby you can also choose a short clip of the moments before each photo, in most browsers. It's off until one of you turns it on and you both press **Ready** with it showing. It has no sound, a sign shows while it's filmed, and it stays on your own device.
 
-Games play short sounds, and the **Sounds** button turns them down or off. In Question cards you can save a card to keep it in your browser, and at the end leave each other a note, which opens once you are both back in the space.
+Games play short sounds, and the **Sounds** button turns them down or off. In Question cards you can save a card to keep it in your browser, and at the end leave each other a note, which opens once you are both back in the lobby.
 
 ## Run it
 

@@ -199,12 +199,12 @@ export function QuestionCards({ shared, camera, onLeave, onUnsaved }: GameProps)
             {saved > 0 && (
               <p>
                 You still have {saved === 1 ? 'a card' : `${saved} cards`} kept for later, until you go back to the
-                space.
+                lobby.
               </p>
             )}
             <div className="actions">
               <button type="button" className="button primary big" onClick={note.leave}>
-                Back to the space
+                Back to lobby
               </button>
               <button type="button" className="button big" onClick={() => say('resume')}>
                 Keep going
