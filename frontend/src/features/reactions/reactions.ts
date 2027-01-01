@@ -1,3 +1,6 @@
+/** Off until they have nicer pictures than emojis. `true` brings the buttons and their effects back. */
+export const REACTIONS_ON: boolean = false;
+
 /** The same kinds as the server passes on, in the order of their buttons. */
 export const REACTIONS = [
   { kind: 'hearts', label: 'Hearts', symbol: '❤️' },

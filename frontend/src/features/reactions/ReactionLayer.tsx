@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { SharedRoom } from '../room/useRoom';
-import { added, REACTIONS, SHOW_MS, type Floating } from './reactions';
+import { added, REACTIONS, REACTIONS_ON, SHOW_MS, type Floating } from './reactions';
 import './reactions.css';
 
 /** Where each piece goes across the picture (%), when it sets off (s) and how big it is. Mostly to the sides. */
@@ -48,6 +48,7 @@ export function ReactionLayer({ shared, from }: Props) {
     };
   }, [hearReactions, from]);
 
+  if (!REACTIONS_ON) return null;
   return (
     <div className="reaction-layer" aria-hidden="true">
       {floating.map(({ key, kind }) => {

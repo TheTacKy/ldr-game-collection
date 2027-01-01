@@ -28,10 +28,8 @@ it('switches its buttons off while it’s paused, unless there’s only somethin
   expect(draw({ looking: true })).not.toMatch(/<fieldset[^>]*disabled/);
   expect(draw({ looking: true })).toContain('Paused until Leo is back');
 });
-it('has nothing that needs two once the other person has gone for good', () => {
-  expect(draw({}, true)).toContain('Hearts');
+it('lets you look at how it ended once the other person has gone for good', () => {
   const over = draw({ over: true });
-  expect(over).not.toContain('Hearts');
   expect(over).not.toMatch(/<fieldset[^>]*disabled/);
   expect(over).toContain('You got 3 together');
 });

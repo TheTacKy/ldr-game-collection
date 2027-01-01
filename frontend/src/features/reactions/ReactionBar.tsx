@@ -1,9 +1,10 @@
 import type { SharedRoom } from '../room/useRoom';
-import { REACTIONS } from './reactions';
+import { REACTIONS, REACTIONS_ON } from './reactions';
 import './reactions.css';
 
 /** Six buttons that float something over your own picture, on both screens. */
 export function ReactionBar({ shared }: { shared: SharedRoom }) {
+  if (!REACTIONS_ON) return null;
   return (
     <div className="reaction-bar" role="group" aria-label="Reactions">
       {REACTIONS.map(({ kind, label, symbol }) => (
