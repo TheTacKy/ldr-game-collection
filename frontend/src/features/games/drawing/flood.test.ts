@@ -55,6 +55,6 @@ it('filling 1600×1000 stays quick', () => {
     expect(flood(pixels, 1600, 1000, 0, 0)[pixels.length - 1]).toBe(1);
     return performance.now() - from;
   });
-  // About 60 ms on its own. The best of a few with room to spare, as the computer may be busy.
-  expect(Math.min(...times)).toBeLessThan(400);
+  // About 60 ms on its own, over ten times that on a busy computer. This is here to catch a fill that takes seconds.
+  expect(Math.min(...times)).toBeLessThan(2000);
 });
