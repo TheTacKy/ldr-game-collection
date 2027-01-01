@@ -22,7 +22,8 @@
 }
 .space-side {
   display: grid;
-  align-content: center;
+  /* The buttons stay where they are when a status comes or goes above them. */
+  align-content: end;
   justify-items: start;
   gap: 6px;
   padding-left: 8px;
@@ -33,6 +34,16 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.3;
+}
+.space-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+.space-actions .button {
+  min-height: 44px;
+  padding: 0 16px;
 }
 .invite {
   width: min(100%, 360px);
