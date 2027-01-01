@@ -12,6 +12,7 @@ import { PersonTile } from '../room/PersonTile';
 import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useSecondsTo } from '../room/useSecondsTo';
+import { Countdown } from './Countdown';
 import { NoteDialog } from './NoteDialog';
 import { noteOn, statusLine } from './status';
 import { inside, toFloor } from './margins';
@@ -45,7 +46,8 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
   const myFace = useFaceUrl(face),
     theirFace = useFaceUrl(other && shared.faces[other.id]);
   const soon = news?.soon ?? null;
-  const seconds = useSecondsTo(soon && toLocal(soon.at));
+  // Never more than 3, though the two clocks only nearly agree.
+  const seconds = Math.min(3, useSecondsTo(soon && toLocal(soon.at)));
   const starting = spots.find((s) => s.id === soon?.game);
   useSoundOn(other?.here ? 'join' : null, news && !!other?.here);
   useTick(starting ? seconds : 0);
@@ -88,10 +90,8 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
           <PersonTile shared={shared} camera={camera} who="other" />
           <div className="space-side">
             <p className="space-status" role="status">
-              {starting
-                ? `${starting.name} starts in ${seconds}`
-                : statusLine(people, me, spots) ||
-                  (endedAlone && !other ? 'The other person left, so the game has ended.' : '')}
+              {statusLine(people, me, spots) ||
+                (endedAlone && !other ? 'The other person left, so the game has ended.' : '')}
             </p>
             <p className="hint">Click anywhere or use the arrow keys to walk. Stand on a game together to start it.</p>
             {news && !other && <InviteButton code={room.seat.code} />}
@@ -153,6 +153,7 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
           })}
         </div>
       </main>
+      <Countdown game={starting?.name} seconds={seconds} />
       {!!news?.notes.length && (
         <NoteDialog notes={news.notes} lost={shared.lost} onClose={() => send({ type: 'opened' })} />
       )}

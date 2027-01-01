@@ -1,0 +1,43 @@
+.countdown {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: var(--pad);
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 16px rgb(28 30 32 / 0.7);
+  /* Dark enough for white words over a white camera picture, and the page still shows. */
+  background: rgb(28 30 32 / 0.68);
+  pointer-events: none;
+}
+.countdown-game {
+  font-size: clamp(1.75rem, 6vmin, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.countdown-number {
+  font-size: clamp(10rem, 48vmin, 24rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.countdown-stop {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-number {
+    animation: countdown-pop 0.25s var(--ease);
+  }
+}
+@keyframes countdown-pop {
+  from {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
