@@ -25,10 +25,6 @@
   opacity: 0.6;
   cursor: progress;
 }
-.media-button.is-off {
-  color: var(--problem);
-  border-color: var(--problem);
-}
 .media-button svg {
   width: 22px;
   fill: none;
@@ -57,12 +53,6 @@
 }
 .person-video .media-button:hover:not(:disabled) {
   background: #000;
-}
-.person-video .media-button.is-off {
-  background: var(--problem);
-}
-.person-video .media-button.is-off:hover:not(:disabled) {
-  background: #7f1b1f;
 }
 .person-video .media-button svg {
   width: 20px;

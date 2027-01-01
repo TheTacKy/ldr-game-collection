@@ -13,7 +13,7 @@ const PROBLEMS: Partial<Record<MicState, string>> = {
 
 const SLASH = 'M4 4l16 16';
 
-/** Two small icons, red with a line through while they're off. On your own video, or in the bar of a page without one. */
+/** Two small icons, with a line through while they're off. On your own video, or in the bar of a page without one. */
 export function MediaButtons() {
   const media = useContext(Media);
   if (!media) return null;
@@ -28,7 +28,7 @@ export function MediaButtons() {
     <div className="media-buttons">
       <button
         type="button"
-        className={`media-button${micOn ? '' : ' is-off'}`}
+        className="media-button"
         aria-label={micLabel}
         title={micLabel}
         disabled={mic.state === 'starting'}
@@ -43,7 +43,7 @@ export function MediaButtons() {
       </button>
       <button
         type="button"
-        className={`media-button${cameraOn ? '' : ' is-off'}`}
+        className="media-button"
         aria-label={cameraLabel}
         title={cameraLabel}
         onMouseDown={keepKeyboard}
