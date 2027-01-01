@@ -27,8 +27,11 @@ export interface GameProps {
   isHost: boolean;
   /** The game has ended without this person, and is only open so that they can save what they made. */
   over: boolean;
-  /** Says whether there is something to lose, so that the game stays open if it ends. */
-  onUnsaved: (unsaved: boolean) => void;
+  /**
+   * Says what would be lost by leaving, as a sentence, or '' for nothing. The game also stays open for it when the
+   * other person goes, unless `stays` is false.
+   */
+  onUnsaved: (lost: string, stays?: boolean) => void;
   /** Goes back to the space, for both. */
   onLeave: () => void;
 }

@@ -21,7 +21,7 @@ interface Props {
   camera: Camera;
   cutout: CutoutHandle;
   onDone: (photos: Blob[]) => void;
-  /** The moments before each flash, if this browser can film them. */
+  /** The moments before each flash, if they chose that and this browser can film them. */
   onClip: (clip: Blob) => void;
   onStop: (notice?: string) => void;
   /** Every photo is taken. From now on nobody can stop it. */
@@ -65,7 +65,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onClip, onStop, o
     onFail: () => onStop('That photo didn’t save. Try again.'),
   });
 
-  useClip(start, canvasRef, total, onClip);
+  useClip(start, canvasRef, total, shared.lost, onClip);
 
   // Right after the flash, so that there's time to read the next idea and move.
   const next = Math.min(shots.length, total - 1),
@@ -103,6 +103,12 @@ export function Shoot({ start, shared, camera, cutout, onDone, onClip, onStop, o
           scene={sceneFor(start.scene, only ?? next, start.people)}
           people={start.people}
         >
+          {/* On both screens, whichever browsers can film. */}
+          {start.clip && !finishing && (
+            <p className="filming" role="status">
+              Filming a short clip, no sound
+            </p>
+          )}
           {count === 0 && !finishing && <div className="flash" />}
         </ScenePreview>
         {start.ideas.length > 0 && !finishing && (

@@ -1,4 +1,4 @@
-import { useCallback, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { LeaveToast } from '../../../shared/ui/LeaveToast';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
@@ -6,6 +6,7 @@ import { useGame } from '../frame/useGame';
 import { useTurnsSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
+import { asEnded, noteFinished } from './ended';
 import { MicNote } from './MicNote';
 import { useSpaceBar } from './spaceBar';
 import { clock, useClock } from './useClock';
@@ -15,7 +16,7 @@ interface Dealt {
   prompt: string;
   pack: string;
 }
-interface Done extends Dealt {
+export interface Done extends Dealt {
   performer: string;
   got: boolean;
 }
@@ -44,7 +45,8 @@ export interface TurnsState {
   canOops: boolean;
   /** What that one was. It isn’t the last where the time ran out on another since. */
   oopsPrompt: string | null;
-  history: Done[];
+  /** `got` is missing where that isn't certain. */
+  history: (Omit<Done, 'got'> & { got?: boolean })[];
   total: number | null;
   done: number;
   encore: boolean;
@@ -83,20 +85,33 @@ interface Props<State> extends GameProps {
 
 /** One has a secret prompt and the other guesses out loud. They add up one score together. */
 export function TurnsGame<State extends TurnsState>(props: Props<State>) {
-  const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar, atStake } = props;
-  const state = useGame<State>(shared);
+  const { shared, camera, onLeave, name, verb, how, ways, stage, memento, spaceBar, atStake, over } = props;
+  const live = useGame<State>(shared);
+  const finished = useRef<Done[]>([]);
+  useEffect(() => {
+    if (live) finished.current = noteFinished(finished.current, live);
+  }, [live]);
+  const state = useMemo(() => (live && over ? asEnded(live, finished.current) : live), [live, over]);
   /** The lengths picked here, by way. Whoever presses a way decides. */
   const [lengths, setLengths] = useState<Record<string, number>>({});
   /** The turn in which they asked to play again, while there's something to lose. */
   const [restarting, setRestarting] = useState<number | null>(null);
   const stay = useCallback(() => setRestarting(null), []);
-  const { me, play, news } = shared;
-  const { theirName, paused } = playersOf(news?.people ?? [], me);
+  const { play, news } = shared;
+  const now = playersOf(news?.people ?? [], shared.me);
+  // The other person may be gone by the time these are needed.
+  const [then] = useState(() => ({
+    me: shared.me,
+    myName: news?.people.find((p) => p.id === shared.me)?.name ?? '',
+    theirName: now.theirName,
+  }));
+  const { me, myName, theirName } = then;
+  const stopped = !over && (now.paused || shared.lost);
   const remaining = useClock(shared, state ?? { endsAt: null, left: 0 });
-  const guessed = !!spaceBar && state?.phase === 'play' && state.performer === me && !paused && !shared.lost;
+  const guessed = !!spaceBar && state?.phase === 'play' && state.performer === me && !stopped;
   useSpaceBar(guessed, state?.turn, () => play({ type: 'got', turn: state?.turn }));
-  useTurnsSounds(state, remaining);
-  const frame = { shared, camera, onLeave, title: name };
+  useTurnsSounds(over ? null : state, remaining);
+  const frame = { shared, camera, onLeave, over, title: name };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 
   const { phase, choice, way, performer, turn, offer, pack, hint, score, scores, last, history, total, done, encore } =
@@ -106,7 +121,6 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
   const each = state.clock === 'person';
   const mine = performer === me;
   const say = (type: string, more?: object) => play({ type, turn, ...more });
-  const myName = news?.people.find((p) => p.id === me)?.name ?? '';
   const nameIn = (prompt: string, by: string) => named(prompt, by === me ? theirName : myName);
   const canOops = state.canOops && last;
   const oopsName = canOops ? nameIn(state.oopsPrompt!, me) : '';
@@ -116,7 +130,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
     say(type);
   };
   const oopsButton = (
-    <button type="button" className="button small" onClick={sayAndLetGo('oops')}>
+    <button type="button" className="button small" disabled={stopped} onClick={sayAndLetGo('oops')}>
       Not that one
     </button>
   );
@@ -138,6 +152,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       status={status}
       busy={phase === 'play' || (phase === 'ready' && done > 0) || !!atStake}
       atStake={atStake}
+      looking={phase === 'over'}
       question={
         phase === 'over' &&
         atStake &&
@@ -146,7 +161,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
             title="Play again?"
             text={atStake}
             action="Play again"
-            disabled={paused || shared.lost}
+            disabled={stopped}
             onStay={stay}
             onLeave={() => {
               stay();
@@ -291,7 +306,7 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
             </p>
             {canOops && oopsButton}
           </div>
-          {stage(state, mine, paused || shared.lost)}
+          {stage(state, mine, stopped)}
           {mine && (
             <div className="actions">
               <button type="button" className="button primary" onClick={sayAndLetGo('got')}>
@@ -325,24 +340,27 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
                 {memento?.(state, i)}
                 <strong>{nameIn(was, by)}</strong>
                 <span className="game-note">
-                  {by === me ? 'You' : theirName} · {outcome(got)}
+                  {by === me ? 'You' : theirName} {got !== undefined && ` · ${outcome(got)}`}
                 </span>
               </li>
             ))}
           </ol>
           <div className="actions">
             {encore && (
-              <button type="button" className="button" onClick={() => play({ type: 'encore' })}>
+              <button type="button" className="button" disabled={stopped} onClick={() => play({ type: 'encore' })}>
                 Two more
               </button>
             )}
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => (atStake ? setRestarting(turn) : play({ type: 'again' }))}
-            >
-              Play again
-            </button>
+            {!over && (
+              <button
+                type="button"
+                className="button primary"
+                disabled={stopped}
+                onClick={() => (atStake ? setRestarting(turn) : play({ type: 'again' }))}
+              >
+                Play again
+              </button>
+            )}
           </div>
         </div>
       )}

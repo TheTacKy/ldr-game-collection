@@ -52,14 +52,14 @@ export interface CardsState {
 const MOST_KEPT = 10;
 
 /** One picks a card and answers first, then the other, and they swap for the next one. */
-export function QuestionCards({ shared, camera, onLeave }: GameProps) {
+export function QuestionCards({ shared, camera, onLeave, onUnsaved }: GameProps) {
   const state = useGame<CardsState>(shared);
   useCardsSounds(state);
   const { me, play, news } = shared;
   const [hearts, setHearts] = useState(loadSaved);
   const [listing, setListing] = useState(false);
   const { theirName } = playersOf(news?.people ?? [], me);
-  const note = useLastNote(state, shared, theirName, onLeave);
+  const note = useLastNote(state, shared, theirName, onLeave, onUnsaved);
   const frame = { shared, camera, onLeave: note.leave, title: 'Question cards' };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 

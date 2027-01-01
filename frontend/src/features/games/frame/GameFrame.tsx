@@ -20,16 +20,34 @@ interface Props extends Pick<GameProps, 'shared' | 'camera' | 'onLeave'> {
   atStake?: string;
   /** Another question, in the place of that one. */
   question?: ReactNode;
+  /** There's only something to look at, so its buttons work while it's paused. It switches off any that can't. */
+  looking?: boolean;
+  /** The other person has gone for good. */
+  over?: boolean;
   children: ReactNode;
 }
 
 /** Around every game except the photobooth: both people, what's happening, and the way back. */
 export function GameFrame(props: Props) {
-  const { shared, camera, onLeave, title, status, aside, underCameras, busy, atStake, question, children } = props;
+  const {
+    shared,
+    camera,
+    onLeave,
+    title,
+    status,
+    aside,
+    underCameras,
+    busy,
+    atStake,
+    question,
+    looking,
+    over,
+    children,
+  } = props;
   const [asking, setAsking] = useState(false);
   const stay = useCallback(() => setAsking(false), []);
   const { paused, other } = playersOf(shared.news?.people ?? [], shared.me);
-  const stopped = paused || shared.lost;
+  const stopped = !over && (paused || shared.lost);
   return (
     <div className="page game">
       <TopBar title={title} onBack={() => (busy ? setAsking(true) : onLeave())} />
@@ -43,14 +61,14 @@ export function GameFrame(props: Props) {
             {aside}
           </div>
           {/* Nothing can be pressed while it's paused, because the server wouldn't take it. */}
-          <fieldset className="game-play" disabled={stopped}>
+          <fieldset className="game-play" disabled={stopped && !looking}>
             {children}
           </fieldset>
         </div>
         <aside className="game-people" aria-label="Cameras">
           <PersonTile shared={shared} camera={camera} who="other" />
           <PersonTile shared={shared} camera={camera} who="me" />
-          <ReactionBar shared={shared} />
+          {!over && <ReactionBar shared={shared} />}
           {underCameras}
         </aside>
       </main>
@@ -58,7 +76,7 @@ export function GameFrame(props: Props) {
       {asking && (
         <LeaveToast
           title="Go back to the space?"
-          text={`You’ll both go back, and this game will end.${atStake ? ` ${atStake}` : ''}`}
+          text={over ? (atStake ?? '') : `You’ll both go back, and this game will end.${atStake ? ` ${atStake}` : ''}`}
           action="Go back"
           onStay={stay}
           onLeave={onLeave}

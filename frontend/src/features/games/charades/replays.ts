@@ -35,9 +35,6 @@ interface Take {
   onEnd?: () => void;
 }
 
-export const canRecord = () => typeof MediaRecorder !== 'undefined';
-export const extensionOf = (type: string) => (type.startsWith('video/mp4') ? 'mp4' : 'webm');
-
 /** Records the acting, and holds the clips in this page's memory and nowhere else until `clear`. */
 export class Replays {
   /** What's recording now. A recording can't lose its beginning, so a second one starts halfway through the first. */

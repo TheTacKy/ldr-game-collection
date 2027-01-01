@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { clipName, recordClip } from './clip';
+import { recordClip } from './clip';
 
 /** Two photos, five seconds apart, with a count of three. */
 const START = { at: 1000, every: 5000, count: 3 };
@@ -108,8 +108,4 @@ it('is still kept when the last photo is ready before the clip', async () => {
   run.abort();
   await vi.runAllTimersAsync();
   expect((await clip)?.size).toBe(4);
-});
-it('is named after what the browser made', () => {
-  expect(clipName(new Blob([], { type: 'video/mp4;codecs=avc1' }))).toBe('photobooth-clip.mp4');
-  expect(clipName(new Blob([], { type: 'video/webm;codecs=vp8' }))).toBe('photobooth-clip.webm');
 });

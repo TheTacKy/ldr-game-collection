@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { canRecord, extensionOf, MAX_CLIPS, Replays, type Clip } from './replays';
+import { MAX_CLIPS, Replays, type Clip } from './replays';
 
 /** Records nothing, but hands over what it has when it is stopped, a moment later, as a browser does. */
 class FakeRecorder {
@@ -210,14 +210,6 @@ it('plays on without a clip when the recorder can’t start', () => {
   vi.stubGlobal('MediaRecorder', class { constructor() { throw new Error('no'); } }); // prettier-ignore
   expect(() => act(0)).not.toThrow();
   expect(clips).toEqual([]);
-});
-it('knows whether this browser can record', () => {
-  expect(canRecord()).toBe(true);
-  vi.stubGlobal('MediaRecorder', undefined);
-  expect(canRecord()).toBe(false);
-});
-it('names the file after what is in it', () => {
-  expect([extensionOf('video/webm;codecs=vp8'), extensionOf('video/mp4')]).toEqual(['webm', 'mp4']);
 });
 it('makes no clip when no picture came, only the beginning of a file', () => {
   act(0);

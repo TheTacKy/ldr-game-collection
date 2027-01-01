@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { clipName } from '../../shoot/clip';
+import { clipName } from '../../../../../shared/lib/recording';
 
 /** The moments before each flash. It's only on this device. */
 export function Clip({ clip }: { clip: Blob }) {
@@ -14,7 +14,7 @@ export function Clip({ clip }: { clip: Blob }) {
   return (
     <section className="clip" aria-label="Clip of the moments before each photo">
       <video src={url} muted loop playsInline controls autoPlay={!still} />
-      <a className="button small" href={url} download={clipName(clip)}>
+      <a className="button small" href={url} download={clipName('photobooth', clip.type)}>
         Download clip
       </a>
     </section>

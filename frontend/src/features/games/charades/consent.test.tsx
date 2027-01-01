@@ -16,6 +16,7 @@ const PLAYING: Standing = {
   seen: true,
   done: 0,
   clips: 0,
+  over: false,
 };
 const now = (change: Partial<Standing> = {}) => consent({ ...PLAYING, ...change });
 const NOBODY = { mine: false, both: false, theyAsked: false, hear: false, waiting: false, ended: false };
@@ -121,4 +122,16 @@ it('says what makes clips go, also that reloading or leaving the page does', () 
     expect(words).toMatch(/stop.*play.*again.*go/);
     expect(words).toContain('Reloading or leaving the page loses yours.');
   }
+});
+it('says how much of a go a clip keeps, before anybody agrees and at the end', () => {
+  const clip = { index: 0, blob: new Blob(), url: '' };
+  for (const words of [draw({ said: NOBODY, acting: false }), draw({ acting: false, done: 1 }, true, [clip])])
+    expect(words).toContain('Each clip keeps the last 30 seconds');
+});
+it('stops recording and takes the sign down once the other person has gone for good', () => {
+  const waiting = { ...NOBODY, waiting: true };
+  for (const said of [PLAYING.said, waiting])
+    expect(now({ said, over: true })).toMatchObject({ record: false, sign: false });
+  // The clips stay.
+  expect(now({ over: true }).on).toBe(true);
 });

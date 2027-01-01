@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import { extensionOf, type Clip } from './replays';
+import { clipName } from '../../../shared/lib/recording';
+import type { Clip } from './replays';
 import type { ReplaysHandle } from './useReplays';
 
 interface ChoiceProps {
@@ -72,8 +73,8 @@ export function ReplayChoice({ replays, theirName, paused, lost, over, playing }
       ) : null}
       {mine && over && !!clips.length && (
         <p className="game-note">
-          Download any to keep. If either of you stops replays, plays again or goes back, they’re deleted for both.
-          Reloading or leaving the page loses yours.
+          Each clip keeps the last 30 seconds. Download any you like. If either of you stops replays, plays again or
+          goes back, they’re deleted for both. Reloading or leaving the page loses yours.
         </p>
       )}
       {!mine && !stopping && (
@@ -84,7 +85,7 @@ export function ReplayChoice({ replays, theirName, paused, lost, over, playing }
           <p className="game-note">
             {playing
               ? 'Only if you both say yes, and with no sound.'
-              : 'Only if you both say yes, and with no sound. Clips stay on your own devices until either of you stops replays, plays again or goes back. Reloading or leaving the page loses yours.'}
+              : 'Only if you both say yes, and with no sound. Each clip keeps the last 30 seconds. They stay on your own devices until either of you stops replays, plays again or goes back. Reloading or leaving the page loses yours.'}
           </p>
         </>
       )}
@@ -128,7 +129,7 @@ export function ReplayClip({ clip: { index, blob, url } }: { clip: Clip }) {
         <a
           className="button small"
           href={url}
-          download={`charades-${index + 1}.${extensionOf(blob.type)}`}
+          download={clipName('charades', blob.type, index + 1)}
           aria-label={`Download clip ${index + 1}`}
         >
           Download
