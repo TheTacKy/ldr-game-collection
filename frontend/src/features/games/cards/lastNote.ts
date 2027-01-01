@@ -6,6 +6,8 @@ export const writingMessage = (phase: CardsState['phase'], sent: boolean, draft:
   on: phase === 'over' && !sent && !!draft.trim(),
 });
 
+export const unsentNote = (sent: boolean, draft: string) => !sent && !!draft.trim();
+
 /** What to ask before going back, or null when no note would be lost. */
 export function askBefore(theirName: string, mine: boolean, theirs: boolean) {
   if (mine && theirs)

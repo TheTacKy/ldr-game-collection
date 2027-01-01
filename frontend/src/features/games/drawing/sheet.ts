@@ -38,6 +38,24 @@ export const captionOf = ({ prompt, by, from }: Drawing, nameOf: (id: string) =>
 export const worthKeeping = (drawings: readonly Drawing[]) =>
   drawings.filter((d) => d.strokes.length || d.from?.strokes.length);
 
+/** What the download button says, and why it may hold another number than the page shows. Null with none to keep. */
+export function downloadWords(drawings: readonly Drawing[], fresh: number) {
+  const kept = worthKeeping(drawings).length;
+  if (!kept) return null;
+  const from = drawings.length - fresh;
+  const earlier = worthKeeping(drawings.slice(0, from)).length,
+    blank = fresh - worthKeeping(drawings.slice(from)).length;
+  const notes = [
+    earlier === kept && (kept === 1 ? 'It’s from an earlier game.' : 'They’re from earlier games.'),
+    earlier > 0 && earlier < kept && `Includes ${earlier} from earlier games.`,
+    blank > 0 && 'Blank pages are left out.',
+  ];
+  return {
+    button: kept === 1 ? 'Download the drawing' : `Download all ${kept} drawings`,
+    note: notes.filter(Boolean).join(' '),
+  };
+}
+
 /** All the drawings on one picture, made on this device. `signal` stops one that's no longer wanted. */
 export async function composeSheet(
   drawings: readonly Drawing[],

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { keyTaken } from './keys';
 import { isSliding, whenSettled, type Direction } from './slide';
 
 const WHEEL = 60;
@@ -9,6 +10,16 @@ const PAUSE_MS = 200;
 function atEdge(direction: Direction) {
   const { scrollHeight } = document.documentElement;
   return direction === 'up' ? scrollY <= 0 : scrollY + innerHeight >= scrollHeight - 1;
+}
+
+type Press = Pick<KeyboardEvent, 'key' | 'repeat' | 'defaultPrevented' | 'target'>;
+
+/** Which way a key steps, if it does. `loose` is when nothing has the focus, so the arrows aren't wanted elsewhere. */
+export function stepOfKey(e: Press, loose: boolean): Direction | null {
+  if (e.repeat || e.defaultPrevented || keyTaken(e.key, e.target)) return null;
+  if (e.key === 'PageUp' || (loose && e.key === 'ArrowUp')) return 'up';
+  if (e.key === 'PageDown' || (loose && e.key === 'ArrowDown')) return 'down';
+  return null;
 }
 
 /**
@@ -76,10 +87,8 @@ export function useScrollSteps(onStep: (direction: Direction) => void) {
       if (allowed) ask(direction);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.defaultPrevented) return;
-      const loose = document.activeElement === document.body;
-      if (e.key === 'PageUp' || (loose && e.key === 'ArrowUp')) ask('up');
-      if (e.key === 'PageDown' || (loose && e.key === 'ArrowDown')) ask('down');
+      const direction = stepOfKey(e, document.activeElement === document.body);
+      if (direction) ask(direction);
     };
     addEventListener('wheel', onWheel, { passive: true });
     addEventListener('touchstart', onStart, { passive: true });

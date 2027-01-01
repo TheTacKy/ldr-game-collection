@@ -20,6 +20,15 @@ it('only arrow keys count, and typing in a field does not', () => {
   expect(press(field, 'keydown', 'ArrowLeft').defaultPrevented).toBe(false);
   expect(typing.down.size).toBe(0);
 });
+it('leaves the arrows to a slider, and to anything in an open panel', () => {
+  const slider = Object.assign(new EventTarget(), { tagName: 'INPUT', type: 'range' }),
+    button = Object.assign(new EventTarget(), { tagName: 'BUTTON', closest: () => ({}) });
+  for (const target of [slider, button]) {
+    const held = new HeldKeys(target);
+    expect(press(target, 'keydown', 'ArrowLeft').defaultPrevented).toBe(false);
+    expect(held.down.size).toBe(0);
+  }
+});
 it('letting go removes the key', () => {
   const page = new EventTarget(),
     held = new HeldKeys(page);

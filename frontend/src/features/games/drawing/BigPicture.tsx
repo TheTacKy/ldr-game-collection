@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialog } from '../../../shared/lib/useDialog';
+import { outcome } from '../turns/words';
 import { paintGently } from './gently';
 import { Painter } from './painter';
 import { creditOf, keyOf, painted } from './Picture';
@@ -87,7 +88,7 @@ function Dialog({ drawings, at, who, onShow, onClose }: Props) {
       <p id="drawing-big-caption" aria-live="polite">
         {prompt && <strong>{prompt} · </strong>}
         {creditOf(drawing, who)}
-        {got !== undefined && (got ? ' · got it' : ' · missed')}
+        {got !== undefined && ` · ${outcome(got)}`}
       </p>
       <div className="actions">
         <button type="button" className="button primary" onClick={watch}>

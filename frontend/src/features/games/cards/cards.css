@@ -12,8 +12,15 @@
   grid-template-columns: 1fr 1fr;
   gap: 20px;
 }
+/* In rows from the middle, so that one card on its own is under the middle of the words. */
 .card-pile {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+}
+.card-pile > .card-face {
+  width: calc(50% - 4px);
 }
 .card-face,
 .card-side {

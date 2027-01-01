@@ -24,6 +24,11 @@ export function Picture({ drawing, label }: { drawing: Drawing; label: string })
     const gone = new AbortController(),
       key = keyOf(steady),
       { strokes, from } = steady;
+    // Painted over by the picture, which can take a while behind one with many fills.
+    ctx.fillStyle = '#575d61';
+    ctx.font = '500 72px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Drawing…', PAGE.width / 2, PAGE.height / 2);
     drawSoon(async () => {
       shared ??= new Painter();
       if (await paintGently(shared, ctx, strokes, from?.strokes, gone.signal)) painted.set(key, canvas);

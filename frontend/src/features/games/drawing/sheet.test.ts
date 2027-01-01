@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { SQUIGGLE } from './strokes';
-import { captionOf, composeSheet, layoutOf, worthKeeping, type Drawing } from './sheet';
+import { captionOf, composeSheet, downloadWords, layoutOf, worthKeeping, type Drawing } from './sheet';
 
 const names = (id: string) => ({ a: 'Maya', b: 'Leo' })[id] ?? '';
 const strokes = [{ ...SQUIGGLE, points: [1, 1] }];
@@ -41,4 +41,25 @@ it('stops drawing when nobody wants the picture any more', async () => {
   stop.abort();
   await expect(sheet).rejects.toThrow('abort');
   expect(calls).not.toContain('arc');
+});
+const page = (strokes: number) => ({ prompt: null, by: 'a', strokes: Array(strokes).fill({}) });
+const full = page(1),
+  blank = page(0);
+
+it('says why the download holds another number than the page shows', () => {
+  expect(downloadWords([full, full], 2)).toEqual({ button: 'Download all 2 drawings', note: '' });
+  expect(downloadWords([full], 1)).toEqual({ button: 'Download the drawing', note: '' });
+  expect(downloadWords([full, full, blank, full], 2)).toEqual({
+    button: 'Download all 3 drawings',
+    note: 'Includes 2 from earlier games. Blank pages are left out.',
+  });
+  expect(downloadWords([full, blank], 2)).toEqual({
+    button: 'Download the drawing',
+    note: 'Blank pages are left out.',
+  });
+  expect(downloadWords([full, blank], 1)).toEqual({
+    button: 'Download the drawing',
+    note: 'It’s from an earlier game. Blank pages are left out.',
+  });
+  expect(downloadWords([blank, blank], 2)).toBeNull();
 });

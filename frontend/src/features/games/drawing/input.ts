@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { keyTaken } from '../../../shared/lib/keys';
 import { useLatest } from '../../../shared/lib/useLatest';
 import type { ToolChoice } from './useTools';
 
@@ -7,8 +8,8 @@ type Press = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'a
 const KEYS: Record<string, KeyAction> = { b: 'brush', f: 'fill', e: 'eraser', u: 'undo' };
 
 /** What a key does while drawing. With `only`, the other tools have no key. */
-export function keyOf(e: Press, typing: boolean, only?: readonly ToolChoice[]): KeyAction | null {
-  if (typing || e.altKey) return null;
+export function keyOf(e: Press, taken: boolean, only?: readonly ToolChoice[]): KeyAction | null {
+  if (taken || e.altKey) return null;
   const key = e.key.toLowerCase();
   if (!e.ctrlKey && !e.metaKey) {
     const action = KEYS[key] ?? null;
@@ -17,7 +18,6 @@ export function keyOf(e: Press, typing: boolean, only?: readonly ToolChoice[]): 
   if (key === 'z') return e.shiftKey ? 'redo' : 'undo';
   return key === 'y' ? 'redo' : null;
 }
-const TYPING = 'textarea, select, [contenteditable], input:not([type=radio], [type=checkbox], [type=range])';
 
 export function useKeys(on: boolean, act: (action: KeyAction) => void, drop: () => void, only?: readonly ToolChoice[]) {
   const latest = useLatest({ act, drop, only });
@@ -25,7 +25,7 @@ export function useKeys(on: boolean, act: (action: KeyAction) => void, drop: () 
     if (!on) return;
     const press = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return latest.current.drop();
-      const action = keyOf(e, e.target instanceof Element && e.target.matches(TYPING), latest.current.only);
+      const action = keyOf(e, keyTaken(e.key, e.target), latest.current.only);
       if (!action) return;
       e.preventDefault();
       latest.current.act(action);

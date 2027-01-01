@@ -14,9 +14,11 @@ interface Props {
   /** A CSS picture of what it goes from and to. */
   track: string;
   onMove: (to: number) => void;
+  /** Gives the keyboard back after a drag, or the slider would keep the tool keys. */
+  letGo?: boolean;
 }
 
-export function Slider({ name, value, label = name, says = value, min, max, step, at, track, onMove }: Props) {
+export function Slider({ name, value, label = name, says = value, min, max, step, at, track, onMove, letGo }: Props) {
   return (
     <label className="easel-slider">
       <span>
@@ -30,6 +32,7 @@ export function Slider({ name, value, label = name, says = value, min, max, step
         aria-valuetext={says}
         style={{ '--track': track } as CSSProperties}
         onChange={(e) => onMove(e.target.valueAsNumber)}
+        onPointerUp={letGo ? (e) => e.currentTarget.blur() : undefined}
       />
     </label>
   );

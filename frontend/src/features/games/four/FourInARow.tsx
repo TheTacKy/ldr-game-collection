@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { keyTaken } from '../../../shared/lib/keys';
 import { GameFrame } from '../frame/GameFrame';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
@@ -40,10 +41,10 @@ export function FourInARow({ shared, camera, onLeave }: GameProps) {
 
   useEffect(() => {
     if (!state) return;
-    // From anywhere on the page, except from under the question about leaving.
+    // From anywhere on the page, except where the key is for something else.
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as Element;
-      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || target.closest('[role="alertdialog"]')) return;
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || keyTaken(e.key, target)) return;
       const buttons = [...(grid.current?.querySelectorAll('button') ?? [])];
       const from = buttons.indexOf(target as HTMLButtonElement);
       const column = columnForKey(e.key, from < 0 ? null : from, state.columns);
