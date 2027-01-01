@@ -1,6 +1,5 @@
 import type { CSSProperties, MouseEvent } from 'react';
 import { useSoundOn, useTick } from '../../shared/lib/sounds';
-import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import { TopBar } from '../../shared/ui/TopBar';
 import type { Camera } from '../camera/useCamera';
 import { useFaceUrl } from '../avatar/useFaceUrl';
@@ -13,7 +12,7 @@ import type { Point, Room, Spot } from '../room/room';
 import type { SharedRoom } from '../room/useRoom';
 import { useSecondsTo } from '../room/useSecondsTo';
 import { NoteDialog } from './NoteDialog';
-import { noteOn, statusLine } from './status';
+import { noteOn, statusLine, waitingLine } from './status';
 import { inside, toFloor } from './margins';
 import { useMargins } from './useMargins';
 import { useWalk } from './useWalk';
@@ -93,16 +92,11 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
                 : statusLine(people, me, spots) ||
                   (endedAlone && !other ? 'The other person left, so the game has ended.' : '')}
             </p>
-            <p className="hint">Click anywhere or use the arrow keys to walk. Stand on a game together to start it.</p>
+            <p className="sr-only" role="status">
+              {waitingLine(people, me, spots)}
+            </p>
             {news && !other && <InviteButton code={room.seat.code} />}
             {other && <ReactionBar shared={shared} />}
-            {room.host && other && (
-              <ConfirmButton
-                label={`Remove ${other.name}`}
-                confirm="Remove from the room?"
-                onConfirm={() => send({ type: 'remove', id: other.id })}
-              />
-            )}
           </div>
         </div>
         <div
