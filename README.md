@@ -14,7 +14,9 @@ An avatar is drawn from parts you pick, or wears a cut-out of your own face, wit
 
 Most games have packs of prompts to pick from together, such as Food, Anime, Festivals or Growing up. The more personal ones only join in once you have both ticked them. Prompts you haven't had yet come up more often, and an account remembers which those are.
 
-In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown of 3, 5 or 10 seconds fires both cameras at the same moment. If you both agree, you can take a single photo again. On the strip you choose a filter and a frame colour, and can both draw on it at once. Then you download it, and most browsers also make a short clip of the moments before each photo, which stays on your own device.
+In the photobooth you appear next to each other in one live picture, in one of your real rooms, on a plain colour, or side by side. One countdown of 3, 5 or 10 seconds fires both cameras at the same moment. If you both agree, you can take a single photo again. On the strip you choose a filter and a frame colour, and can both draw on it at once. Then you download it. In the lobby you can also choose a short clip of the moments before each photo, in most browsers. It's off until one of you turns it on and you both press **Ready** with it showing. It has no sound, a sign shows while it's filmed, and it stays on your own device.
+
+In the space and in every game you can send each other reactions, such as hearts or confetti. Games play short sounds, and the **Sounds** button turns them down or off. In Question cards you can save a card to keep it in your browser, and at the end leave each other a note, which opens once you are both back in the space.
 
 ## Run it
 
@@ -67,7 +69,8 @@ Rooms live in memory, so a restart closes them. If a connection drops, that pers
 
 1. On the server, write a class that implements `Game` from `src/games/game.ts`. It gets a `Table`, which is all it can see of the room. Leave anything one person mustn't know out of `stateFor`. `src/games/fakeTable.ts` stands in for a room in tests.
 2. Give the game its `open` function in `src/games/list.ts`. Its spot in the space then works.
-3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. If the game makes something worth keeping, call `onUnsaved(true)`, so that it stays open when the other person leaves. `useGame` in `games/frame/` gives the component the game's state, and `GameFrame` goes around it.
+3. On the website, write a component that takes `GameProps`, and add it to `src/features/games/screens.ts` under the same id. If the game makes something worth keeping, call `onUnsaved` with a sentence about what would be lost, so that it stays open when the other person leaves, and `useLeaveWarning`, so that the browser asks before a reload. Its sounds go in `games/gameSounds.ts`. `useGame` in `games/frame/` gives the component the game's state, and `GameFrame` goes around it.
+4. Add the messages its buttons send to `TYPES` in `backend/src/rooms/chaos.ts`. That test presses everything in every game, and fails for one that isn't listed.
 
 ### Adding a part or an accessory to the avatars
 
@@ -80,7 +83,7 @@ Add it to `OPTIONS` in `frontend/src/features/avatar/look.ts`, draw it in `peopl
 - Rooms only pass on how somebody looks. The picture of a face goes directly from one browser to the other.
 - Deleting a face, or an account, removes its rows and overwrites them in the file. Copies you made of the file yourself still have them.
 
-Live video and photos go directly between the people in the room and are never uploaded. Charades only records replays once both people have said yes, without sound, and each browser holds its clips in memory until either person stops replays, plays again or goes back, which deletes them for both. Reloading or leaving the page loses your own. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
+Live video and photos go directly between the people in the room and are never uploaded. Charades only records replays once both people have said yes, without sound, and each browser holds its clips in memory until either person stops replays, plays again or goes back, which deletes them for both. Reloading or leaving the page loses your own. The photobooth films its clip in the same way, and only when both were ready with it turned on. The background cut-out also runs on your device, using [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and its selfie segmentation model (Apache 2.0).
 
 ## Room codes
 
