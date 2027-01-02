@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { IdeasDialog } from '../ideas/IdeasDialog';
-import { ideaSummary } from '../ideas/summary';
 import type { Booth } from '../messages';
 import { BackgroundPicker } from '../scene/BackgroundPicker';
 import { Movers } from '../scene/Movers';
@@ -34,7 +32,6 @@ interface Props {
 export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, notice, onReady, onUp, onLeave }: Props) {
   const { news, people, me, links } = shared;
   const whoIsReady = booth?.ready ?? [];
-  const [choosing, setChoosing] = useState(false);
   const [able] = useState(canRecord);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layers = arrange(scene, people),
@@ -86,16 +83,6 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
             canCut={cutout.state !== 'failed'}
             onChange={onScene}
           />
-          <div className="inspiration">
-            {booth && (
-              <>
-                <button type="button" className="button small" onClick={() => setChoosing(true)}>
-                  Photo ideas
-                </button>
-                <p aria-live="polite">{ideaSummary(booth.prompts, booth.choice)}</p>
-              </>
-            )}
-          </div>
           {booth && (
             <TimerPicker seconds={booth.timer} onChange={(seconds) => shared.play({ type: 'timer', seconds })} />
           )}
@@ -116,14 +103,6 @@ export function Lobby({ title, booth, shared, camera, cutout, scene, onScene, no
           </div>
         </div>
       </main>
-      {booth && choosing && (
-        <IdeasDialog
-          choice={booth.choice}
-          prompts={booth.prompts}
-          play={shared.play}
-          onClose={() => setChoosing(false)}
-        />
-      )}
     </div>
   );
 }

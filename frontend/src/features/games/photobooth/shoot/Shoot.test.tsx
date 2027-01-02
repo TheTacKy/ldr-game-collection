@@ -18,7 +18,6 @@ const draw = (clip: boolean) => {
     scene: { background: 'apart', room: null, places: {} },
     strip: { layout: '1x1', title: true, date: true },
     people: ['a', 'b'],
-    ideas: [],
   } satisfies Start;
   return renderToString(
     <Shoot

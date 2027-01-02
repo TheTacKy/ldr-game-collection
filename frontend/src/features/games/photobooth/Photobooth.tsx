@@ -171,13 +171,11 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         type: 'ready',
         ready,
         round: booth?.round,
-        picked: booth?.choice.picked,
-        prompts: booth?.prompts,
         timer: booth?.timer,
         clip: booth?.clip,
       });
     },
-    [play, booth?.round, booth?.choice.picked, booth?.prompts, booth?.timer, booth?.clip],
+    [play, booth?.round, booth?.timer, booth?.clip],
   );
   const stopShoot = useCallback(
     (why = '') => {
@@ -313,8 +311,6 @@ export function Photobooth({ shared, camera, title, isHost, over, onUnsaved, onL
         <Pick
           {...strips}
           {...reactions}
-          halves={booth?.halves ?? []}
-          nameOf={nameFor}
           onLayout={({ id }) => (book.hasMarks && id !== book.sheet ? setOtherLayout(id) : chooseLayout(id))}
           onPick={(next) => choose(next, strip.layout)}
           onDone={() => go('down', 'result')}

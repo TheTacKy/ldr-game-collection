@@ -67,9 +67,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onClip, onStop, o
 
   useClip(start, canvasRef, total, shared.lost, onClip);
 
-  // Right after the flash, so that there's time to read the next idea and move.
-  const next = Math.min(shots.length, total - 1),
-    idea = shots.length < total ? start.ideas[next] : undefined;
+  const next = Math.min(shots.length, total - 1);
 
   // Once the last photo is taken, nothing here can spoil it.
   const spoiled = !finishing && (camera.state !== 'ready' || !!shared.ending);
@@ -94,7 +92,7 @@ export function Shoot({ start, shared, camera, cutout, onDone, onClip, onStop, o
   return (
     <div className="page booth is-shooting">
       <TopBar title="Photobooth" onBack={onLeave} />
-      <main className={`booth-main${start.ideas.length ? ' has-ideas' : ''}`}>
+      <main className="booth-main">
         <ScenePreview
           canvasRef={canvasRef}
           camera={camera}
@@ -111,16 +109,6 @@ export function Shoot({ start, shared, camera, cutout, onDone, onClip, onStop, o
           )}
           {count === 0 && !finishing && <div className="flash" />}
         </ScenePreview>
-        {start.ideas.length > 0 && !finishing && (
-          <div className="idea" aria-live="polite">
-            {idea && (
-              <p key={next}>
-                {idea.text}
-                {idea.half && <span>Just for you. The other one has a different idea</span>}
-              </p>
-            )}
-          </div>
-        )}
         <div className="counter" role="timer" aria-live="assertive">
           {finishing ? (
             <p role="status">{only === null ? 'Putting your photos together…' : 'Putting your photo together…'}</p>

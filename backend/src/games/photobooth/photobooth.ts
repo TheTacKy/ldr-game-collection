@@ -1,6 +1,5 @@
 import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
 import { Doodles } from './doodles.js';
-import { Ideas } from './ideas.js';
 import {
   isFilter,
   isFrame,
@@ -19,8 +18,6 @@ import { Retake } from './retake.js';
 export const START_DELAY_MS = 2000;
 /** After each count, a moment to see the flash. */
 const FLASH_MS = 1200;
-/** A second more when there's an idea to read, and to get into position for. */
-const IDEA_MS = 1000;
 /** From one photo to the next, with a count of three. */
 export const EVERY_MS = 3000 + FLASH_MS;
 /** A little longer than a device waits for the other's photo. */
@@ -47,7 +44,6 @@ export class Photobooth implements Game {
   private fresh = true;
   /** Whether either of them may have photos to lose. */
   private taken = false;
-  private ideas: Ideas;
   /** The latest whole set: when it was taken, and how. No photos means there isn't one. */
   private shoot = {
     at: 0,
@@ -60,7 +56,6 @@ export class Photobooth implements Game {
   };
   private retake: Retake;
   private doodles = new Doodles();
-  private cancel: (() => void) | null = null;
   /** The strip's colour, what is done to its photos, and their own words on it. */
   private frame = 'white';
   private filter = 'none';
@@ -69,13 +64,12 @@ export class Photobooth implements Game {
   private lineBy: string | null = null;
 
   constructor(private table: Table) {
-    this.ideas = new Ideas(table);
     this.retake = new Retake(table);
     this.round = this.set = table.visit * ROUNDS_PER_VISIT;
   }
 
-  stateFor(id: string) {
-    const { strip, scene, round, set, timer, clip, picked, fresh, taken, frame, line, lineBy, ideas, retake } = this;
+  stateFor() {
+    const { strip, scene, round, set, timer, clip, picked, fresh, taken, frame, line, lineBy, retake } = this;
     return {
       type: 'booth',
       strip,
@@ -92,20 +86,12 @@ export class Photobooth implements Game {
       filter: this.filter,
       line,
       lineBy,
-      prompts: ideas.on,
-      choice: ideas.choice.stateFor(id),
-      // The secrets here: the other's cue is only sent once that photo has been taken.
-      halves: ideas.halves(this.photosTaken()),
       retake: retake.asked,
       retaken: retake.kept,
       // What each of them drew on the strip, and the layout it was drawn on.
       doodles: this.doodles.all,
       sheet: this.doodles.sheet,
     };
-  }
-  private photosTaken() {
-    const { at, every, photos } = this.shoot;
-    return Math.min(photos, Math.max(0, Math.floor((this.table.now() - at) / every)));
   }
 
   /** Whether the last photo of the set has been taken. */
@@ -126,12 +112,9 @@ export class Photobooth implements Game {
     }
     this.tellEveryone();
   }
-  /** The photos that were left won't be taken, so what they were about stays secret. */
+  /** Part of a set doesn't count as one. */
   private stopped() {
-    if (!this.isWhole()) {
-      this.ideas.forget();
-      this.shoot.photos = 0;
-    }
+    if (!this.isWhole()) this.shoot.photos = 0;
   }
   /** Both keep the old photo. */
   private stopRetake() {
@@ -148,14 +131,8 @@ export class Photobooth implements Game {
         // A late "ready" from the round that just started must not count towards the next one.
         if (message.round !== this.round) return;
         if (message.ready !== true) this.ready.delete(from);
-        // Nor may anybody be ready for ideas, a timer or a clip they haven't seen.
-        else if (
-          message.picked === this.ideas.choice.picked &&
-          message.prompts === this.ideas.on &&
-          message.timer === this.timer &&
-          message.clip === this.clip
-        )
-          this.ready.add(from);
+        // Nor may anybody be ready for a timer or a clip they haven't seen.
+        else if (message.timer === this.timer && message.clip === this.clip) this.ready.add(from);
         else return;
         this.tellEveryone();
         return this.startIfReady();
@@ -179,18 +156,6 @@ export class Photobooth implements Game {
         if (Object.keys(rest).length) table.send(from, { type: 'scene', change: rest });
         return table.sendOthers(from, { type: 'scene', change });
       }
-      case 'pack': {
-        const { choice } = this.ideas,
-          before = choice.picked;
-        if (!choice.receive(from, message)) return;
-        if (choice.picked !== before) this.ready.clear();
-        return this.tellEveryone();
-      }
-      case 'prompts':
-        if (typeof message.on !== 'boolean' || message.on === this.ideas.on) return;
-        this.ideas.on = message.on;
-        this.ready.clear();
-        return this.tellEveryone();
       case 'timer':
         if (!isTimer(message.seconds) || message.seconds === this.timer) return;
         this.timer = message.seconds;
@@ -268,41 +233,33 @@ export class Photobooth implements Game {
     this.taken = true;
     this.retake.end();
     this.doodles.start(people, this.strip.layout);
-    const { table, strip, ideas } = this;
-    const photos = photosFor(strip.layout),
-      pace = this.pace(ideas.on);
-    ideas.deal(photos, people);
+    const { strip } = this,
+      photos = photosFor(strip.layout),
+      pace = this.pace();
     // The scene may be changed before one of these is taken again.
     this.shoot = { ...pace, photos, scene: structuredClone(this.scene), strip, people };
     this.start(null, pace);
-    // Once the last one is taken, they can both read every half.
-    this.cancel?.();
-    this.cancel = table.later(START_DELAY_MS + photos * pace.every, () => this.tellEveryone());
   }
-  /** The same people, scene and idea as before. The rest of the set isn't touched. */
+  /** The same people and scene as before. The rest of the set isn't touched. */
   private startRetake(index: number) {
     this.round++;
-    const pace = this.pace(this.ideas.forPerson(this.shoot.people[0]!).length > 0);
+    const pace = this.pace();
     this.retake.begin(START_DELAY_MS + pace.every + RETAKE_LIMIT_MS, () => this.stopRetake());
     this.start(index, pace);
   }
-  private pace(hasIdeas: boolean) {
+  private pace() {
     const { timer: count, table } = this;
-    return { at: table.now() + START_DELAY_MS, every: count * 1000 + FLASH_MS + (hasIdeas ? IDEA_MS : 0), count };
+    return { at: table.now() + START_DELAY_MS, every: count * 1000 + FLASH_MS, count };
   }
   /** Sends both off to take the whole set, or `only` one of it. */
   private start(only: number | null, pace: ReturnType<Photobooth['pace']>) {
-    const { table, round, ideas } = this,
+    const { table, round } = this,
       { scene, strip, people } = this.shoot,
       // One photo on its own is never filmed.
       clip = only === null && this.clip;
     this.ready.clear();
     this.tellEveryone();
-    for (const id of people) {
-      const all = ideas.forPerson(id);
-      const mine = only === null ? all : all.slice(only, only + 1);
-      table.send(id, { type: 'start', round, only, ...pace, clip, scene, strip, people, ideas: mine });
-    }
+    for (const id of people) table.send(id, { type: 'start', round, only, ...pace, clip, scene, strip, people });
   }
 
   private tellEveryone() {

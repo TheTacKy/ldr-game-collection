@@ -1,7 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { ConfirmButton } from '../../../../../shared/ui/ConfirmButton';
-import { HalvesDialog } from '../../ideas/HalvesDialog';
-import type { Half } from '../../messages';
 import { LayoutPicker } from '../LayoutPicker';
 import { Strip, stripRatio } from '../Strip';
 import { TopBar } from '../../../../../shared/ui/TopBar';
@@ -16,9 +14,6 @@ interface Props {
   layout: Layout;
   frame: Frame;
   caption: string[];
-  /** What they were each acting out, where that differed. */
-  halves: Half[];
-  nameOf: (id: string) => string;
   /** Something to know about the room, or nothing. */
   note: string;
   onLayout: (layout: Layout) => void;
@@ -36,9 +31,8 @@ interface Props {
 }
 
 export function Pick(props: Props) {
-  const { photos, picks, layout, frame, caption, note, halves, nameOf } = props;
+  const { photos, picks, layout, frame, caption, note } = props;
   const { onLayout, onPick, onDone, onRetake, onRetakeOne, noRetake, onLeave } = props;
-  const [reading, setReading] = useState(false);
   const left = layout.slots - picks.length;
   return (
     <div className="page pick">
@@ -47,11 +41,6 @@ export function Pick(props: Props) {
         <section className="pick-choose" aria-labelledby="pick-title">
           <div className="pick-top">
             <h1 id="pick-title">Pick {inWords(layout.slots)}</h1>
-            {halves.length > 0 && (
-              <button type="button" className="button" onClick={() => setReading(true)}>
-                See both ideas
-              </button>
-            )}
           </div>
           <ul
             className="contact"
@@ -126,7 +115,6 @@ export function Pick(props: Props) {
           {props.reactionBar}
         </section>
       </main>
-      {reading && <HalvesDialog halves={halves} nameOf={nameOf} onClose={() => setReading(false)} />}
     </div>
   );
 }

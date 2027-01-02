@@ -33,17 +33,6 @@
     padding: 3px 0;
   }
 }
-.inspiration {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 48px;
-  font-weight: 650;
-  line-height: 1.25;
-}
-.inspiration .button {
-  flex: none;
-}
 .timer {
   align-items: center;
   font-weight: 650;

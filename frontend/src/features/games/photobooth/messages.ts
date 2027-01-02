@@ -1,5 +1,4 @@
 import type { Sketch, StrokeMessage } from '../drawing/strokes';
-import type { ChoiceState } from '../packs/PackPicker';
 import type { Filter } from './strip/filters';
 import type { Scene, SceneChange } from './scene/scene';
 
@@ -34,12 +33,6 @@ export interface Booth {
   /** Their own words on the strip, and who wrote them. */
   line: string;
   lineBy: string | null;
-  /** Whether they want an idea for every photo. */
-  prompts: boolean;
-  /** Which packs those come from. */
-  choice: ChoiceState;
-  /** Both cues of the photos that had a different one each, once they've been taken. */
-  halves: Half[];
   /** The photo one of them would like to take again, until the other has answered. */
   retake: { index: number; by: string } | null;
   /** The round of the last photo taken again that both of them have. */
@@ -51,17 +44,6 @@ export interface Booth {
 export type StripStyle = Pick<Booth, 'frame' | 'filter' | 'line' | 'lineBy'>;
 /** One change to it. */
 export type StyleChange = { frame: string } | { filter: Filter } | { line: string };
-export interface Half {
-  photo: number;
-  /** By person. */
-  cues: Record<string, string>;
-}
-/** What to act out in one photo. */
-export interface Idea {
-  text: string;
-  /** The other person has a different one, which this device isn't told yet. */
-  half: boolean;
-}
 /** Everything needed to take one set of photos in step with everybody else. */
 export interface Start {
   round: number;
@@ -77,8 +59,6 @@ export interface Start {
   scene: Scene;
   strip: StripChoice;
   people: string[];
-  /** One for each photo about to be taken, or none at all. */
-  ideas: Idea[];
 }
 export interface Picks {
   from: string;

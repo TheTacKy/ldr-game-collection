@@ -4,11 +4,8 @@ import { fakeTable } from '../fakeTable.js';
 import type { Player } from '../game.js';
 import { EVERY_MS, Photobooth, START_DELAY_MS } from './photobooth.js';
 import { pageFor } from './doodles.js';
-import { HALVES } from './packs/halves.js';
 
 const NOW = 5000;
-/** A second more when there's an idea to read. */
-const WITH_IDEAS_MS = EVERY_MS + 1000;
 /** Two people at a table that records what each of them is sent. */
 function setUp({ visit = 1, random }: { visit?: number; random?: () => number } = {}) {
   let players: Player[] | null = null;
@@ -16,15 +13,14 @@ function setUp({ visit = 1, random }: { visit?: number; random?: () => number } 
   const table = { ...fake.table, players: () => players ?? fake.table.players() };
   fake.pass(NOW);
   const game = new Photobooth(table);
-  const state = (id = 'a') => game.stateFor(id) as Record<string, any>;
+  const state = (_id = 'a') => game.stateFor() as Record<string, any>;
   const ready = (id: string, round = visit * 1000) => {
-    const { choice, prompts, timer, clip } = state(id);
-    game.receive(id, { type: 'ready', ready: true, round, picked: choice.picked, prompts, timer, clip });
+    const { timer, clip } = state();
+    game.receive(id, { type: 'ready', ready: true, round, timer, clip });
   };
   const both = () => ['a', 'b'].forEach((id) => ready(id, state().round));
-  const tick = (id: string, on = true, from = 'a') => game.receive(from, { type: 'pack', id, on });
   const { sent, last, pass, here } = fake;
-  return { game, sent, last, ready, both, tick, state, pass, here, seat: (next: Player[]) => (players = next) };
+  return { game, sent, last, ready, both, state, pass, here, seat: (next: Player[]) => (players = next) };
 }
 
 test('photos start together once both are ready, and never with one person', () => {
@@ -147,130 +143,6 @@ test('they can stand side by side instead of in one scene', () => {
   game.receive('b', { type: 'scene', change: { background: 'apart' } });
   assert.equal(state().scene.background, 'apart');
 });
-test('there is an idea for every photo, none twice, and the spare ones have theirs too', () => {
-  for (const [layout, photos] of [
-    ['1x1', 3],
-    ['1x4', 6],
-    ['3x3', 11],
-  ] as const) {
-    const { game, last, both } = setUp();
-    game.receive('a', { type: 'strip', strip: { layout } });
-    both();
-    const { ideas, every } = last('a', 'start')!;
-    assert.deepEqual(
-      [ideas.length, new Set(ideas.map((i: any) => i.text)).size, every],
-      [photos, photos, WITH_IDEAS_MS],
-    );
-    assert.ok(ideas.every((i: any) => i.half === false));
-    assert.deepEqual(last('b', 'start')!.ideas, ideas);
-  }
-});
-test('they can do without ideas, at the old pace', () => {
-  const { game, last, both, state } = setUp();
-  game.receive('b', { type: 'prompts', on: false });
-  assert.equal(state().prompts, false);
-  both();
-  assert.deepEqual([last('a', 'start')!.ideas, last('a', 'start')!.every], [[], EVERY_MS]);
-});
-test('nobody is ready for ideas they haven’t seen', () => {
-  const { game, ready, tick, state, last } = setUp();
-  const { picked } = state().choice;
-  ready('a');
-  tick('anime', true, 'b');
-  assert.deepEqual(state().ready, []);
-  game.receive('a', { type: 'ready', ready: true, round: 1000, picked, prompts: true, timer: 3, clip: false });
-  assert.deepEqual(state().ready, []);
-  ready('a');
-  game.receive('b', { type: 'prompts', on: false });
-  assert.deepEqual(state().ready, []);
-  game.receive('a', {
-    type: 'ready',
-    ready: true,
-    round: 1000,
-    picked: state().choice.picked,
-    prompts: true,
-    timer: 3,
-    clip: false,
-  });
-  assert.deepEqual(state().ready, []);
-  assert.equal(last('a', 'start'), undefined);
-});
-test('a personal pack joins in only once both have ticked it, and nothing shows before that', () => {
-  const { ready, tick, state } = setUp();
-  ready('b');
-  const before = JSON.stringify(state('b'));
-  tick('closer', true, 'a');
-  assert.equal(JSON.stringify(state('b')), before);
-  assert.ok(state('a').choice.ticked.includes('closer'));
-  tick('closer', true, 'b');
-  assert.ok(state('b').choice.picked.includes('closer'));
-});
-test('two halves: nobody gets the other’s cue before that photo has been taken', () => {
-  for (const random of [() => 0, () => 0.9]) {
-    const { game, sent, last, tick, both, pass, state } = setUp({ random });
-    tick('halves');
-    tick('mix', false);
-    both();
-    const mine = last('a', 'start')!.ideas,
-      theirs = last('b', 'start')!.ideas;
-    assert.ok(mine.every((i: any) => i.half));
-    const cues = mine.map((_: unknown, i: number) => HALVES.items.find((h) => h.cues.includes(mine[i].text))!.cues);
-    cues.forEach((pair: string[], i: number) =>
-      assert.deepEqual(new Set([mine[i].text, theirs[i].text]), new Set(pair)),
-    );
-    /** Whether anything `who` was ever sent, or would be now, has this in it. */
-    const knows = (who: string, text: string) =>
-      JSON.stringify([sent.filter((m) => m.to === who), game.stateFor(who)]).includes(text);
-    pass(START_DELAY_MS);
-    for (let photo = 0; photo < mine.length; photo++) {
-      // Anything can make the server send everything again.
-      game.receive('b', { type: 'frame', frame: 'slate' });
-      for (let later = photo; later < mine.length; later++) {
-        assert.ok(!knows('a', theirs[later].text));
-        assert.ok(!knows('b', mine[later].text));
-      }
-      pass(WITH_IDEAS_MS);
-      assert.deepEqual(state().halves[photo], { photo, cues: { a: mine[photo].text, b: theirs[photo].text } });
-    }
-    assert.equal(last('a', 'booth')!.halves.length, mine.length); // Sent without anybody asking.
-  }
-});
-test('photos that were stopped never give their secret cues away', () => {
-  for (const how of ['stop', 'away'] as const) {
-    const { game, tick, both, pass, state, here, last } = setUp();
-    tick('halves');
-    tick('mix', false);
-    both();
-    pass(START_DELAY_MS + WITH_IDEAS_MS);
-    if (how === 'stop') game.receive('b', { type: 'stop', round: 1001 });
-    else here(game, 'b', false);
-    pass(60_000);
-    assert.deepEqual([state().halves, last('a', 'booth')!.halves], [[], []]);
-  }
-});
-test('cues stay readable after the photos, also when somebody drops out then', () => {
-  const { game, tick, both, pass, state, here } = setUp();
-  tick('halves');
-  tick('mix', false);
-  both();
-  pass(60_000);
-  here(game, 'b', false);
-  assert.equal(state().halves.length, 6);
-});
-test('a drop just after the last photo keeps the ideas with the set', () => {
-  const { game, tick, both, pass, state, here, last } = setUp();
-  tick('halves');
-  tick('mix', false);
-  both();
-  const { at, every, count } = last('a', 'start')!;
-  pass(at - NOW + 5 * every + count * 1000 + 500);
-  here(game, 'b', false);
-  here(game, 'b', true);
-  pass(60_000);
-  assert.equal(state().halves.length, 6);
-  for (const id of ['a', 'b']) game.receive(id, { type: 'retakeOne', round: 1001, index: 2 });
-  assert.equal(last('a', 'start')!.ideas.length, 1);
-});
 test('both share the frame and a line of their own, and the last change wins', () => {
   const { game, last, state } = setUp();
   assert.deepEqual([state().frame, state().line, state().lineBy], ['white', '', null]);
@@ -330,8 +202,8 @@ test('a clip is only filmed once it was chosen and both were ready with it showi
   game.receive('b', { type: 'clip', on: true });
   for (const id of ['a', 'b']) assert.deepEqual([last(id, 'booth')!.clip, last(id, 'booth')!.ready], [true, []]);
   // Pressed just before the change arrived, or by a page that says nothing about it.
-  const { choice, prompts, timer } = state();
-  const late = { type: 'ready', ready: true, round: 1000, picked: choice.picked, prompts, timer };
+  const { timer } = state();
+  const late = { type: 'ready', ready: true, round: 1000, timer };
   for (const clip of [false, undefined, null, 1, 'true']) game.receive('a', { ...late, clip });
   assert.deepEqual(state().ready, []);
   ready('a');
@@ -361,21 +233,18 @@ test('a change to the clip counts for the next set, and one photo taken again is
   assert.equal(last('b', 'start')!.clip, false);
 });
 test('the timer sets the time between photos', () => {
-  for (const [seconds, plain, withIdeas] of [
-    [3, 4200, 5200],
-    [5, 6200, 7200],
-    [10, 11200, 12200],
-  ] as const)
-    for (const on of [true, false]) {
-      const { game, last, both, state, pass } = setUp();
-      game.receive('b', { type: 'timer', seconds });
-      game.receive('a', { type: 'prompts', on });
-      assert.equal(state().timer, seconds);
-      both();
-      const { count, every, only, at } = last('b', 'start')!;
-      assert.deepEqual([count, every, only, at], [seconds, on ? withIdeas : plain, null, NOW + START_DELAY_MS]);
-      pass(START_DELAY_MS);
-    }
+  for (const [seconds, wait] of [
+    [3, EVERY_MS],
+    [5, 6200],
+    [10, 11200],
+  ] as const) {
+    const { game, last, both, state } = setUp();
+    game.receive('b', { type: 'timer', seconds });
+    assert.equal(state().timer, seconds);
+    both();
+    const { count, every, only, at } = last('b', 'start')!;
+    assert.deepEqual([count, every, only, at], [seconds, wait, null, NOW + START_DELAY_MS]);
+  }
 });
 test('changing the timer clears who is ready, and nonsense changes nothing', () => {
   const { game, ready, state, last } = setUp();
@@ -385,8 +254,8 @@ test('changing the timer clears who is ready, and nonsense changes nothing', () 
   game.receive('b', { type: 'timer', seconds: 5 });
   assert.deepEqual([state().timer, state().ready, last('a', 'booth')!.timer], [5, [], 5]);
   // Pressed just before the change arrived.
-  const { choice, prompts, round } = state();
-  game.receive('a', { type: 'ready', ready: true, round, picked: choice.picked, prompts, timer: 3, clip: false });
+  const { round } = state();
+  game.receive('a', { type: 'ready', ready: true, round, timer: 3, clip: false });
   assert.deepEqual(state().ready, []);
 });
 test('one retake needs both', () => {
@@ -427,28 +296,11 @@ test('start says which photo', () => {
   game.receive('b', { type: 'scene', change: { background: '#cdd3d5', place: { id: 'a', x: 0.1, y: 1, size: 1 } } });
   ask('a', 4);
   ask('b', 4);
-  const { only, round, count, at, scene, strip, people, ideas, every } = last('a', 'start')!;
-  assert.deepEqual([only, round, count, every], [4, 1002, 10, 12200]);
+  const { only, round, count, at, scene, strip, people, every } = last('a', 'start')!;
+  assert.deepEqual([only, round, count, every], [4, 1002, 10, 11200]);
   assert.equal(at, NOW + 60_000 + START_DELAY_MS);
   // As it was then, whatever has been changed since.
   assert.deepEqual([scene, strip, people], [before.scene, before.strip, before.people]);
-  assert.deepEqual(ideas, [before.ideas[4]]);
-});
-test('a retake without ideas has none, and each still gets their own half', () => {
-  const plain = withPhotos({ prepare: ({ game }) => game.receive('a', { type: 'prompts', on: false }) });
-  ['a', 'b'].forEach((id) => plain.ask(id, 0));
-  assert.deepEqual([plain.last('a', 'start')!.ideas, plain.last('a', 'start')!.every], [[], EVERY_MS]);
-
-  const { ask, last, state } = withPhotos({
-    prepare({ tick }) {
-      tick('halves');
-      tick('mix', false);
-    },
-  });
-  const { cues } = state().halves[1];
-  ['a', 'b'].forEach((id) => ask(id, 1));
-  for (const id of ['a', 'b']) assert.deepEqual(last(id, 'start')!.ideas, [{ text: cues[id], half: true }]);
-  assert.equal(state().halves.length, 6);
 });
 test('picks stay', () => {
   const { game, ask, done, state, last } = withPhotos();
