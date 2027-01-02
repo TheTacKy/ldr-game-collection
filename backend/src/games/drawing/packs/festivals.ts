@@ -4,7 +4,7 @@ export const festivals: Pack = {
   id: 'festivals',
   name: 'Festivals',
   about: 'Lanterns and lights',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'red envelope',
     'lion dance',

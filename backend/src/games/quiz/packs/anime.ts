@@ -4,7 +4,7 @@ export const anime: QuizPack = {
   id: 'anime',
   name: 'Anime',
   about: 'Pick a world, a crew and a special move',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     write('Which anime world would you live in?', 'What’s your job there?'),
     write('Which anime character would be your best friend?', 'What would you do all weekend?'),

@@ -4,7 +4,7 @@ export const videoGames: Pack = {
   id: 'video-games',
   name: 'Video games',
   about: 'Mario to Minecraft',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Mario jumping on a Goomba',
     'Pac-Man running from the ghosts',

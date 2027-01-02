@@ -5,7 +5,7 @@ export const MIX = 'mix';
 
 /** Which packs two people play with. Either can tick any, and personal ones only count once both have. */
 export class Choice<Item extends string | { id: string }> {
-  /** Everyday and extra packs, for both. Mix stands for all the everyday ones. */
+  /** Everyday packs, for both. Mix stands for all of them. */
   private ticks = new Set<string>([MIX]);
   private yes = new Map<string, Set<string>>();
   /** Packs that are still to get a turn, so that a big pack doesn't crowd out the others. */
@@ -56,8 +56,8 @@ export class Choice<Item extends string | { id: string }> {
       if (this.ticks.has(id) === on) return false;
       if (on) {
         // Mix already has every everyday pack, so it's either that or some of them.
-        if (id === MIX) this.packs.forEach((p) => p.kind === 'everyday' && this.ticks.delete(p.id));
-        else if (pack!.kind === 'everyday') this.ticks.delete(MIX);
+        if (id === MIX) this.ticks.clear();
+        else this.ticks.delete(MIX);
         this.ticks.add(id);
       } else this.ticks.delete(id);
     }

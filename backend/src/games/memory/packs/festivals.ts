@@ -5,7 +5,7 @@ export const festivals: Pack<Pair> = {
   id: 'festivals',
   name: 'Festivals',
   about: 'Match the day with something from it',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     partners(['lunar-new-year', 'Lunar New Year'], ['red-envelopes', 'Red envelopes']),
     partners(['mid-autumn-festival', 'Mid-Autumn Festival'], ['mooncakes', 'Mooncakes']),

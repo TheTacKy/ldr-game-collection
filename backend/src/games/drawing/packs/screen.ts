@@ -4,7 +4,7 @@ export const screen: Pack = {
   id: 'screen',
   name: 'Films, TV and games',
   about: 'You’ve seen these',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'lightsaber',
     'Darth Vader',

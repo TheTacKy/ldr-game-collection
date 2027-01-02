@@ -4,7 +4,7 @@ export const anime: Pack = {
   id: 'anime',
   name: 'Anime',
   about: 'Pokémon, Ghibli and co.',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Poké Ball',
     'Pikachu',

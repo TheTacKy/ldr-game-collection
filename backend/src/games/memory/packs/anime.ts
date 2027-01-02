@@ -5,7 +5,7 @@ export const anime: Pack<Pair> = {
   id: 'anime',
   name: 'Anime',
   about: 'Match who it is with where they’re from',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     partners(['luffy', 'Luffy'], ['one-piece', 'One Piece']),
     partners(['goku', 'Goku'], ['dragon-ball', 'Dragon Ball']),

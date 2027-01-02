@@ -5,7 +5,7 @@ export const korea: Pack<Pair> = {
   id: 'korea',
   name: 'K-pop and K-dramas',
   about: 'Groups and their fans, dramas and their plots',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     partners(['bts', 'BTS'], ['army-fans', 'ARMY fans']),
     partners(['blackpink', 'BLACKPINK'], ['blink-fans', 'BLINK fans']),

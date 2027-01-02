@@ -4,7 +4,7 @@ export const kPopAndMusic: Pack = {
   id: 'k-pop-and-music',
   name: 'K-pop and music',
   about: 'Light sticks, air guitar',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'the Gangnam Style dance',
     'a K-pop ending fairy, out of breath',

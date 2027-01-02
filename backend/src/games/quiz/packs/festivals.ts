@@ -4,7 +4,7 @@ export const festivals: QuizPack = {
   id: 'festivals',
   name: 'Festivals',
   about: 'Lanterns, lights and far too much food',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     write('Which festival do you look forward to most?', 'What’s the first sign that it’s coming?'),
     write('Which dish has to be on the table at a celebration?', 'Who’s allowed to make it?'),

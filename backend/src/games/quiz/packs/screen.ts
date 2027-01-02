@@ -4,7 +4,7 @@ export const screen: QuizPack = {
   id: 'screen',
   name: 'Shows, music and games',
   about: 'Films, K-dramas, K-pop and controllers',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     write('What’s your comfort film?', 'When do you reach for it?'),
     write('Which song always gets you dancing?', 'Show me the move?'),

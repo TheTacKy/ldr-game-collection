@@ -4,7 +4,7 @@ export const filmsAndTv: Pack = {
   id: 'films-and-tv',
   name: 'Films and TV',
   about: 'And K-dramas too',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'the front of the Titanic',
     'Spider-Man hanging upside down',

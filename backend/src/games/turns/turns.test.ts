@@ -12,7 +12,7 @@ const PACKS: Pack[] = [
     kind: 'everyday',
     items: Array.from({ length: 50 }, (_, i) => `word-${i}`),
   },
-  { id: 'anime', name: 'Anime', about: 'Some anime', kind: 'extra', items: ['anime-0', 'anime-1'] },
+  { id: 'anime', name: 'Anime', about: 'Some anime', kind: 'everyday', items: ['anime-0', 'anime-1'] },
 ];
 function setUp(way = '') {
   const table = fakeTable();
@@ -22,6 +22,7 @@ function setUp(way = '') {
   const say = (id: string, type: string, more = {}) => game.receive(id, { type, turn: state().turn, ...more });
   const act = (type: string, more = {}) => say(state().performer, type, more);
   const start = () => act('start', { pick: 0 });
+  game.receive('a', { type: 'pack', id: 'words', on: true });
   if (way) game.receive('b', { type: 'begin', way, picked: 'words' });
   return { ...table, game, state, guesser, say, act, start };
 }
@@ -270,7 +271,8 @@ test('a length that isn’t offered is refused', () => {
   const table = fakeTable();
   const game = new PromptTurns(table.table, 'test', PACKS, [SPEED, { ...CASUAL, lengths: [30, 60, 90] }]);
   const state = () => game.stateFor('a') as any;
-  const begin = (way: string, seconds: unknown) => game.receive('a', { type: 'begin', way, picked: 'words', seconds });
+  const { picked } = state().choice;
+  const begin = (way: string, seconds: unknown) => game.receive('a', { type: 'begin', way, picked, seconds });
   for (const seconds of [45, 0, -30, '30', null, 30.5, 30_000]) begin('casual', seconds);
   begin('speed', 30); // It has no choice of lengths.
   assert.deepEqual([state().phase, state().seconds], ['choose', null]);

@@ -3,12 +3,12 @@ import { PackPicker } from '../packs/PackPicker';
 import { Options } from '../start/Options';
 import { MemoryPicture } from '../start/pictures/MemoryPicture';
 import type { Start } from '../start/StartScreen';
-import type { MemoryState, Size, Way } from './state';
+import type { MemoryState, Way } from './state';
 
-const SIZES: { id: Size; name: string; about: string }[] = [
-  { id: 'quick', name: 'Quick', about: '8 pairs' },
-  { id: 'evening', name: 'Evening', about: '12 pairs' },
-  { id: 'long', name: 'Long', about: '20 pairs' },
+const SIZES = [
+  { id: 'quick', name: '8' },
+  { id: 'evening', name: '12' },
+  { id: 'long', name: '20' },
 ];
 const WAYS: { id: Way; name: string; about: string }[] = [
   { id: 'turns', name: 'Taking turns', about: 'Who finds most?' },
@@ -18,7 +18,7 @@ const WAYS: { id: Way; name: string; about: string }[] = [
 /** How they want to play. Both see the same, and either can change it. */
 export const Setup = ({ state: { choice, size, way }, play }: { state: MemoryState; play: SharedRoom['play'] }) => (
   <PackPicker choice={choice} play={play}>
-    <Options title="How many" items={SIZES} now={size} onPick={(size) => play({ type: 'set', size })} />
+    <Options title="How many pairs" items={SIZES} now={size} onPick={(size) => play({ type: 'set', size })} />
     <Options title="Which way" items={WAYS} now={way} onPick={(way) => play({ type: 'set', way })} />
   </PackPicker>
 );

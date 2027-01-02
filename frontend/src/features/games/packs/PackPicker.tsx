@@ -5,7 +5,7 @@ import './packs.css';
 
 /** Which packs they play with, as the server tells this person. */
 export interface ChoiceState {
-  packs: { id: string; name: string; about: string; kind: 'everyday' | 'extra' | 'personal' }[];
+  packs: { id: string; name: string; about: string; kind: 'everyday' | 'personal' }[];
   ticked: string[];
   /** Sent back when starting, so that nobody starts packs they haven't seen. */
   picked: string;
@@ -55,7 +55,6 @@ export function PackPicker({ choice: { packs, ticked }, play, children }: Props)
       {packs.length > 1 && (
         <>
           {group('Pick as many as you like', everyday.length > 1 ? [MIX, ...everyday] : everyday)}
-          {group('Add something', of('extra'))}
           {group('Just for you two', of('personal'), 'These only join in once you’ve both ticked them.')}
         </>
       )}

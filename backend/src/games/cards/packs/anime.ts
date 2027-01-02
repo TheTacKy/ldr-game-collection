@@ -4,7 +4,7 @@ export const anime: Pack = {
   id: 'anime',
   name: 'Anime',
   about: 'From Pokémon to The Apothecary Diaries',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Which anime was your first, and does it still hold up?',
     'You’re setting sail like Luffy. Which three characters, from anything, join your crew?',

@@ -4,7 +4,7 @@ export const films: Pack = {
   id: 'films',
   name: 'Films, TV and dramas',
   about: 'Favourites, villains and K-dramas',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Which film can you watch again and again?',
     'Which K-drama moment always works on you: the umbrella, the piggyback or the slow-motion catch?',

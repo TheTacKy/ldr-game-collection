@@ -5,7 +5,7 @@ export const videoGames: Pack<Pair> = {
   id: 'video-games',
   name: 'Video games',
   about: 'Match each game with something in it',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     partners(['minecraft', 'Minecraft'], ['creeper', 'Creeper']),
     partners(['the-legend-of-zelda', 'The Legend of Zelda'], ['link', 'Link']),

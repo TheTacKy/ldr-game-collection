@@ -1,5 +1,5 @@
-/** Everyday packs are what Mix is made of. Extra ones are added on purpose. Personal ones need a yes from both. */
-export type PackKind = 'everyday' | 'extra' | 'personal';
+/** Everyday packs are what Mix is made of. Personal ones need a yes from both. */
+export type PackKind = 'everyday' | 'personal';
 
 /** A themed set of things to play with. The items are secret: only the rest may be sent before a game deals them. */
 export interface Pack<Item = string> {

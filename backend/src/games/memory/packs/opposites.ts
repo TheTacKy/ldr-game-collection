@@ -5,7 +5,7 @@ export const opposites: Pack<Pair> = {
   id: 'opposites',
   name: 'Here and there',
   about: 'Opposites that meet',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     partners(['sunrise', 'Sunrise'], ['sunset', 'Sunset']),
     partners(['arrivals', 'Arrivals'], ['departures', 'Departures']),

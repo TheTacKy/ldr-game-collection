@@ -15,7 +15,7 @@ const PACKS = [
   ]),
   pack(
     'numbers',
-    'extra',
+    'everyday',
     many(4, (i) => number(`number-${i}`, 0, 10, `more-number-${i}`)),
   ),
   pack(
@@ -28,6 +28,7 @@ const PACKS = [
 function setUp({ length = 'usual', packs = PACKS }: { length?: string; packs?: QuizPack[] } = {}) {
   const table = fakeTable();
   const game = new Quiz(table.table, packs);
+  game.receive('a', { type: 'pack', id: 'food', on: true });
   const state = (id = 'a') => game.stateFor(id) as any;
   const say = (id: string, type: string, more = {}) => game.receive(id, { type, turn: state().turn, ...more });
   const begin = (length: string, picked = state().choice.picked) => say('a', 'begin', { length, picked });

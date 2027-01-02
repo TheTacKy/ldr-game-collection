@@ -14,9 +14,9 @@ import type { QuizState, Say } from './state';
 import './quiz.css';
 
 const LENGTHS = [
-  { id: 'quick', name: 'Quick', about: '6 questions, no typing' },
-  { id: 'usual', name: 'Usual', about: '10 questions' },
-  { id: 'long', name: 'Long', about: '16 questions' },
+  { id: 'quick', name: '6' },
+  { id: 'usual', name: '10' },
+  { id: 'long', name: '16' },
 ];
 
 export function Quiz({ shared, camera, onLeave }: GameProps) {
@@ -38,7 +38,7 @@ export function Quiz({ shared, camera, onLeave }: GameProps) {
   const asking = phase !== 'choose' && phase !== 'over';
   const status =
     phase === 'choose'
-      ? 'How long have you got?'
+      ? 'What should the questions be about?'
       : phase === 'over'
         ? 'That’s all of them'
         : kind === 'likely'
@@ -67,7 +67,7 @@ export function Quiz({ shared, camera, onLeave }: GameProps) {
       {phase === 'choose' && (
         <PackPicker choice={choice} play={play}>
           <Options
-            title="How long"
+            title="How many questions"
             items={LENGTHS}
             now={state.length}
             onPick={(length) => play({ type: 'set', length })}

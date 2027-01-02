@@ -4,7 +4,7 @@ export const gamesMusic: Pack = {
   id: 'games-music',
   name: 'Games and music',
   about: 'High scores, K-pop and karaoke',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Which video game has taken the most hours of your life?',
     'Mario Kart: who do you pick, and how dirty do you play?',

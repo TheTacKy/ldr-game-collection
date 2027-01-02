@@ -4,7 +4,7 @@ export const festivals: Pack = {
   id: 'festivals',
   name: 'Festivals',
   about: 'Lanterns, lights and birthday cake',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Lunar New Year dinner: what do you reach for first, and who tells you to eat more?',
     'Which celebration did you love most as a child, and what did it smell like?',

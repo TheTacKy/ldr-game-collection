@@ -155,8 +155,7 @@ test('packs can change in the middle, and kept cards stay', () => {
   assert.deepEqual([texts(), state().picker], [before, picker]); // Nothing changed after all.
   say('b', 'change');
   tick('anime');
-  tick('mix');
-  tick('mix', false);
+  tick('food', false);
   begin();
   assert.deepEqual([state().phase, state().kept.length, state().picker], ['pick', 1, picker]);
   assert.ok(state().cards.every((c: any) => c.pack === 'Anime'));

@@ -4,7 +4,7 @@ export const anime: Pack = {
   id: 'anime',
   name: 'Anime',
   about: 'Naruto runs and more',
-  kind: 'extra',
+  kind: 'everyday',
   items: [
     'Naruto running',
     'Naruto making a shadow clone',
