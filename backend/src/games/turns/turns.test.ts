@@ -316,3 +316,21 @@ test('a pass still ends the chance, also once the time has run out', () => {
   pass(EACH.ms);
   assert.equal(state(performer).canOops, false);
 });
+test('both see the way and the length picked before starting, and either can change them', () => {
+  const table = fakeTable();
+  const ways = [{ ...CASUAL, lengths: [30, 60, 90] }, SPEED, { ...EACH, lengths: [30, 60, 90] }];
+  const game = new PromptTurns(table.table, 'test', PACKS, ways, ['both']);
+  const plan = () => (game.stateFor('b') as any).plan;
+  assert.deepEqual(plan(), { way: 'casual', seconds: { casual: 90, each: 60 } });
+  game.receive('a', { type: 'set', way: 'each', seconds: 30 });
+  game.receive('b', { type: 'set', way: 'casual' });
+  assert.deepEqual(plan(), { way: 'casual', seconds: { casual: 90, each: 30 } });
+  game.receive('a', { type: 'set', way: 'both' });
+  assert.equal(plan().way, 'both');
+  for (const bad of [{ way: 'nope' }, { way: 'casual', seconds: 45 }, { way: 'speed', seconds: 30 }, { way: null }, {}])
+    game.receive('a', { type: 'set', ...bad });
+  assert.equal(plan().way, 'both');
+  game.receive('a', { type: 'begin', way: 'speed', picked: (game.stateFor('a') as any).choice.picked });
+  game.receive('a', { type: 'set', way: 'casual' }); // Too late.
+  assert.equal(plan().way, 'both');
+});

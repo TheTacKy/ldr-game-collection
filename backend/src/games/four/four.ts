@@ -4,9 +4,7 @@ import { isPaused, tellEveryone, type Game, type Table } from '../game.js';
 export const BOARDS = [
   [7, 6],
   [8, 7],
-  [8, 8],
   [9, 7],
-  [9, 9],
 ] as const;
 /** Whose piece is in each place, row by row from the top. */
 type Board = (string | null)[];
@@ -42,6 +40,9 @@ export function winningLine(board: Board, cell: number, columns: number, rows: n
  * Whoever moved last may ask to have that move back.
  */
 export class FourInARow implements Game {
+  private phase: 'choose' | 'play' = 'choose';
+  /** Which of the boards they picked. */
+  private size = 0;
   private columns: number = BOARDS[0][0];
   private rows: number = BOARDS[0][1];
   private board: Board = [];
@@ -64,12 +65,12 @@ export class FourInARow implements Game {
   }
 
   stateFor(id: string) {
-    const { columns, rows, board, line, winner, turn, asking } = this;
+    const { phase, size, columns, rows, board, line, winner, turn, asking } = this;
     const moves = this.cells.length,
       last = this.cells.at(-1) ?? null,
       canAsk = last !== null && !this.asked && board[last] === id;
     const full = moves === board.length;
-    return { type: 'state', columns, rows, board, moves, last, line, winner, turn, full, asking, canAsk };
+    return { type: 'state', phase, size, columns, rows, board, moves, last, line, winner, turn, full, asking, canAsk };
   }
   playerChanged(_: string, how: 'back' | 'away' | 'left') {
     if (how !== 'left' || !this.asking) return;
@@ -77,6 +78,10 @@ export class FourInARow implements Game {
     tellEveryone(this.table, this);
   }
 
+  /**
+   * Before it starts: `size` picks a board, and `begin` starts with the one they saw. After that `drop`, `askBack` and
+   * `answerBack`, and between games `again` or `change`, which goes back to the boards.
+   */
   receive(from: string, message: Record<string, unknown>) {
     if (isPaused(this.table) || !this.take(from, message)) return;
     tellEveryone(this.table, this);
@@ -86,6 +91,11 @@ export class FourInARow implements Game {
   private take(from: string, { type, column, move, board, yes }: Record<string, unknown>) {
     const moves = this.cells.length,
       over = !!this.winner || moves === this.board.length;
+    if (this.phase === 'choose') {
+      if (type === 'begin' && board === this.size) this.phase = 'play';
+      else return type === 'size' && this.pick(board);
+      return true;
+    }
     // `move` says which move they were looking at, so a late or double click can't count for another.
     const current = move === moves;
     if (type === 'answerBack') {
@@ -101,12 +111,9 @@ export class FourInARow implements Game {
       return true;
     }
     if (!current) return false;
-    if (type === 'size' && (moves === 0 || over)) {
-      const size = typeof board === 'number' ? BOARDS[board] : undefined;
-      if (!size || (size[0] === this.columns && size[1] === this.rows)) return false;
-      [this.columns, this.rows] = size;
+    if (type === 'change' && (moves === 0 || over)) {
       if (over) this.restart();
-      else this.clear();
+      this.phase = 'choose';
       return true;
     }
     if (type === 'askBack') {
@@ -117,6 +124,15 @@ export class FourInARow implements Game {
       return true;
     }
     return type === 'drop' && !over && from === this.turn && this.drop(from, column);
+  }
+
+  private pick(board: unknown) {
+    const size = typeof board === 'number' ? BOARDS[board] : undefined;
+    if (!size || board === this.size) return false;
+    this.size = board as number;
+    [this.columns, this.rows] = size;
+    this.clear();
+    return true;
   }
 
   private drop(from: string, column: unknown) {

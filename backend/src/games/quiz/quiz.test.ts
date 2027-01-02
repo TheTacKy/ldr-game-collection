@@ -377,3 +377,14 @@ test('however many are skipped, whoever still has a question to come has a doubl
       if (asked.length) assert.ok(asked.every((s) => s.total === asked.at(-1).total));
     }
 });
+test('both see the length picked before starting, and it can’t change after', () => {
+  const { game, state } = setUp({ length: '' });
+  assert.equal(state('b').length, 'usual');
+  game.receive('a', { type: 'set', length: 'long' });
+  assert.equal(state('b').length, 'long');
+  for (const length of ['nope', null, undefined]) game.receive('b', { type: 'set', length });
+  assert.equal(state('a').length, 'long');
+  game.receive('a', { type: 'begin', length: 'long', picked: state('a').choice.picked });
+  game.receive('a', { type: 'set', length: 'quick' });
+  assert.equal(state('a').length, 'long');
+});

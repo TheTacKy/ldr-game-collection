@@ -35,12 +35,12 @@ const JUNK = [
 const NOTE = 'Only for you';
 const TOOLS = ['brush', 'eraser', 'fill', 'line', 'box', 'oval', 'solidBox', 'solidOval'];
 /** What each game's buttons send. */
-const TURNS = 'pack begin start swap hint got oops pass encore again';
+const TURNS = 'pack set begin start swap hint got oops pass encore again';
 const TYPES: Record<string, string> = {
   cards: 'pack begin take side next keep skip bring change last finish finish resume dig unskip note writing writing',
-  four: 'drop again size askBack answerBack',
+  four: 'size begin drop drop drop again change askBack answerBack',
   memory: 'pack set begin turn turn turn turn seen hint keep change',
-  quiz: 'pack begin answer answer answer typing mark next again change skip',
+  quiz: 'pack set begin answer answer answer typing mark next again change skip',
   charades: `${TURNS} replays`,
   drawing: `${TURNS} stroke stroke more undo redo clear done done`,
   photobooth:
@@ -215,7 +215,7 @@ function play(id: string, seed: number, steps: number) {
       change: or({ background: 'apart', place: { id: pick(people).id, x: random(), y: random(), size: 1 } }),
       ...(id === 'photobooth' && { filter: or(pick(['none', 'mono', 'pastel'])) }),
       // Only for Four in a row, so that the other games get the same numbers as before.
-      ...(id === 'four' && { board: or(whole(5)), yes: or(random() < 0.5) }),
+      ...(id === 'four' && { board: or(random() < 0.5 ? s.size : whole(3)), yes: or(random() < 0.5) }),
     };
   };
   const pass = (ms: number) => {

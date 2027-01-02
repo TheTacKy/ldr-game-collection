@@ -5,9 +5,10 @@ import { BOARDS, FourInARow, winningLine } from './four.js';
 
 const COLUMNS = 7;
 
-function setUp() {
+function setUp({ begun = true } = {}) {
   const table = fakeTable();
   const game = new FourInARow(table.table);
+  if (begun) game.receive('a', { type: 'begin', board: 0 });
   const state = () => game.stateFor('a') as any;
   const drop = (id: string, column: unknown) => game.receive(id, { type: 'drop', column, move: state().moves });
   /** Both take turns, starting with whoever's turn it is. */
@@ -16,8 +17,10 @@ function setUp() {
   const ask = (id: string) => game.receive(id, { type: 'askBack', move: state().moves });
   const answer = (id: string, yes: unknown, move = state().moves) =>
     game.receive(id, { type: 'answerBack', yes, move });
-  const size = (id: string, board: unknown) => game.receive(id, { type: 'size', board, move: state().moves });
-  return { ...table, game, state, drop, play, view, ask, answer, size };
+  const size = (id: string, board: unknown) => game.receive(id, { type: 'size', board });
+  const begin = (id: string, board: unknown) => game.receive(id, { type: 'begin', board });
+  const change = (id: string, move = state().moves) => game.receive(id, { type: 'change', move });
+  return { ...table, game, state, drop, play, view, ask, answer, size, begin, change };
 }
 
 test('pieces fall to the lowest free place, and turns alternate', () => {
@@ -87,7 +90,7 @@ test('nobody moves while the other is away', () => {
   assert.equal(state().moves, 1);
 });
 test('every board can be won in each direction', () => {
-  assert.deepEqual(BOARDS, [[7, 6], [8, 7], [8, 8], [9, 7], [9, 9]]); // prettier-ignore
+  assert.deepEqual(BOARDS, [[7, 6], [8, 7], [9, 7]]); // prettier-ignore
   for (const [columns, rows] of BOARDS) {
     const win = (from: number, step: number) => {
       const board = Array<string | null>(columns * rows).fill(null);
@@ -108,30 +111,43 @@ test('every board can be won in each direction', () => {
     assert.equal(winningLine(board, columns, columns, rows), null); // Doesn't go round the edge.
   }
 });
-test('either can change the board before the first move or after the end, and it keeps', () => {
-  const { game, state, play, size } = setUp();
-  for (const board of [-1, 5, 1.5, '1', null]) size('a', board);
+test('they pick a board first, and nobody drops until one of them starts', () => {
+  const { state, size, begin, drop } = setUp({ begun: false });
+  drop('a', 3);
+  assert.deepEqual([state().phase, state().moves, state().size], ['choose', 0, 0]);
+  for (const board of [-1, 3, 1.5, '1', null]) size('a', board);
   assert.equal(state().columns, 7);
-  size('b', 4);
-  assert.deepEqual([state().columns, state().rows, state().board.length, state().turn], [9, 9, 81, 'a']);
-  play(8);
-  assert.equal(state().last, 80);
-  play(0, 8, 0, 8, 0, 8);
+  size('b', 2);
+  assert.deepEqual([state().columns, state().rows, state().board.length, state().size], [9, 7, 63, 2]);
+  begin('a', 0); // Not the one that’s picked now.
+  assert.equal(state().phase, 'choose');
+  begin('a', 2);
+  assert.equal(state().phase, 'play');
+  size('a', 0);
+  drop('a', 8);
+  assert.deepEqual([state().last, state().columns], [62, 9]);
+});
+test('they can change the board before the first move or after the end, and it keeps', () => {
+  const { game, state, play, size, begin, change } = setUp();
+  change('b');
+  assert.equal(state().phase, 'choose');
+  size('b', 1);
+  begin('b', 1);
+  play(0, 1, 0, 1, 0, 1, 0);
   assert.equal(state().winner, 'a');
   game.receive('a', { type: 'again' });
-  assert.equal(state().columns, 9);
+  assert.deepEqual([state().phase, state().columns, state().turn], ['play', 8, 'b']);
   play(0, 1, 0, 1, 0, 1, 0);
-  size('a', 1);
-  assert.deepEqual([state().columns, state().moves, state().winner, state().turn], [8, 0, null, 'a']);
+  change('a');
+  assert.deepEqual([state().phase, state().moves, state().winner, state().turn], ['choose', 0, null, 'a']);
 });
 test('the board can’t change mid-game', () => {
-  const { game, state, play, size } = setUp();
+  const { state, play, size, change } = setUp();
   play(3);
   size('a', 2);
-  size('b', 2);
-  assert.deepEqual([state().columns, state().moves], [7, 1]);
-  game.receive('a', { type: 'size', board: 2, move: 0 }); // Sent before that move.
-  assert.equal(state().columns, 7);
+  change('a');
+  change('b', 0); // Sent before that move.
+  assert.deepEqual([state().phase, state().columns, state().moves], ['play', 7, 1]);
 });
 test('only the last mover may ask, once', () => {
   const { game, play, view, ask, answer, state } = setUp();
@@ -178,19 +194,19 @@ test('a taken-back winning move reopens the game', () => {
   assert.equal(state().moves, 7);
 });
 test('nobody drops while asked', () => {
-  const { game, play, ask, drop, state, size, answer } = setUp();
+  const { game, play, ask, drop, state, change, answer } = setUp();
   play(3);
   ask('a');
   drop('b', 4);
-  size('b', 1);
-  assert.deepEqual([state().moves, state().columns], [1, 7]);
+  change('b');
+  assert.deepEqual([state().moves, state().phase], [1, 'play']);
   answer('b', false);
   play(0, 3, 0, 3, 0, 3);
   assert.equal(state().winner, 'a');
   ask('a');
   game.receive('b', { type: 'again' });
-  size('b', 1);
-  assert.deepEqual([state().moves, state().asking], [7, 'a']);
+  change('b');
+  assert.deepEqual([state().moves, state().asking, state().phase], [7, 'a', 'play']);
 });
 test('a late answer is ignored', () => {
   const { play, ask, answer, state } = setUp();

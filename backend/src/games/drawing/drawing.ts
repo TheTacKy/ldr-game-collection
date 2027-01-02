@@ -16,7 +16,7 @@ export class DrawAndGuess extends PromptTurns {
   private lastTurn = 0;
 
   constructor(table: Table) {
-    super(table, 'drawing', PACKS, [CASUAL, SPEED]);
+    super(table, 'drawing', PACKS, [CASUAL, SPEED], ['both', 'finish']);
   }
 
   override stateFor(id: string): object {

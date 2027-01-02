@@ -103,7 +103,7 @@ export class Quiz implements Game {
   playerChanged() {}
 
   /**
-   * `pack` ticks one, and `begin` starts with a length and the packs they saw. The rest needs `turn`: `answer`, `skip`,
+   * `pack` ticks one, `set` picks a length, and `begin` starts with a length and the packs they saw. The rest needs `turn`: `answer`, `skip`,
    * `typing` (only that they are, for the other to see), `mark` (from the person it's about, which shows their answer),
    * `next`, and at the end `again` or `change`.
    */
@@ -116,8 +116,12 @@ export class Quiz implements Game {
     const { type } = message,
       { phase } = this;
     if (phase === 'choose') {
-      if (type !== 'begin') return this.choice.receive(from, message);
       const length = LENGTHS.find((l) => l === message.length);
+      if (type === 'set' && length) {
+        this.length = length;
+        return true;
+      }
+      if (type !== 'begin') return this.choice.receive(from, message);
       if (!length || message.picked !== this.choice.picked) return false;
       this.length = length;
       this.begin();

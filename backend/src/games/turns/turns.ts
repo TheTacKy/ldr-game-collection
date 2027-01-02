@@ -39,6 +39,8 @@ export class PromptTurns implements Game {
   protected choice: Choice<string>;
   private phase: 'choose' | 'ready' | 'play' | 'over' = 'choose';
   private way: Way | null = null;
+  /** What they've picked before starting, with the seconds for each way where there's a choice. Both see it. */
+  private plan: { way: string; seconds: Record<string, number> };
   /** How long the clock runs, as chosen at the start. */
   private ms = 0;
   protected performer: string;
@@ -66,7 +68,11 @@ export class PromptTurns implements Game {
     game: string,
     packs: readonly Pack[],
     private ways: readonly Way[],
+    /** Other ways to play, which aren't played here. */
+    private others: readonly string[] = [],
   ) {
+    const timed = ways.filter((w) => w.lengths);
+    this.plan = { way: ways[0]!.id, seconds: Object.fromEntries(timed.map((w) => [w.id, w.ms / 1000])) };
     this.choice = new Choice(table, game, packs);
     const players = table.players();
     this.performer = players[Math.floor(table.random() * players.length)]!.id;
@@ -80,6 +86,7 @@ export class PromptTurns implements Game {
       type: 'state',
       phase,
       choice: this.choice.stateFor(id),
+      plan: this.plan,
       way: way?.id ?? null,
       clock: way?.clock ?? null,
       seconds: way ? this.ms / 1000 : null,
@@ -117,7 +124,7 @@ export class PromptTurns implements Game {
   }
 
   /**
-   * `pack` ticks one, `begin` starts with a way, the packs they saw and perhaps `seconds`, and `encore` and `again` go
+   * `pack` ticks one, `set` picks a `way` and perhaps its `seconds`, `begin` starts with a way, the packs they saw and perhaps `seconds`, and `encore` and `again` go
    * on after the end. From the performer, with `turn`: `start` (with `pick`), `swap`, `hint`, `got` and `pass`, which
    * gives up on it. `oops`, from whoever performed the last one, says it wasn’t guessed after all.
    */
@@ -132,6 +139,7 @@ export class PromptTurns implements Game {
     if (type === 'oops') return turn === this.turn && this.takeBack(from);
     if (phase === 'choose') {
       const way = this.ways.find((w) => w.id === message.way);
+      if (type === 'set') return this.set(message);
       if (type !== 'begin') return this.choice.receive(from, message);
       if (!way || message.picked !== this.choice.picked) return false;
       if (seconds !== undefined && !way.lengths?.includes(seconds as number)) return false;
@@ -161,6 +169,15 @@ export class PromptTurns implements Game {
     else if (type === 'got') this.finish(true);
     else if (type === 'pass') this.finish(false);
     else return false;
+    return true;
+  }
+
+  private set({ way, seconds }: Record<string, unknown>) {
+    const known = this.ways.find((w) => w.id === way);
+    if (!known && !this.others.includes(way as string)) return false;
+    if (seconds !== undefined && !known?.lengths?.includes(seconds as number)) return false;
+    const chosen = seconds === undefined ? {} : { [way as string]: seconds as number };
+    this.plan = { way: way as string, seconds: { ...this.plan.seconds, ...chosen } };
     return true;
   }
 
