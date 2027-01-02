@@ -1,18 +1,3 @@
-.memory-setup {
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  align-items: center;
-  gap: 12px 20px;
-}
-.memory-options {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 8px;
-}
-.memory-setup > .button {
-  justify-self: end;
-}
 .memory-count {
   flex: none;
   font-weight: 650;
@@ -199,12 +184,6 @@ button.memory-card:not([aria-disabled='true']):hover .memory-front {
   }
 }
 @media (max-width: 760px) {
-  .memory-setup {
-    grid-template-columns: 1fr;
-  }
-  .memory-options {
-    grid-auto-flow: row;
-  }
   .memory-board,
   .memory-board:has(+ .memory-foot) {
     --columns: 4;

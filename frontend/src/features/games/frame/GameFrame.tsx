@@ -4,6 +4,7 @@ import { TopBar } from '../../../shared/ui/TopBar';
 import { ReactionBar } from '../../reactions/ReactionBar';
 import { PersonTile } from '../../room/PersonTile';
 import type { GameProps } from '../screens';
+import { StartScreen, type Start } from '../start/StartScreen';
 import { playersOf } from './players';
 
 interface Props extends Pick<GameProps, 'shared' | 'camera' | 'onLeave'> {
@@ -24,6 +25,8 @@ interface Props extends Pick<GameProps, 'shared' | 'camera' | 'onLeave'> {
   looking?: boolean;
   /** The other person has gone for good. */
   over?: boolean;
+  /** It hasn't started: a big picture of the game, with its options as `children`. */
+  start?: Start | false;
   children: ReactNode;
 }
 
@@ -42,29 +45,37 @@ export function GameFrame(props: Props) {
     question,
     looking,
     over,
+    start,
     children,
   } = props;
   const [asking, setAsking] = useState(false);
   const stay = useCallback(() => setAsking(false), []);
   const { paused, other } = playersOf(shared.news?.people ?? [], shared.me);
   const stopped = !over && (paused || shared.lost);
+  const words = stopped ? (shared.lost ? 'Paused while you reconnect' : `Paused until ${other?.name} is back`) : status;
   return (
-    <div className="page game">
+    <div className="page game" data-start={!!start || undefined}>
       <TopBar mediaOnVideo title={title} onBack={() => (busy ? setAsking(true) : onLeave())} />
       <main className="game-main">
         <h1 className="sr-only">{title}</h1>
-        <div className="game-table">
-          <div className="game-head">
-            <p className="game-status" role="status">
-              {stopped ? (shared.lost ? 'Paused while you reconnect' : `Paused until ${other?.name} is back`) : status}
-            </p>
-            {aside}
-          </div>
-          {/* Nothing can be pressed while it's paused, because the server wouldn't take it. */}
-          <fieldset className="game-play" disabled={stopped && !looking}>
+        {start ? (
+          <StartScreen {...start} status={words} stopped={stopped}>
             {children}
-          </fieldset>
-        </div>
+          </StartScreen>
+        ) : (
+          <div className="game-table">
+            <div className="game-head">
+              <p className="game-status" role="status">
+                {words}
+              </p>
+              {aside}
+            </div>
+            {/* Nothing can be pressed while it's paused, because the server wouldn't take it. */}
+            <fieldset className="game-play" disabled={stopped && !looking}>
+              {children}
+            </fieldset>
+          </div>
+        )}
         <aside className="game-people" aria-label="Cameras">
           <PersonTile shared={shared} camera={camera} who="other" />
           <PersonTile shared={shared} camera={camera} who="me" controls />

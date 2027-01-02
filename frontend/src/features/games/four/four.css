@@ -125,32 +125,8 @@
 }
 .four-actions {
   display: grid;
-  grid-template-rows: repeat(2, 48px);
+  grid-template-rows: repeat(3, 48px);
   gap: 12px;
-}
-.four-sizes[data-off] {
-  visibility: hidden;
-}
-.four-sizes {
-  display: grid;
-  gap: 6px;
-  font-weight: 650;
-}
-.four-size {
-  min-height: 40px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1.5px solid var(--ink);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.four-size:hover:not(:disabled) {
-  background: var(--wash);
-}
-.four-size[aria-pressed='true'] {
-  color: var(--surface);
-  background: var(--ink);
 }
 .four-key {
   display: flex;

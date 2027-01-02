@@ -36,11 +36,15 @@ export function useEndSound(state: { phase: string } | null) {
 }
 
 /** `back` is whether the last change took a piece out. */
-export function useFourSounds(state: { moves: number; winner: string | null; full: boolean } | null, back: boolean) {
+export function useFourSounds(
+  state: { phase: string; moves: number; winner: string | null; full: boolean } | null,
+  back: boolean,
+) {
   const ended = !!state && (!!state.winner || state.full);
   useSoundOn(state?.moves && !back ? 'drop' : null, state?.moves);
   // An empty board just after an ended game is the next round. Taking a winning piece back leaves the rest.
-  useSoundOn(ended ? 'end' : state?.moves === 0 ? 'start' : null, state && ended);
+  const choosing = state?.phase === 'choose';
+  useSoundOn(ended ? 'end' : state?.moves === 0 && !choosing ? 'start' : null, state && (choosing ? 'choose' : ended));
 }
 
 interface Memory {

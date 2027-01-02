@@ -6,6 +6,7 @@ import { useGame } from '../frame/useGame';
 import { useCardsSounds } from '../gameSounds';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
 import type { GameProps } from '../screens';
+import { CardsPicture } from '../start/pictures/CardsPicture';
 import { CardTable } from './CardTable';
 import { Heart } from './Heart';
 import { NoteForm } from './NoteForm';
@@ -100,26 +101,20 @@ export function QuestionCards({ shared, camera, onLeave, onUnsaved }: GameProps)
         {...frame}
         status={status}
         busy={!note.question && phase !== 'over' && (phase !== 'choose' || turn > 1)}
+        start={
+          phase === 'choose' && {
+            picture: <CardsPicture />,
+            how:
+              turn > 1
+                ? 'Any cards you kept for later stay with you.'
+                : 'Take turns to pick a card. Whoever picks it answers first, out loud.',
+            label: turn > 1 ? 'Keep playing' : 'Start',
+            onStart: () => play({ type: 'begin', picked: choice.picked }),
+            beside: savedButton,
+          }
+        }
       >
-        {phase === 'choose' && (
-          <PackPicker choice={choice} play={play}>
-            <div className="cards-start">
-              <button
-                type="button"
-                className="button primary big"
-                onClick={() => play({ type: 'begin', picked: choice.picked })}
-              >
-                {turn > 1 ? 'Keep playing' : 'Start'}
-              </button>
-              <p className="game-note">
-                {turn > 1
-                  ? 'Any cards you kept for later stay with you.'
-                  : 'Take turns to pick a card. Whoever picks it answers first, out loud.'}
-              </p>
-              {savedButton}
-            </div>
-          </PackPicker>
-        )}
+        {phase === 'choose' && <PackPicker choice={choice} play={play} />}
         {phase === 'pick' && <CardTable key={turn} state={state} mine={mine} theirName={theirName} say={say} />}
         {(phase === 'answer' || phase === 'last') && now && (
           <div className="game-card card-open" key={turn}>

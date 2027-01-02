@@ -1,11 +1,9 @@
-/** Columns and rows of each board, in the order the server numbers them. */
+/** The boards they can pick, in the order the server numbers them. */
 export const BOARDS = [
-  [7, 6],
-  [8, 7],
-  [8, 8],
-  [9, 7],
-  [9, 9],
-] as const;
+  { id: 0, name: 'Default', about: '7 across, 6 up' },
+  { id: 1, name: 'Bigger', about: '8 across, 7 up' },
+  { id: 2, name: 'Biggest', about: '9 across, 7 up' },
+];
 
 type Board = readonly (string | null)[];
 

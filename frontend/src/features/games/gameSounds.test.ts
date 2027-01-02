@@ -148,10 +148,13 @@ it('drawing: the end, but not for one already there', () => {
   expect(heard(use, [null, { phase: 'over' }]).join(' ')).toBe('- -');
 });
 it('four in a row: a drop for each piece, quiet when one is taken back', () => {
-  const at = (moves: number, winner: string | null = null, back = false) => ({ moves, winner, full: false, back });
+  const at = (moves: number, winner: string | null = null, back = false, phase = 'play') =>
+    ({ phase, moves, winner, full: false, back }); // prettier-ignore
   const use = (s: ReturnType<typeof at> | null) => games.useFourSounds(s, !!s?.back);
+  const choose = at(0, null, false, 'choose');
   const states = [
     null,
+    choose,
     at(0),
     at(1),
     at(0, null, true), // The only piece, taken back.
@@ -162,9 +165,12 @@ it('four in a row: a drop for each piece, quiet when one is taken back', () => {
     at(0, null, true), // Play again.
     at(1),
   ];
-  expect(heard(use, states).join(' ')).toBe('- - drop - drop end - end start drop');
+  expect(heard(use, states).join(' ')).toBe('- - start drop - drop end - end start drop');
   react.mount();
   expect(heard(use, [null, at(5), at(5)]).join(' ')).toBe('- - -');
+  react.mount();
+  // Changing the board after a game is quiet, until the next one starts.
+  expect(heard(use, [null, at(7, 'me'), choose, at(0)]).join(' ')).toBe('- - - start');
 });
 it('memory: got and missed once each, quiet when cards turn back', () => {
   const at = (phase: string, found = 0, up = 0) => ({

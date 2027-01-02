@@ -1,16 +1,3 @@
-.turns-modes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  width: 100%;
-  /* What starts a game stays in reach while there are packs to scroll through. */
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding-block: 8px;
-  margin-block: -8px;
-  background: var(--paper);
-}
 .turns-offer {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -93,21 +80,6 @@
   justify-content: center;
   gap: 8px 16px;
   text-align: center;
-}
-.turns-way {
-  display: grid;
-  /* The same height for every way, with or without a choice of lengths. */
-  grid-template-rows: 1fr auto;
-  gap: 6px;
-}
-.turns-modes:has(.turns-lengths) .turns-way {
-  grid-template-rows: 1fr 40px;
-}
-.turns-lengths {
-  justify-content: center;
-}
-.turns-lengths .choice > span {
-  height: 40px;
 }
 /* The button stays beside the clue, and the stage gives up the height it takes. */
 .turns-clue {

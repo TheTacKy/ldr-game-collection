@@ -1,17 +1,3 @@
-.quiz-lengths {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-.quiz-lengths .button {
-  display: grid;
-  align-content: center;
-  padding: 10px 12px;
-}
-.quiz-lengths span {
-  font-size: 1rem;
-  font-weight: 500;
-}
 /* Tighter than other games, so that two long answers fit too. */
 .quiz-card {
   gap: 18px;

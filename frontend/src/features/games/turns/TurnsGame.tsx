@@ -6,6 +6,7 @@ import { useGame } from '../frame/useGame';
 import { useTurnsSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
 import { PackPicker, type ChoiceState } from '../packs/PackPicker';
+import { Options } from '../start/Options';
 import { asEnded, noteFinished } from './ended';
 import { MicNote } from './MicNote';
 import { useSpaceBar } from './spaceBar';
@@ -23,6 +24,8 @@ export interface Done extends Dealt {
 export interface TurnsState {
   phase: 'choose' | 'ready' | 'play' | 'over';
   choice: ChoiceState;
+  /** What's picked before starting, with the seconds for each way where they can be picked too. */
+  plan: { way: string; seconds: Record<string, number> };
   way: string | null;
   clock: 'prompt' | 'game' | 'person' | null;
   /** How long the clock was set to. */
@@ -57,8 +60,6 @@ export interface WayWords {
   /** The words may depend on the length. */
   name: string | ((seconds: number) => string);
   about: string | ((seconds: number) => string);
-  /** The usual length of a go in seconds, where another can be picked. */
-  seconds?: number;
 }
 const LENGTHS = [30, 60, 90];
 
@@ -67,6 +68,8 @@ interface Props<State> extends GameProps {
   /** What the performer does: “acts”, “draws”. */
   verb: { you: string; they: string };
   how: string;
+  /** What the game looks like, before it starts. */
+  picture: ReactNode;
   /** The ways to play it, by their ids on the server. */
   ways: WayWords[];
   /** What both look at while a prompt is being played. */
@@ -92,8 +95,6 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
     if (live) finished.current = noteFinished(finished.current, live);
   }, [live]);
   const state = useMemo(() => (live && over ? asEnded(live, finished.current) : live), [live, over]);
-  /** The lengths picked here, by way. Whoever presses a way decides. */
-  const [lengths, setLengths] = useState<Record<string, number>>({});
   /** The turn in which they asked to play again, while there's something to lose. */
   const [restarting, setRestarting] = useState<number | null>(null);
   const stay = useCallback(() => setRestarting(null), []);
@@ -114,9 +115,28 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
   const frame = { shared, camera, onLeave, over, title: name };
   if (!state) return <GameFrame {...frame} status="" busy={false} children={null} />;
 
-  const { phase, choice, way, performer, turn, offer, pack, hint, score, scores, last, history, total, done, encore } =
-    state;
+  const {
+    phase,
+    choice,
+    plan,
+    way,
+    performer,
+    turn,
+    offer,
+    pack,
+    hint,
+    score,
+    scores,
+    last,
+    history,
+    total,
+    done,
+    encore,
+  } = state;
   const length = state.seconds ?? 60;
+  const seconds = plan.seconds[plan.way];
+  const words = (text: WayWords['name'], way: string) =>
+    typeof text === 'string' ? text : text(plan.seconds[way] ?? 60);
   // Each person's own go, rather than taking turns with every prompt.
   const each = state.clock === 'person';
   const mine = performer === me;
@@ -153,6 +173,13 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
       busy={phase === 'play' || (phase === 'ready' && done > 0) || !!atStake}
       atStake={atStake}
       looking={phase === 'over'}
+      start={
+        phase === 'choose' && {
+          picture: props.picture,
+          how,
+          onStart: () => play({ type: 'begin', way: plan.way, picked: choice.picked, seconds }),
+        }
+      }
       question={
         phase === 'over' &&
         atStake &&
@@ -194,41 +221,20 @@ export function TurnsGame<State extends TurnsState>(props: Props<State>) {
     >
       {phase === 'choose' && (
         <PackPicker choice={choice} play={play}>
-          <div className="turns-modes">
-            {ways.map(({ id, name, about, seconds: usual }) => {
-              const picked = lengths[id] ?? usual;
-              const words = (text: WayWords['name']) => (typeof text === 'string' ? text : text(picked!));
-              return (
-                <div key={id} className="turns-way">
-                  <button
-                    type="button"
-                    className="turns-mode"
-                    onClick={() => play({ type: 'begin', way: id, picked: choice.picked, seconds: picked })}
-                  >
-                    <strong>{words(name)}</strong>
-                    {words(about)}
-                  </button>
-                  {usual && (
-                    <fieldset className="options turns-lengths" aria-label={`Seconds for “${words(name)}”`}>
-                      {LENGTHS.map((n) => (
-                        <label className="choice" key={n}>
-                          <input
-                            type="radio"
-                            name={`seconds-${id}`}
-                            aria-label={`${n} seconds`}
-                            checked={picked === n}
-                            onChange={() => setLengths({ ...lengths, [id]: n })}
-                          />
-                          <span aria-hidden="true">{n}s</span>
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <p className="game-note">{how}</p>
+          <Options
+            title="Ways to play"
+            items={ways.map(({ id, name, about }) => ({ id, name: words(name, id), about: words(about, id) }))}
+            now={plan.way}
+            onPick={(way) => play({ type: 'set', way })}
+          />
+          {seconds && (
+            <Options
+              title="Time on the clock"
+              items={LENGTHS.map((id) => ({ id, name: `${id} seconds` }))}
+              now={seconds}
+              onPick={(seconds) => play({ type: 'set', way: plan.way, seconds })}
+            />
+          )}
         </PackPicker>
       )}
       {phase === 'ready' && (

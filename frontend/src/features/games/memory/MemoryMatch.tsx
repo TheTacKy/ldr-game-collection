@@ -6,7 +6,7 @@ import type { GameProps } from '../screens';
 import { Board } from './Board';
 import { CardFace } from './Card';
 import { Foot } from './Foot';
-import { Setup } from './Setup';
+import { Setup, setup } from './Setup';
 import type { MemoryState } from './state';
 
 const misses = (n: number) => (n === 1 ? '1 miss' : `${n || 'no'} misses`);
@@ -63,6 +63,7 @@ export function MemoryMatch({ shared, camera, onLeave }: GameProps) {
     <GameFrame
       {...frame}
       status={status}
+      start={phase === 'choose' && setup(state, play)}
       busy={phase === 'keep' || (phase === 'play' && (up.length > 0 || cards.some((c) => c.by)))}
       aside={
         started &&

@@ -3,6 +3,7 @@ import { PersonTile } from '../../room/PersonTile';
 import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
 import type { GameProps } from '../screens';
+import { CharadesPicture } from '../start/pictures/CharadesPicture';
 import { TurnsGame } from '../turns/TurnsGame';
 import { ReplayChoice, ReplayClip } from './ReplayViews';
 import { useReplays, type CharadesState } from './useReplays';
@@ -15,7 +16,7 @@ export function Charades(props: GameProps) {
   const state = useGame<CharadesState>(shared);
   const replays = useReplays(shared, camera, state, over);
   const { clips, atStake } = replays;
-  const { theirName, paused } = playersOf(shared.news?.people ?? [], shared.me);
+  const { theirName, paused, looks } = playersOf(shared.news?.people ?? [], shared.me);
   const hasClips = clips.length > 0;
   useEffect(() => {
     onUnsaved(hasClips ? CLIPS_LOST : '');
@@ -33,14 +34,14 @@ export function Charades(props: GameProps) {
       name="Charades"
       verb={{ you: 'act', they: 'acts' }}
       how="One acts without speaking, and the other guesses out loud."
+      picture={<CharadesPicture looks={looks} />}
       ways={[
-        { id: 'casual', name: 'Casual', about: (s) => `Eight, ${s} seconds for each`, seconds: 90 },
+        { id: 'casual', name: 'Casual', about: (s) => `Eight, ${s} seconds for each` },
         { id: 'speed', name: 'Speed', about: 'Take turns for 3 minutes' },
         {
           id: 'each',
           name: (s) => (s === 60 ? 'A minute each' : `${s} seconds each`),
           about: 'One acts nonstop, then swap',
-          seconds: 60,
         },
       ]}
       spaceBar

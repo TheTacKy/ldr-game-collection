@@ -1,3 +1,6 @@
+.game {
+  --pad: max(clamp(16px, 2vw, 24px), env(safe-area-inset-left), env(safe-area-inset-right));
+}
 .game-main {
   flex: 1;
   display: grid;

@@ -5,6 +5,8 @@ import { useGame } from '../frame/useGame';
 import { useQuizSounds } from '../gameSounds';
 import { PackPicker } from '../packs/PackPicker';
 import type { GameProps } from '../screens';
+import { Options } from '../start/Options';
+import { QuizPicture } from '../start/pictures/QuizPicture';
 import { Answering } from './Answering';
 import { Answers } from './Answers';
 import { Ending } from './Ending';
@@ -20,7 +22,7 @@ const LENGTHS = [
 export function Quiz({ shared, camera, onLeave }: GameProps) {
   const state = useGame<QuizState>(shared);
   const { me, news, play } = shared;
-  const { other, theirName } = playersOf(news?.people ?? [], me);
+  const { other, theirName, looks } = playersOf(news?.people ?? [], me);
   const question = useRef<HTMLHeadingElement>(null);
   useQuizSounds(state);
   // The button that was pressed has gone, so the keyboard goes on from the question.
@@ -46,6 +48,13 @@ export function Quiz({ shared, camera, onLeave }: GameProps) {
     <GameFrame
       {...frame}
       status={status}
+      start={
+        phase === 'choose' && {
+          picture: <QuizPicture looks={looks} />,
+          how: 'One of you answers for real while the other guesses. Then you swap.',
+          onStart: () => play({ type: 'begin', length: state.length, picked: choice.picked }),
+        }
+      }
       busy={asking && (index > 0 || phase !== 'answer' || mine !== null)}
       aside={
         asking && (
@@ -57,20 +66,12 @@ export function Quiz({ shared, camera, onLeave }: GameProps) {
     >
       {phase === 'choose' && (
         <PackPicker choice={choice} play={play}>
-          <div className="quiz-lengths">
-            {LENGTHS.map(({ id, name, about }) => (
-              <button
-                key={id}
-                type="button"
-                className="button big"
-                onClick={() => play({ type: 'begin', length: id, picked: choice.picked })}
-              >
-                <strong>{name}</strong>
-                <span>{about}</span>
-              </button>
-            ))}
-          </div>
-          <p className="game-note">One of you answers for real while the other guesses. Then you swap.</p>
+          <Options
+            title="How long"
+            items={LENGTHS}
+            now={state.length}
+            onPick={(length) => play({ type: 'set', length })}
+          />
         </PackPicker>
       )}
       {asking && (

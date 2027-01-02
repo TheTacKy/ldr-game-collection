@@ -33,7 +33,9 @@
     line-height: 1.2;
   }
 }
+/* Under both cameras, also where they're side by side. */
 .replay-choice {
+  grid-column: 1 / -1;
   display: grid;
   justify-items: center;
   gap: 8px;

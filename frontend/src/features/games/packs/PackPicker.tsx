@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { SharedRoom } from '../../room/useRoom';
+import { widths } from '../start/widths';
 import './packs.css';
 
 /** Which packs they play with, as the server tells this person. */
@@ -12,7 +13,7 @@ export interface ChoiceState {
 interface Props {
   choice: ChoiceState;
   play: SharedRoom['play'];
-  /** Whatever else this game lets people choose, and what starts it. */
+  /** Whatever else this game lets people choose. */
   children?: ReactNode;
 }
 const MIX = { id: 'mix', name: 'Mix', about: 'A bit of everything' };
@@ -28,7 +29,7 @@ export function PackPicker({ choice: { packs, ticked }, play, children }: Props)
           {note && <span className="game-note"> {note}</span>}
         </h2>
         <div className="packs-list">
-          {items.map(({ id, name, about }) => {
+          {items.map(({ id, name, about }, i) => {
             const on = ticked.includes(id);
             return (
               <button
@@ -36,6 +37,7 @@ export function PackPicker({ choice: { packs, ticked }, play, children }: Props)
                 type="button"
                 className="pack"
                 aria-pressed={on}
+                style={{ '--wide': widths(items.length, items[0] === MIX)[i] } as CSSProperties}
                 onClick={() => play({ type: 'pack', id, on: !on })}
               >
                 <strong>{name}</strong>

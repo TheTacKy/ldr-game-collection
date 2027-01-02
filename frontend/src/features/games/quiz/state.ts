@@ -16,6 +16,7 @@ export interface Both {
 export interface QuizState {
   phase: 'choose' | 'answer' | 'mark' | 'reveal' | 'over';
   choice: ChoiceState;
+  length: string;
   turn: number;
   index: number;
   total: number;

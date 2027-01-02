@@ -5,9 +5,14 @@ import { playersOf } from '../frame/players';
 import { useGame } from '../frame/useGame';
 import { useFourSounds } from '../gameSounds';
 import type { GameProps } from '../screens';
+import { Options } from '../start/Options';
+import { FourPicture } from '../start/pictures/FourPicture';
 import { BOARDS, columnForKey, describeColumn, landing } from './board';
 
 interface State {
+  phase: 'choose' | 'play';
+  /** Which board, by its number. */
+  size: number;
   columns: number;
   rows: number;
   /** Whose piece is in each place, row by row from the top. */
@@ -33,14 +38,14 @@ export function FourInARow({ shared, camera, onLeave }: GameProps) {
   useFourSounds(state, seen.back);
 
   const over = !!state && (!!state.winner || state.full);
-  const mine = !!state && state.turn === me && !over && !state.asking && !paused && !shared.lost;
+  const mine = state?.phase === 'play' && state.turn === me && !over && !state.asking && !paused && !shared.lost;
   const drop = (column: number) => {
     if (mine && landing(state.board, column, state.columns, state.rows) >= 0)
       play({ type: 'drop', column, move: state.moves });
   };
 
   useEffect(() => {
-    if (!state) return;
+    if (state?.phase !== 'play') return;
     // From anywhere on the page, except where the key is for something else.
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as Element;
@@ -59,6 +64,23 @@ export function FourInARow({ shared, camera, onLeave }: GameProps) {
 
   if (!state)
     return <GameFrame {...{ shared, camera, onLeave }} title="Four in a row" status="" busy={false} children={null} />;
+
+  if (state.phase === 'choose')
+    return (
+      <GameFrame
+        {...{ shared, camera, onLeave }}
+        title="Four in a row"
+        status="How big a board?"
+        busy={false}
+        start={{
+          picture: <FourPicture />,
+          how: 'Take turns to drop a piece. First to get four in a row wins.',
+          onStart: () => play({ type: 'begin', board: state.size }),
+        }}
+      >
+        <Options title="Board" items={BOARDS} now={state.size} onPick={(board) => play({ type: 'size', board })} />
+      </GameFrame>
+    );
 
   const { columns, rows, board, moves, last, line, winner, turn, full, asking, canAsk } = state;
   const played =
@@ -169,31 +191,16 @@ export function FourInARow({ shared, camera, onLeave }: GameProps) {
                 Play again
               </button>
             )}
+            {!asking && (over || moves === 0) && (
+              <button type="button" className="button" onClick={() => play({ type: 'change', move: moves })}>
+                Change the board
+              </button>
+            )}
             {!asking && canAsk && (
               <button type="button" className="button" onClick={() => play({ type: 'askBack', move: moves })}>
                 Ask to take it back
               </button>
             )}
-          </div>
-          <div
-            className="four-sizes"
-            role="group"
-            aria-label="Board size"
-            data-off={!!asking || (moves > 0 && !over) || undefined}
-          >
-            <span aria-hidden="true">Board size</span>
-            {BOARDS.map(([wide, high], index) => (
-              <button
-                key={index}
-                type="button"
-                className="four-size"
-                aria-label={`${wide} by ${high}`}
-                aria-pressed={wide === columns && high === rows}
-                onClick={() => play({ type: 'size', board: index, move: moves })}
-              >
-                {wide} × {high}
-              </button>
-            ))}
           </div>
         </div>
       </div>

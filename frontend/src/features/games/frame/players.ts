@@ -11,6 +11,8 @@ export function playersOf(people: readonly Person[], me: string) {
     paused: people.some((p) => !p.here),
     /** “You”, or their name. */
     who: (id: string) => (id === me ? 'You' : theirName),
+    /** What they look like, this person first. */
+    looks: [people.find((p) => p.id === me)?.look, other?.look],
     /** For what tells the two apart, like the pieces of a board game: 0 for whoever made the room. */
     seatOf: (id: string) => people.findIndex((p) => p.id === id),
   };

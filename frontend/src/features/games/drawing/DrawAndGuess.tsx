@@ -5,6 +5,7 @@ import type { GameMessage } from '../../room/roomLine';
 import { useGame } from '../frame/useGame';
 import { useEndSound } from '../gameSounds';
 import type { GameProps } from '../screens';
+import { DrawingPicture } from '../start/pictures/DrawingPicture';
 import { TurnsGame, type TurnsState } from '../turns/TurnsGame';
 import { DrawTogether, type TogetherState } from './DrawTogether';
 import { Easel } from './Easel';
@@ -30,6 +31,7 @@ export function DrawAndGuess(props: GameProps) {
       name="Draw and guess"
       verb={{ you: 'draw', they: 'draws' }}
       how="No letters or numbers in your drawings, please."
+      picture={<DrawingPicture />}
       ways={[
         { id: 'casual', name: 'Take turns', about: 'One draws and the other guesses' },
         { id: 'speed', name: 'Speed', about: 'As many as you can in three minutes' },
