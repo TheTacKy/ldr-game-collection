@@ -2,7 +2,7 @@
 
 A website where two people in a long-distance relationship can spend an evening together on video.
 
-Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick or make an avatar, and arrive in a shared space where you can walk around. When you both stand on the same game, it starts after three seconds. The camera and microphone stay off until you turn them on. An account is optional, and keeps your name and avatars for any laptop.
+Make a room and send its link, such as `/room/7k2m9xq4hd`. You each type a name, pick or make an avatar, and arrive in a shared space where you can walk around. When you both stand on the same game, it starts after three seconds. The camera and microphone stay off until you turn them on. An account is optional, and keeps your name and avatars.
 
 An avatar is drawn from parts you pick, or wears a cut-out of your own face, with up to three accessories you can move, resize and tilt. You can keep eight avatars and eight faces, and change your look inside the room between games.
 
