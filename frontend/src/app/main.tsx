@@ -18,9 +18,8 @@ function HomeFirst() {
   const home = (
     <Home
       username={account.account?.username}
-      onAccount={account.available ? () => setIntent({ dialog: account.account ? 'mine' : 'up' }) : undefined}
+      onAccount={account.available ? (dialog) => setIntent({ dialog }) : undefined}
       onStart={() => {
-        if (account.available && !account.account) return setIntent({ dialog: 'choose' });
         history.pushState(null, '', NEW_ROOM);
         setIntent({ dialog: null });
       }}

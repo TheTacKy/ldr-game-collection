@@ -25,6 +25,41 @@
   padding: 0;
   margin-top: -20px;
 }
+/* Stands next to the buttons and points at them. */
+.account-note {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: -6px 4px -6px 24px;
+  padding-left: 16px;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.account-note::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 6px);
+  right: -7px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border: solid var(--line);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.account-note-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
 .privacy {
   width: min(560px, calc(100vw - 32px));
 }
@@ -33,6 +68,25 @@
   gap: 14px;
 }
 @media (max-width: 760px) {
+  .home .topbar {
+    flex-wrap: wrap;
+  }
+  .home .wordmark {
+    flex: 1 1 0;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .account-note {
+    order: 1;
+    justify-content: space-between;
+    width: 100%;
+    margin: 14px 0 0;
+  }
+  .account-note::after {
+    top: -7px;
+    right: 30px;
+    transform: rotate(-45deg);
+  }
   .home-main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;

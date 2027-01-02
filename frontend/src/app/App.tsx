@@ -159,8 +159,6 @@ export function App({
     history.pushState(null, '', NEW_ROOM);
     reset();
   };
-  /** Somebody new is asked once whether they want an account. */
-  const start = () => (account.available && !account.account ? setDialog('choose') : newRoom());
   const removeAccount = async () => {
     const id = account.account?.id;
     await account.remove();
@@ -191,26 +189,12 @@ export function App({
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
       {screen === 'home' && (
         <Home
-          onStart={start}
+          onStart={newRoom}
           username={account.account?.username}
-          onAccount={account.available ? () => setDialog(account.account ? 'mine' : 'up') : undefined}
+          onAccount={account.available ? setDialog : undefined}
         />
       )}
-      {dialog && (
-        <AccountDialog
-          handle={{ ...account, remove: removeAccount }}
-          start={dialog}
-          onGuest={() => {
-            closeDialog();
-            newRoom();
-          }}
-          onSignedIn={() => {
-            closeDialog();
-            if (dialog === 'choose') newRoom();
-          }}
-          onClose={closeDialog}
-        />
-      )}
+      {dialog && <AccountDialog handle={{ ...account, remove: removeAccount }} start={dialog} onClose={closeDialog} />}
       {screen === 'arrive' && invite && (
         <Arrive code={invite} onReturn={resumeRoom} onOpen={openDoor} onNew={newRoom} />
       )}

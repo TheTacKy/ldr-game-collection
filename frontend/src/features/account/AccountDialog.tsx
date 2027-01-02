@@ -3,26 +3,22 @@ import { Problem } from '../../shared/lib/api';
 import { ConfirmButton } from '../../shared/ui/ConfirmButton';
 import type { AccountHandle } from './useAccount';
 
-export type AccountStep = 'choose' | 'up' | 'in' | 'mine';
+export type AccountStep = 'up' | 'in' | 'mine';
 interface Props {
   handle: AccountHandle;
-  /** `choose` is for somebody about to create a room, `mine` for somebody signed in. */
+  /** `mine` is for somebody signed in. */
   start: AccountStep;
-  onGuest: () => void;
-  /** They have just signed up or in. */
-  onSignedIn: () => void;
   onClose: () => void;
 }
 
 const HEADINGS: Record<AccountStep, string> = {
-  choose: 'Create a room',
   up: 'Sign up',
   in: 'Sign in',
   mine: 'Your account',
 };
 
-/** Signing up, in and out. Continuing as a guest is always possible. */
-export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: Props) {
+/** Signing up, in and out. Nobody has to: everything works without an account. */
+export function AccountDialog({ handle, start, onClose }: Props) {
   const { account, signUp, signIn, signOut, remove, forgetSeen } = handle;
   const [step, setStep] = useState(start);
   const [login, setLogin] = useState({ username: '', password: '' });
@@ -57,7 +53,7 @@ export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: P
   }
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void attempt(() => (step === 'up' ? signUp(login) : signIn(login)), onSignedIn);
+    void attempt(() => (step === 'up' ? signUp(login) : signIn(login)), onClose);
   };
   const message = problem && (
     <p id="account-problem" className="problem" role="alert">
@@ -94,20 +90,6 @@ export function AccountDialog({ handle, start, onGuest, onSignedIn, onClose }: P
           Close
         </button>
       </div>
-      {step === 'choose' && (
-        <div className="account-choices">
-          <button type="button" className="button primary big" onClick={onGuest}>
-            Continue as guest
-          </button>
-          <button type="button" className="button big" onClick={() => setStep('up')}>
-            Sign up
-          </button>
-          <button type="button" className="button big" onClick={() => setStep('in')}>
-            Sign in
-          </button>
-          <p className="hint">An account keeps your avatars, for any laptop.</p>
-        </div>
-      )}
       {(step === 'up' || step === 'in') && (
         <form ref={form} className="account-form" onSubmit={submit} noValidate>
           {field('username', 'Username', 'username')}

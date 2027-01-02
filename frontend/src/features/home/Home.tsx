@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { AccountStep } from '../account/AccountDialog';
+import { AccountNote } from './AccountNote';
 import { Privacy } from './Privacy';
 import { EXAMPLE_SLOTS } from '../games/photobooth/strip/Friends';
 import { Strip } from '../games/photobooth/strip/Strip';
@@ -10,7 +12,7 @@ interface Props {
   /** Who is signed in. */
   username?: string;
   /** Missing where there are no accounts. */
-  onAccount?: () => void;
+  onAccount?: (step: AccountStep) => void;
 }
 
 export function Home({ onStart, username, onAccount }: Props) {
@@ -19,11 +21,22 @@ export function Home({ onStart, username, onAccount }: Props) {
     <div className="page home">
       <header className="topbar">
         <span className="wordmark">LDR Game Collection</span>
-        {onAccount && (
-          <button type="button" className="button small" onClick={onAccount}>
-            {username ?? 'Sign up'}
-          </button>
-        )}
+        {onAccount &&
+          (username ? (
+            <button type="button" className="button small" onClick={() => onAccount('mine')}>
+              {username}
+            </button>
+          ) : (
+            <>
+              <AccountNote />
+              <button type="button" className="button small" onClick={() => onAccount('in')}>
+                Sign in
+              </button>
+              <button type="button" className="button primary small" onClick={() => onAccount('up')}>
+                Sign up
+              </button>
+            </>
+          ))}
       </header>
       <main className="home-main">
         <div className="home-pitch">
