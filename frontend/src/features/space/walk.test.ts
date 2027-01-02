@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { CIRCLE, SPEED, standOn, stepBy, stepToward } from './walk';
+import { PLATFORM, SPEED, standOn, stepBy, stepToward } from './walk';
 
 const middle = { x: 600, y: 200 };
 const keys = (...names: string[]) => new Set(names);
@@ -21,8 +21,9 @@ it('opposite arrows cancel out', () => {
 it('two people stand on a game side by side', () => {
   const spot = { x: 710, y: 200, w: 230, h: 160 };
   const [a, b] = [standOn(spot, 0), standOn(spot, 1)];
-  // Each has a circle there, which is all on the game and clear of the other one.
-  const r = CIRCLE / 2;
-  expect(b.x - a.x).toBeGreaterThan(CIRCLE);
-  for (const { x, y } of [a, b]) expect(x - r > 710 && x + r < 940 && y - r > 200 && y + r < 360).toBe(true);
+  // Each has a platform there, which is all on the game and clear of the other one.
+  const w = PLATFORM.w / 2,
+    h = PLATFORM.h / 2;
+  expect(b.x - a.x).toBeGreaterThan(PLATFORM.w);
+  for (const { x, y } of [a, b]) expect(x - w > 710 && x + w < 940 && y - h > 200 && y + h < 360).toBe(true);
 });

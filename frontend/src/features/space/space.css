@@ -91,11 +91,12 @@
 }
 .stand {
   position: absolute;
-  aspect-ratio: 1;
   translate: -50% -50%;
   background: var(--wash);
   border: 2px solid var(--soft-ink);
   border-radius: 50%;
+  /* Its edge, seen a little from above. */
+  box-shadow: 0 0.45cqw 0 var(--soft-ink);
   pointer-events: none;
 }
 .spot-name {

@@ -21,10 +21,10 @@ export function stepBy(from: Point, keys: ReadonlySet<string>, ms: number): Poin
   return { x: from.x + dx * reach, y: from.y + dy * reach };
 }
 
-/** How wide the circles are that show where to stand on a game. */
-export const CIRCLE = 44;
-/** Where to stand on a game, in the middle of a circle: beside the other person, at the right so that its name stays readable. */
+/** The flat platforms that show where to stand on a game. */
+export const PLATFORM = { w: 72, h: 26 };
+/** Where to stand on a game, in the middle of a platform: beside the other person, at the right so that its name stays readable. */
 export const standOn = ({ x, y, w, h }: Pick<Spot, 'x' | 'y' | 'w' | 'h'>, index: number): Point => ({
-  x: x + w - 100 + index * 62,
-  y: y + h - 34,
+  x: x + w - 124 + index * 78,
+  y: y + h - 26,
 });

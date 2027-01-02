@@ -141,6 +141,9 @@
   stroke: var(--soft-ink);
   stroke-width: 2.5;
 }
+.how-to-stand-edge {
+  fill: var(--soft-ink);
+}
 .is-together .how-to-game {
   stroke: var(--ink);
   stroke-width: 6;

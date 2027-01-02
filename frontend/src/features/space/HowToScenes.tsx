@@ -61,7 +61,10 @@ const Game = ({ x, y, stands }: Point & { stands: number[] }) => (
   <g transform={`translate(${x} ${y})`}>
     <rect className="how-to-game" width="300" height="236" rx="12" />
     {stands.map((stand) => (
-      <circle key={stand} className="how-to-stand" cx={stand - x} cy="196" r="31" />
+      <g key={stand} className="how-to-stand" transform={`translate(${stand - x} 196)`}>
+        <ellipse className="how-to-stand-edge" cy="6" rx="39" ry="14" />
+        <ellipse rx="39" ry="14" />
+      </g>
     ))}
     <g transform="translate(18 18)">
       <rect width="58" height="46" rx="6" fill="#2c4a63" />

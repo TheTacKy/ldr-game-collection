@@ -19,7 +19,7 @@ import { inside, toFloor } from './margins';
 import { useHowTo } from './useHowTo';
 import { useMargins } from './useMargins';
 import { useWalk } from './useWalk';
-import { CIRCLE, standOn } from './walk';
+import { PLATFORM, standOn } from './walk';
 
 interface Props {
   room: Room;
@@ -141,7 +141,7 @@ export function Space({ room, shared, camera, face, endedAlone, opening, onLeave
               <span
                 key={`${spot.id}-${i}`}
                 className="stand"
-                style={{ ...at(standOn(spot, i)), width: across(CIRCLE) }}
+                style={{ ...at(standOn(spot, i)), width: across(PLATFORM.w), height: down(PLATFORM.h) }}
                 aria-hidden="true"
               />
             )),
