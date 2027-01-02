@@ -1,9 +1,11 @@
+import { Logo } from './Logo';
+
 /** Shown while a direct room link is being restored. */
-export function Connecting({ title = 'LDR Game Collection', onLeave }: { title?: string; onLeave?: () => void }) {
+export function Connecting({ title, onLeave }: { title?: string; onLeave?: () => void }) {
   return (
     <div className="page">
       <header className="topbar">
-        <span className="wordmark">{title}</span>
+        <Logo title={title} />
         {onLeave && (
           <button type="button" className="button small" onClick={onLeave}>
             Leave

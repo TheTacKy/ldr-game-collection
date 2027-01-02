@@ -71,8 +71,10 @@
   .home .topbar {
     flex-wrap: wrap;
   }
-  .home .wordmark {
+  .home .topbar .logo {
     flex: 1 1 0;
+  }
+  .home .wordmark {
     line-height: 1.15;
     white-space: normal;
   }

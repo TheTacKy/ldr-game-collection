@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { MediaControls } from '../../features/camera/MediaControls';
 import { ChangeLookButton } from '../../features/dress/RoomLook';
+import { Logo } from './Logo';
 import { StepButton } from './StepButton';
 import { Volume } from './Volume';
-
-export const APP_NAME = 'LDR Game Collection';
 
 interface Props {
   /** What this page is about, when that isn't the site itself. */
@@ -18,10 +17,10 @@ interface Props {
   children?: ReactNode;
 }
 
-export function TopBar({ title = APP_NAME, onUp, onLeave, onBack, mediaOnVideo, children }: Props) {
+export function TopBar({ title, onUp, onLeave, onBack, mediaOnVideo, children }: Props) {
   return (
     <header className="topbar">
-      <span className="wordmark">{title}</span>
+      <Logo title={title} />
       {onUp && <StepButton direction="up" onStep={onUp} />}
       {children}
       <ChangeLookButton />

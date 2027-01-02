@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccountDialog, type AccountStep } from '../features/account/AccountDialog';
 import { useAccount, type Account } from '../features/account/useAccount';
 import { useMyFace } from '../features/avatar/useMyFace';
@@ -27,6 +27,7 @@ import { codeIn, HOME, isRoom, NEW_ROOM, roomPath } from '../shared/lib/routes';
 import { slide, type Direction } from '../shared/lib/slide';
 import { useLatest } from '../shared/lib/useLatest';
 import { LeaveToast } from '../shared/ui/LeaveToast';
+import { GoHome } from '../shared/ui/Logo';
 import { Connecting } from '../shared/ui/Connecting';
 import { useBackButton } from './useBackButton';
 import './full.css';
@@ -39,9 +40,12 @@ const screenHere = (): Screen => (codeIn() ? 'arrive' : isRoom() ? 'enter' : 'ho
 /** The way into a room and out of it. What happens inside belongs to each game. */
 export function App({
   initialDialog = null,
+  starting = false,
   initialAccount,
 }: {
   initialDialog?: AccountStep | null;
+  /** They pressed Create a room before all of this was here. */
+  starting?: boolean;
   initialAccount?: { available: boolean; known: boolean; account: Account | null };
 }) {
   const [screen, setScreen] = useState(screenHere);
@@ -159,6 +163,13 @@ export function App({
     history.pushState(null, '', NEW_ROOM);
     reset();
   };
+  // From the home page, so that it slides away like any other time.
+  const started = useRef(!starting);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    newRoom();
+  });
   const removeAccount = async () => {
     const id = account.account?.id;
     await account.remove();
@@ -168,6 +179,7 @@ export function App({
   /** In a room, or still holding photos from one. */
   const inside = !!room && (!ending || !!shown);
   const askToLeave = () => (inside ? setAsking(true) : goHome());
+  const logoHome = () => (screen === 'home' ? scrollTo(0, 0) : askToLeave());
   const stay = useCallback(() => setAsking(false), []);
   const openLook = useCallback(() => setDressing(true), []);
   const closeLook = useCallback(() => setDressing(false), []);
@@ -185,7 +197,7 @@ export function App({
   const [lobby, setLobby] = useState(false);
   if (lobby !== (!!room && (lobby || (!!news && !shown)))) setLobby(!lobby);
   return (
-    <>
+    <GoHome value={logoHome}>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
       {screen === 'home' && (
         <Home
@@ -260,6 +272,6 @@ export function App({
           onLeave={goHome}
         />
       )}
-    </>
+    </GoHome>
   );
 }

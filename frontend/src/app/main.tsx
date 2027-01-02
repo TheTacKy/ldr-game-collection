@@ -1,34 +1,35 @@
 import '@fontsource-variable/schibsted-grotesk/wght.css';
 import './index.css';
-import { lazy, StrictMode, Suspense, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useAccount } from '../features/account/useAccount';
 import type { AccountStep } from '../features/account/AccountDialog';
 import { GameBoundary } from '../features/games/GameBoundary';
 import { Home } from '../features/home/Home';
-import { NEW_ROOM } from '../shared/lib/routes';
+import { GoHome } from '../shared/ui/Logo';
 import { Connecting } from '../shared/ui/Connecting';
 
-const FullApp = lazy(() => import('./App').then(({ App }) => ({ default: App })));
+const loadApp = () => import('./App');
+const FullApp = lazy(() => loadApp().then(({ App }) => ({ default: App })));
 
 /** The home page can paint without downloading the room, camera, and games. */
 function HomeFirst() {
   const account = useAccount();
-  const [intent, setIntent] = useState<{ dialog: AccountStep | null } | null>(null);
+  const [intent, setIntent] = useState<{ dialog?: AccountStep } | null>(null);
+  // Once this page is up, so that the first click doesn't have to wait.
+  useEffect(() => void loadApp().catch(() => undefined), []);
   const home = (
     <Home
       username={account.account?.username}
       onAccount={account.available ? (dialog) => setIntent({ dialog }) : undefined}
-      onStart={() => {
-        history.pushState(null, '', NEW_ROOM);
-        setIntent({ dialog: null });
-      }}
+      onStart={() => setIntent({})}
     />
   );
-  if (!intent) return home;
+  const here = <GoHome value={() => scrollTo(0, 0)}>{home}</GoHome>;
+  if (!intent) return here;
   return (
-    <Suspense fallback={home}>
-      <FullApp initialDialog={intent.dialog} initialAccount={account} />
+    <Suspense fallback={here}>
+      <FullApp initialDialog={intent.dialog} starting={!intent.dialog} initialAccount={account} />
     </Suspense>
   );
 }

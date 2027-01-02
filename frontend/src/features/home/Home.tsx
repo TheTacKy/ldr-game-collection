@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AccountStep } from '../account/AccountDialog';
+import { Logo } from '../../shared/ui/Logo';
 import { AccountNote } from './AccountNote';
 import { Privacy } from './Privacy';
 import { EXAMPLE_SLOTS } from '../games/photobooth/strip/Friends';
@@ -20,7 +21,7 @@ export function Home({ onStart, username, onAccount }: Props) {
   return (
     <div className="page home">
       <header className="topbar">
-        <span className="wordmark">LDR Game Collection</span>
+        <Logo />
         {onAccount &&
           (username ? (
             <button type="button" className="button small" onClick={() => onAccount('mine')}>

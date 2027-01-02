@@ -1,0 +1,34 @@
+.logo {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: -12px;
+  padding: 0 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ease),
+    transform 0.2s var(--ease);
+}
+.logo:hover {
+  background: var(--wash);
+}
+.logo:active {
+  transform: scale(0.98);
+}
+.logo svg {
+  flex: none;
+  width: 15px;
+  height: 30px;
+}
+/* The name may shrink, the picture may not. */
+.logo:has(.wordmark) {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+}
