@@ -21,8 +21,10 @@ export function stepBy(from: Point, keys: ReadonlySet<string>, ms: number): Poin
   return { x: from.x + dx * reach, y: from.y + dy * reach };
 }
 
-/** Where to stand on a game: beside the other person, at the right so that its name stays readable. */
+/** How wide the circles are that show where to stand on a game. */
+export const CIRCLE = 44;
+/** Where to stand on a game, in the middle of a circle: beside the other person, at the right so that its name stays readable. */
 export const standOn = ({ x, y, w, h }: Pick<Spot, 'x' | 'y' | 'w' | 'h'>, index: number): Point => ({
   x: x + w - 100 + index * 62,
-  y: y + h - 8,
+  y: y + h - 34,
 });

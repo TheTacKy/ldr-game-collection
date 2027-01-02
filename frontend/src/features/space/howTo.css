@@ -136,6 +136,11 @@
   stroke: var(--soft-ink);
   stroke-width: 2;
 }
+.how-to-stand {
+  fill: var(--wash);
+  stroke: var(--soft-ink);
+  stroke-width: 2.5;
+}
 .is-together .how-to-game {
   stroke: var(--ink);
   stroke-width: 6;

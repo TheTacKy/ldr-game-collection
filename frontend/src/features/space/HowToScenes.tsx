@@ -57,9 +57,12 @@ const Click = ({ x, y }: Point) => (
 );
 
 /** A game as it looks on the floor, with a small board so that it reads as one at a glance. */
-const Game = ({ x, y }: Point) => (
+const Game = ({ x, y, stands }: Point & { stands: number[] }) => (
   <g transform={`translate(${x} ${y})`}>
-    <rect className="how-to-game" width="300" height="220" rx="12" />
+    <rect className="how-to-game" width="300" height="236" rx="12" />
+    {stands.map((stand) => (
+      <circle key={stand} className="how-to-stand" cx={stand - x} cy="196" r="31" />
+    ))}
     <g transform="translate(18 18)">
       <rect width="58" height="46" rx="6" fill="#2c4a63" />
       {Array.from({ length: 12 }, (_, i) => (
@@ -83,15 +86,15 @@ const ClickToWalk = () => (
 
 const ClickAGame = () => (
   <Scene name="game">
-    <Game x={228} y={54} />
-    <Walk from={{ x: 92, y: 282 }} to={{ x: 352, y: 258 }} look={YOU} />
-    <g className="how-to-waiting">
+    <Game x={228} y={42} stands={[352, 436]} />
+    <Walk from={{ x: 92, y: 282 }} to={{ x: 352, y: 238 }} look={YOU} />
+    <g className="how-to-waiting" transform="translate(0 -20)">
       <path d="M402 134h56a14 14 0 0 1 14 14v16a14 14 0 0 1-14 14h-40l-16 12 2-12a14 14 0 0 1-14-14v-16a14 14 0 0 1 12-14z" />
       {[413, 431, 449].map((x) => (
         <circle key={x} cx={x} cy="156" r="4.5" />
       ))}
     </g>
-    <Click x={470} y={206} />
+    <Click x={478} y={176} />
   </Scene>
 );
 
@@ -104,9 +107,9 @@ const StandTogether = () => (
         </text>
       ))}
     </g>
-    <Game x={130} y={84} />
-    <Person at={{ x: 220, y: 292 }} look={YOU} />
-    <Walk from={{ x: 510, y: 300 }} to={{ x: 340, y: 292 }} look={THEM} />
+    <Game x={130} y={76} stands={[220, 340]} />
+    <Person at={{ x: 220, y: 272 }} look={YOU} />
+    <Walk from={{ x: 510, y: 300 }} to={{ x: 340, y: 272 }} look={THEM} />
   </Scene>
 );
 

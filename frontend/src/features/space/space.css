@@ -89,6 +89,15 @@
 .spot[data-starting] {
   border: 4px solid var(--ink);
 }
+.stand {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: var(--wash);
+  border: 2px solid var(--soft-ink);
+  border-radius: 50%;
+  pointer-events: none;
+}
 .spot-name {
   font-size: clamp(0.8125rem, 1.4cqw, 1.125rem);
   font-weight: 650;

@@ -19,7 +19,7 @@ import { inside, toFloor } from './margins';
 import { useHowTo } from './useHowTo';
 import { useMargins } from './useMargins';
 import { useWalk } from './useWalk';
-import { standOn } from './walk';
+import { CIRCLE, standOn } from './walk';
 
 interface Props {
   room: Room;
@@ -133,6 +133,17 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
               </button>
             );
           })}
+          {/* One for each of you, where pressing a game takes you. */}
+          {spots.flatMap((spot) =>
+            [0, 1].map((i) => (
+              <span
+                key={`${spot.id}-${i}`}
+                className="stand"
+                style={{ ...at(standOn(spot, i)), width: across(CIRCLE) }}
+                aria-hidden="true"
+              />
+            )),
+          )}
           {people.map((person) => {
             const mine = person.id === me,
               place = places[person.id];

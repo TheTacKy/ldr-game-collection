@@ -23,13 +23,13 @@ export interface Floor {
 }
 
 const PLACES: Record<string, Pick<Spot, 'x' | 'y' | 'w' | 'h'>> = {
-  cards: { x: 10, y: 34, w: 230, h: 136 },
-  four: { x: 10, y: 214, w: 230, h: 136 },
-  memory: { x: 360, y: 34, w: 230, h: 136 },
-  quiz: { x: 360, y: 214, w: 230, h: 136 },
-  charades: { x: 710, y: 34, w: 230, h: 136 },
-  drawing: { x: 960, y: 34, w: 230, h: 136 },
-  photobooth: { x: 710, y: 214, w: 480, h: 136 },
+  cards: { x: 10, y: 34, w: 230, h: 160 },
+  four: { x: 10, y: 226, w: 230, h: 160 },
+  memory: { x: 360, y: 34, w: 230, h: 160 },
+  quiz: { x: 360, y: 226, w: 230, h: 160 },
+  charades: { x: 710, y: 34, w: 230, h: 160 },
+  drawing: { x: 960, y: 34, w: 230, h: 160 },
+  photobooth: { x: 710, y: 226, w: 480, h: 160 },
 };
 
 export const FLOOR: Floor = {
