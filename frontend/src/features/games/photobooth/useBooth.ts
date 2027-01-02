@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SharedRoom } from '../../room/useRoom';
 import { useLatest } from '../../../shared/lib/useLatest';
 import type { Booth, BoothMessage, Picks, Start, StripStyle, StyleChange } from './messages';
@@ -17,7 +17,7 @@ export interface BoothEvents {
 
 /** The photobooth's side of the room: what the other person does, and the scene you share. */
 export function useBooth(shared: SharedRoom, events: BoothEvents) {
-  const { listen, play, refresh, startPhotos, toLocal, connection, me } = shared;
+  const { listen, play, refresh, startPhotos, toLocal, connection, me, latest: soFar } = shared;
   const latest = useLatest(events);
   const [booth, setBooth] = useState<Booth | null>(null);
   const [scene, setScene] = useState<Scene>(EMPTY_SCENE);
@@ -26,8 +26,9 @@ export function useBooth(shared: SharedRoom, events: BoothEvents) {
   const unsent = useRef<Partial<Pick<StripStyle, 'frame' | 'filter' | 'line'>>>({});
   const dragging = useRef<{ timer: number; latest: SceneChange | null }>({ timer: 0, latest: null });
 
-  useEffect(() => {
-    const stop = listen((heard) => {
+  // Before anything is drawn, so that what's known already shows at once.
+  useLayoutEffect(() => {
+    const hear: Parameters<typeof listen>[0] = (heard) => {
       const message = heard as BoothMessage;
       switch (message.type) {
         case 'booth':
@@ -45,12 +46,15 @@ export function useBooth(shared: SharedRoom, events: BoothEvents) {
         case 'picks':
           return latest.current.onPicks(message);
       }
-    });
+    };
+    const stop = listen(hear),
+      first = soFar();
+    if (first) hear(first);
     return () => {
       stop();
       startPhotos(0, []); // Lets go of this visit's photos.
     };
-  }, [listen, startPhotos, toLocal, latest]);
+  }, [listen, startPhotos, toLocal, latest, soFar]);
   const sendStyle = useCallback(() => {
     for (const [type, value] of Object.entries(unsent.current))
       if (play({ type, [type]: value })) delete unsent.current[type as 'frame' | 'filter' | 'line'];

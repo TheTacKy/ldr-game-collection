@@ -1,22 +1,31 @@
-import { lazy, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { Camera } from '../camera/useCamera';
 import type { SharedRoom } from '../room/useRoom';
 import { perfSpan } from '../../shared/lib/perf';
 
-export const lazyGame = (id: string, load: () => Promise<ComponentType<GameProps>>) =>
-  lazy(() => {
+/** A game's page, which is only downloaded when it's needed. */
+export interface LazyGame {
+  /** Starts the download, or waits for the one that's under way. */
+  load: () => Promise<void>;
+  /** The page, once it's here. */
+  ready: () => ComponentType<GameProps> | null;
+}
+export function lazyGame(id: string, fetch: () => Promise<ComponentType<GameProps>>): LazyGame {
+  let page: ComponentType<GameProps> | null = null,
+    loading: Promise<void> | null = null;
+  const load = async () => {
     const done = perfSpan(`game.chunk.${id}`);
-    return load().then(
-      (module) => {
-        done('ready');
-        return { default: module };
-      },
-      (error) => {
-        done('error');
-        throw error;
-      },
-    );
-  });
+    try {
+      page = await fetch();
+      done('ready');
+    } catch (error) {
+      loading = null;
+      done('error');
+      throw error;
+    }
+  };
+  return { load: () => (loading ??= load()), ready: () => page };
+}
 
 /** What every game is given. */
 export interface GameProps {
@@ -37,7 +46,7 @@ export interface GameProps {
 }
 
 /** Which component shows which game, by the id it has on the server. */
-export const SCREENS: Record<string, ComponentType<GameProps>> = {
+export const SCREENS: Record<string, LazyGame> = {
   cards: lazyGame('cards', () => import('./cards/QuestionCards').then((m) => m.QuestionCards)),
   four: lazyGame('four', () => import('./four/FourInARow').then((m) => m.FourInARow)),
   memory: lazyGame('memory', () => import('./memory/MemoryMatch').then((m) => m.MemoryMatch)),

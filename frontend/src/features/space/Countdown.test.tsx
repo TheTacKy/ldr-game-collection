@@ -26,3 +26,9 @@ it('is gone when nothing is starting, but keeps listening for the next time', ()
   expect(html).not.toContain('class="countdown"');
   expect(said(html)).toBe('');
 });
+
+it('doesn’t offer to stop a game that has started', () => {
+  const html = renderToString(<Countdown game="Charades" seconds={1} opening />);
+  expect(html).toContain('>1</span>');
+  expect(html).not.toContain('Walk away');
+});

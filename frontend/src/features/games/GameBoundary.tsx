@@ -7,6 +7,16 @@ interface Props {
   children: ReactNode;
 }
 
+/** Says that something couldn’t be opened, and offers to try again. */
+export const NotOpened = ({ what = 'The game' }: { what?: string }) => (
+  <div className="not-opened" role="alert">
+    <p>{what} couldn’t be opened. Reload the page to try again.</p>
+    <button type="button" className="button primary" onClick={() => location.reload()}>
+      Reload page
+    </button>
+  </div>
+);
+
 /** A failed download should leave a recovery action instead of a blank page. */
 export class GameBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false };
@@ -20,15 +30,6 @@ export class GameBoundary extends Component<Props, { failed: boolean }> {
   }
 
   render() {
-    if (this.state.failed)
-      return (
-        <div className="game-loading" role="alert">
-          <p>{this.props.what ?? 'The game'} couldn’t be opened. Reload the page to try again.</p>
-          <button type="button" className="button primary" onClick={() => location.reload()}>
-            Reload page
-          </button>
-        </div>
-      );
-    return this.props.children;
+    return this.state.failed ? <NotOpened what={this.props.what} /> : this.props.children;
   }
 }

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AccountDialog, type AccountStep } from '../features/account/AccountDialog';
 import { useAccount, type Account } from '../features/account/useAccount';
 import { useMyFace } from '../features/avatar/useMyFace';
@@ -12,8 +12,8 @@ import { ChangeLook, DressingNote, RoomLook } from '../features/dress/RoomLook';
 import { pictureFor } from '../features/dress/wearing';
 import { Arrive } from '../features/enter/Arrive';
 import { Enter } from '../features/enter/Enter';
-import { SCREENS } from '../features/games/screens';
-import { GameBoundary } from '../features/games/GameBoundary';
+import { useScreen } from '../features/games/useScreen';
+import { GameBoundary, NotOpened } from '../features/games/GameBoundary';
 import { endedAlone, leaveText, nextShown, type Shown } from '../features/games/shown';
 import { Home } from '../features/home/Home';
 import { LostBanner } from '../features/room/LostBanner';
@@ -180,7 +180,12 @@ export function App({
     scrollTo(0, 0);
   }, [screen]);
 
-  const Game = shown && SCREENS[shown.id];
+  const { Game, failed } = useScreen(shown?.id, [news?.soon?.game, ...(news?.people.map((p) => p.at) ?? [])]);
+  /** A game that has started, but isn't here yet or doesn't know how it stands. */
+  const opening = !!shown && !shown.over && !failed && !(Game && shared.heard === shown.visit);
+  /** They've been in the lobby, which stays until the game is there. After a reload there's nothing to keep. */
+  const [lobby, setLobby] = useState(false);
+  if (lobby !== (!!room && (lobby || (!!news && !shown)))) setLobby(!lobby);
   return (
     <>
       <video ref={camera.videoRef} className="camera" playsInline muted aria-hidden="true" tabIndex={-1} />
@@ -221,35 +226,29 @@ export function App({
       )}
       {closet.offer && !dialog && !room && screen !== 'arrive' && <OfferDialog closet={closet} />}
       {screen === 'room' && room && ending && !shown && <RoomOver ending={ending} onNew={newRoom} />}
-      {inside && screen === 'room' && !news && !shown && !ending && (
+      {inside && screen === 'room' && !ending && (shown ? opening && !lobby : !news) && (
         <Connecting title={room.title} onLeave={askToLeave} />
       )}
       <Media value={media}>
         {inside &&
           screen === 'room' &&
           (!!news || !!shown) &&
-          (Game ? (
+          (failed ? (
+            <NotOpened />
+          ) : shown && Game && !opening ? (
             <GameBoundary key={shown.visit}>
-              <Suspense
-                fallback={
-                  <div className="game-loading" role="status">
-                    Opening the game…
-                  </div>
-                }
-              >
-                <Game
-                  key={shown.visit}
-                  shared={shared}
-                  camera={camera}
-                  title={room.title}
-                  isHost={room.host}
-                  over={shown.over}
-                  onUnsaved={noteUnsaved}
-                  onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
-                />
-              </Suspense>
+              <Game
+                key={shown.visit}
+                shared={shared}
+                camera={camera}
+                title={room.title}
+                isHost={room.host}
+                over={shown.over}
+                onUnsaved={noteUnsaved}
+                onLeave={shown.over ? () => setShown(null) : shared.leaveGame}
+              />
             </GameBoundary>
-          ) : (
+          ) : opening && !lobby ? null : (
             <ChangeLook value={openLook}>
               <Space
                 key={room.seat.you}
@@ -258,6 +257,7 @@ export function App({
                 camera={camera}
                 face={face}
                 endedAlone={alone}
+                opening={opening ? shown?.id : undefined}
                 onLeave={askToLeave}
               />
               <DressingNote shared={shared} />

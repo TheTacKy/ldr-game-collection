@@ -29,6 +29,8 @@ interface Props {
   face: Blob | null;
   /** The last game ended because the other person left. */
   endedAlone: boolean;
+  /** A game that has started, until its page is here. */
+  opening?: string;
   onLeave: () => void;
 }
 
@@ -36,7 +38,7 @@ interface Props {
 const CONTROLS = 'button, a, input, label, select, textarea, dialog, [role="dialog"], .toast, .reaction-bar';
 
 /** Where an evening happens between games: see each other, walk about, and stand on a game together to start it. */
-export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props) {
+export function Space({ room, shared, camera, face, endedAlone, opening, onLeave }: Props) {
   const { floor } = room,
     { spots } = floor;
   const { news, places, me, send, toLocal } = shared;
@@ -49,10 +51,10 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
   const soon = news?.soon ?? null;
   // Never more than 3, though the two clocks only nearly agree.
   const seconds = Math.min(3, useSecondsTo(soon && toLocal(soon.at)));
-  const starting = spots.find((s) => s.id === soon?.game);
+  const starting = spots.find((s) => s.id === (opening ?? soon?.game));
   const howTo = useHowTo({ ready: !!news, note: !!news?.notes.length, counting: !!starting });
   useSoundOn(other?.here ? 'join' : null, news && !!other?.here);
-  useTick(starting ? seconds : 0);
+  useTick(starting ? (opening ? 1 : seconds) : 0);
 
   const across = (units: number) => `${(units / floor.width) * 100}%`,
     down = (units: number) => `${(units / floor.height) * 100}%`;
@@ -166,7 +168,7 @@ export function Space({ room, shared, camera, face, endedAlone, onLeave }: Props
           })}
         </div>
       </main>
-      <Countdown game={starting?.name} seconds={seconds} />
+      <Countdown game={starting?.name} seconds={opening ? 1 : seconds} opening={!!opening} />
       {howTo.open && <HowToDialog onClose={howTo.close} />}
       {!!news?.notes.length && (
         <NoteDialog notes={news.notes} lost={shared.lost} onClose={() => send({ type: 'opened' })} />

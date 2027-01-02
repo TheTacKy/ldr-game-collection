@@ -11,7 +11,7 @@
   padding: var(--pad);
   color: var(--ink);
 }
-.game-loading {
+.not-opened {
   min-height: 100dvh;
   display: grid;
   place-content: center;

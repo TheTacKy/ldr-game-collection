@@ -23,6 +23,11 @@ export function useRoom(room: Room | null, face: Blob | null) {
   const [reactionListeners] = useState(() => new Set<(reaction: Sent) => void>());
   /** The game being played, known as soon as the server says so. */
   const visit = useRef<number | null>(null);
+  /** How that game stands, as last heard. */
+  const latest = useRef<GameMessage | null>(null);
+  /** The game we've heard about since it started, so that it can be shown. */
+  const [heard, setHeard] = useState<number | null>(null);
+  const asked = useRef<number | null>(null);
   const [news, setNews] = useState<News | null>(null);
   const [places, setPlaces] = useState<Places>({});
   /** Goes up on every new connection, after which older messages won't be answered. */
@@ -43,7 +48,8 @@ export function useRoom(room: Room | null, face: Blob | null) {
     setNews(null);
     setPlaces({});
     setFaces({});
-    visit.current = null;
+    visit.current = asked.current = latest.current = null;
+    setHeard(null);
     setLinks({});
     setSoundBlocked(false);
     setLost(false);
@@ -60,12 +66,19 @@ export function useRoom(room: Room | null, face: Blob | null) {
         case 'connected':
           live.send({ type: 'camera', on: !!camera.current });
           live.send({ type: 'mic', on: !!mic.current });
+          asked.current = null;
           setLost(false);
           return setConnection((n) => n + 1);
         case 'lost':
           return setLost(true);
         case 'room':
+          if (visit.current !== (message.game?.visit ?? null)) latest.current = null;
           visit.current = message.game?.visit ?? null;
+          // Before its page is there to ask, so that it opens complete.
+          if (visit.current !== null && asked.current !== visit.current) {
+            asked.current = visit.current;
+            live.send({ type: 'state', visit: visit.current });
+          }
           group.sync(message.people);
           setPlaces((now) => settled(now, message.people));
           return setNews(message);
@@ -76,6 +89,9 @@ export function useRoom(room: Room | null, face: Blob | null) {
         case 'play':
           // Late, from a game that has ended.
           if (message.visit !== visit.current) return;
+          // The photobooth has its own word for it.
+          if (['state', 'booth'].includes(message.message.type)) latest.current = message.message;
+          setHeard(message.visit);
           return listeners.forEach((listener) => listener(message.message));
       }
     });
@@ -113,6 +129,8 @@ export function useRoom(room: Room | null, face: Blob | null) {
       play: (message: GameMessage) => line.current?.send({ type: 'play', visit: visit.current, message }) ?? false,
       /** Asks for the game as it stands, for when it opens or the connection is new. */
       refresh: () => void line.current?.send({ type: 'state', visit: visit.current }),
+      /** The game as it stood when we last heard, for a page that has just opened. */
+      latest: () => latest.current,
       /** Ends the game for both, and goes back to the space. */
       leaveGame: () => void line.current?.send({ type: 'back', visit: visit.current }),
       /** Hears everything meant for the game being played, until the returned function is called. */
@@ -174,6 +192,7 @@ export function useRoom(room: Room | null, face: Blob | null) {
     ...actions,
     gather,
     news,
+    heard,
     places,
     connection,
     lost,
